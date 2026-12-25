@@ -337,10 +337,11 @@ function runElectron(userData, resources, code) {
   const script = `
     const Module = require('module');
     const events = [];
+    const handlers = {};
     const app = {
       getPath: () => ${JSON.stringify(userData)},
       whenReady: () => Promise.resolve(),
-      on() {},
+      on: (name, handler) => (handlers[name] = handler),
       exit: exitCode => events.push('exit ' + exitCode)
     };
     const electron = {
@@ -392,7 +393,8 @@ test('desktop backups survive clearing the cache', () => {
 
 test('the desktop app shows why and closes when the upgrade fails', () => {
   const { userData, resources } = setUpElectron('[{ "version": "x", "sql": "DROP TABLE Projects" }]');
-  const events = runElectron(userData, resources, `require('./electron/main.js');`);
+  // activate: a click on the macOS dock icon while the upgrade runs must not open a window
+  const events = runElectron(userData, resources, `require('./electron/main.js'); handlers.activate();`);
   assert.equal(events.length, 2, JSON.stringify(events));
   assert.match(events[0], /^dialog [\s\S]*Unsupported statement/);
   assert.equal(events[1], 'exit 1');

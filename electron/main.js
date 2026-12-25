@@ -56,6 +56,7 @@ app.whenReady().then(async () => {
     }, 10000); // Check for updates after 10 seconds
   } catch (error) {
     console.error('An error occurred during application initialization:', error);
+    global.appLog?.(`Startup failed: ${error.message}`, 'error');
     dialog.showErrorBox(
       'Application Initialization Error',
       `An error occurred during startup, which may affect application functionality.
@@ -74,7 +75,8 @@ app.on('window-all-closed', () => {
 });
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
+  // No window yet means startup, such as a database upgrade, is still running
+  if (mainWindow && BrowserWindow.getAllWindows().length === 0) {
     mainWindow = createWindow(isDev, port);
   }
 });
