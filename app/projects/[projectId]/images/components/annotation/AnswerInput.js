@@ -84,8 +84,8 @@ export default function AnswerInput({
       labelOptions = labels;
     }
 
-    if (!labelOptions.includes('其他') && !labelOptions.includes('other')) {
-      labelOptions.push(i18n.language === 'en' ? 'other' : '其他');
+    if (!['其他', 'other', 'อื่นๆ'].some(label => labelOptions.includes(label))) {
+      labelOptions.push({ en: 'other', th: 'อื่นๆ' }[i18n.language] || '其他');
     }
 
     const handleToggleLabel = label => {

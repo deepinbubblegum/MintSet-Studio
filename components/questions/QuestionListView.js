@@ -36,7 +36,7 @@ export default function QuestionListView({
   onEditQuestion,
   refreshQuestions
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // 处理状态
   const [processingQuestions, setProcessingQuestions] = useState({});
   const { generateSingleDataset } = useGenerateDataset();
@@ -135,7 +135,8 @@ export default function QuestionListView({
         body: JSON.stringify({
           questionId,
           ...multiTurnConfig,
-          model: selectedModelInfo
+          model: selectedModelInfo,
+          language: i18n.language
         })
       });
 

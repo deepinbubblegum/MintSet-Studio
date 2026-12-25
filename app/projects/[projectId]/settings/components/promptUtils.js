@@ -10,6 +10,7 @@
 export const getLanguageFromPromptKey = promptKey => {
   if (promptKey?.endsWith('_EN')) return 'en';
   if (promptKey?.endsWith('_TR')) return 'tr';
+  if (promptKey?.endsWith('_TH')) return 'th';
   return 'zh-CN';
 };
 

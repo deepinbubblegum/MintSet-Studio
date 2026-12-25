@@ -124,6 +124,8 @@ export default function PromptSettings() {
       promptKey += '_EN';
     } else if (i18n.language === 'tr' && !promptKey.endsWith('_TR')) {
       promptKey += '_TR';
+    } else if (i18n.language === 'th' && !promptKey.endsWith('_TH')) {
+      promptKey += '_TH';
     }
     try {
       const response = await fetchWithRetry(

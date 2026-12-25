@@ -13,7 +13,7 @@ import { selectedModelInfoAtom } from '@/lib/store';
  */
 const useDatasetEvaluation = (projectId, onEvaluationComplete) => {
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const model = useAtomValue(selectedModelInfoAtom);
 
   // 评估状态管理
@@ -51,7 +51,7 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model,
-          language: 'zh-CN'
+          language: i18n.language
         })
       });
 
@@ -102,7 +102,7 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model,
-          language: 'zh-CN'
+          language: i18n.language
         })
       });
 

@@ -30,7 +30,7 @@ const DistillTreeView = forwardRef(function DistillTreeView(
   { projectId, tags = [], initialQuestions, onGenerateSubTags, onGenerateQuestions, onTagsUpdate },
   ref
 ) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const selectedModel = useAtomValue(selectedModelInfoAtom);
   const [expandedTags, setExpandedTags] = useState({});
   const [tagQuestions, setTagQuestions] = useState({});
@@ -361,7 +361,7 @@ const DistillTreeView = forwardRef(function DistillTreeView(
         questionId,
         ...multiTurnConfig,
         model: selectedModel,
-        language: 'zh-CN'
+        language: i18n.language
       });
 
       if (response.status === 200) {
