@@ -40,14 +40,16 @@ function stampRequest(req) {
  * @returns {Promise<http.Server>}
  */
 async function startServer({ dev, port, hostname, dir = path.join(__dirname, '../..') }) {
+  // Listen first: on a busy port, loading Next would already have cleared the running app's .next
+  const server = http.createServer().listen(port, hostname);
+  await once(server, 'listening');
+  // Port 0 means any free port
+  port = server.address().port;
+
   prepareEnv({ port });
   process.env.NODE_ENV = dev ? 'development' : 'production';
   // As `next start` does; without it Next builds its own address from the caller's Host header
   process.env.__NEXT_PRIVATE_ORIGIN = `http://localhost:${port}`;
-
-  // Listen first: on a busy port, loading Next would already have cleared the running app's .next
-  const server = http.createServer().listen(port, hostname);
-  await once(server, 'listening');
 
   try {
     const app = require('next')({ dev, dir, port, hostname });

@@ -158,6 +158,14 @@ test('startServer holds and stamps requests and upgrades until Next is ready', a
   assert.equal('conf' in seen.options, false);
 });
 
+test('startServer tells Next which port was picked for port 0', async () => {
+  const seen = fakeNext({ prepare: async () => {}, getRequestHandler: () => () => {} });
+  const { port } = track(await startServer({ dev: false, port: 0 })).address();
+  assert.notEqual(port, 0);
+  assert.equal(seen.env.PORT, String(port));
+  assert.equal(seen.options.port, port);
+});
+
 test('startServer rejects on a busy or invalid port without loading Next', async () => {
   const seen = fakeNext({});
   const busy = track(http.createServer());
