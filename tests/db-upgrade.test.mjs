@@ -8,7 +8,8 @@ import { after, test } from 'node:test';
 
 // Throwaway databases only, never the real one in prisma/ or local-db/
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-upgrade-'));
-after(() => fs.rmSync(dir, { recursive: true, force: true }));
+// Windows can hold a closed database file open for a moment
+after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const root = path.resolve(import.meta.dirname, '..');
 const sqlPath = path.join(root, 'prisma', 'sql.json');
