@@ -2,6 +2,7 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const { dialog } = require('electron');
+const { startServer } = require('./launcher.cjs');
 
 function formatError(error) {
   const parts = [];
@@ -107,41 +108,13 @@ async function startNextServer(port, app) {
   console.log(`启动 Next.js 服务，端口: ${port}`);
 
   try {
-    // 动态导入 Next.js
-    const next = require('next');
-    const nextApp = next({
-      dev: false,
-      dir: path.join(__dirname, '../..'),
-      conf: {
-        // 配置 Next.js 的日志输出
-        onInfo: info => {
-          console.log(`[Next.js Info] ${info}`);
-        },
-        onError: error => {
-          console.error('[Next.js Error]', error);
-        },
-        onWarn: warn => {
-          console.log(`[Next.js Warning] ${warn}`);
-        }
-      }
-    });
-    const handle = nextApp.getRequestHandler();
+    const server = await startServer({ dev: false, port });
 
-    await nextApp.prepare();
+    // 记录请求日志
+    server.prependListener('request', req => console.log(`[Request] ${req.method} ${req.url}`));
 
-    const server = http.createServer((req, res) => {
-      // 记录请求日志
-      console.log(`[Request] ${req.method} ${req.url}`);
-      handle(req, res);
-    });
-
-    return new Promise(resolve => {
-      server.listen(port, err => {
-        if (err) throw err;
-        console.log('服务已启动，正在打开应用...');
-        resolve(`http://localhost:${port}`);
-      });
-    });
+    console.log('服务已启动，正在打开应用...');
+    return `http://localhost:${port}`;
   } catch (error) {
     console.error('启动服务失败:', error);
     dialog.showErrorBox('启动失败', `无法启动 Next.js 服务: ${error.message}`);
