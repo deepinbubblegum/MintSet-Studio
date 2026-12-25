@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import { getEvalQuestionsWithPagination, getEvalQuestionsStats, deleteEvalQuestion } from '@/lib/db/evalDatasets';
+import {
+  getEvalQuestionsWithPagination,
+  getEvalQuestionsStats,
+  deleteEvalQuestion,
+  createEvalQuestion,
+  createManyEvalQuestions
+} from '@/lib/db/evalDatasets';
 
 /**
  * Get project's evaluation dataset list (paginated)
@@ -87,8 +93,6 @@ export async function POST(request, { params }) {
   try {
     const { projectId } = params;
     const body = await request.json();
-
-    const { createEvalQuestion, createManyEvalQuestions } = require('@/lib/db/evalDatasets');
 
     // Handle batch creation
     if (Array.isArray(body) || (body.items && Array.isArray(body.items))) {

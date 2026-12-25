@@ -3,7 +3,7 @@ import { distillTagsPrompt } from '@/lib/llm/prompts/distillTags';
 import { db } from '@/lib/db';
 import { getProject } from '@/lib/db/projects';
 
-const LLMClient = require('@/lib/llm/core');
+import LLMClient from '@/lib/llm/core';
 
 /**
  * 生成标签接口：根据顶级主题、某级标签构造指定数量的子标签

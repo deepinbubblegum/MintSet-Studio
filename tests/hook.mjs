@@ -9,6 +9,8 @@ const root = path.resolve(import.meta.dirname, '..');
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    // Next has no exports map, so plain Node needs the extension that webpack adds
+    if (specifier === 'next/server') return nextResolve('next/server.js', context);
     let file;
     if (specifier.startsWith('@/')) file = path.join(root, specifier.slice(2));
     else if (

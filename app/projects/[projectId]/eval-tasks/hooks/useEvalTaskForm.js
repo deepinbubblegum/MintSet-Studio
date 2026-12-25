@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getDefaultScoreAnchors } from '@/lib/llm/prompts/llmJudge';
+import { getDefaultScoreAnchors } from '@/lib/llm/prompts/scoreAnchors';
 
 export function useEvalTaskForm(projectId, open) {
   const [models, setModels] = useState([]);

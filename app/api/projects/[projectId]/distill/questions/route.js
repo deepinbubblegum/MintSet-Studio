@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { distillQuestionsPrompt } from '@/lib/llm/prompts/distillQuestions';
 import { db } from '@/lib/db';
 
-const LLMClient = require('@/lib/llm/core');
+import LLMClient from '@/lib/llm/core';
 
 /**
  * 生成问题接口：根据某个标签链路构造指定数量的问题

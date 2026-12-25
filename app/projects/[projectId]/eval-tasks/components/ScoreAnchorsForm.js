@@ -15,7 +15,7 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RestoreIcon from '@mui/icons-material/Restore';
 import { useTranslation } from 'react-i18next';
-import { getDefaultScoreAnchors } from '@/lib/llm/prompts/llmJudge';
+import { getDefaultScoreAnchors } from '@/lib/llm/prompts/scoreAnchors';
 
 /**
  * 评分规则表单组件
