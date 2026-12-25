@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { db as prisma } from '@/lib/db/index';
 import { getImageDetailWithQuestions } from '@/lib/services/images';
-
-const prisma = new PrismaClient();
 
 // 获取下一个有未标注问题的图片
 export async function GET(request, { params }) {

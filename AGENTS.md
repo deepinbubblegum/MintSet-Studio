@@ -51,6 +51,9 @@ npm run dev
 
 # 构建
 npm run build
+
+# 测试（需要 Node 22.15+）
+npm test
 ```
 
 ### 代码规范

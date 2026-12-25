@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { db as prisma } from '@/lib/db/index';
 import { getImageById, getImageChunk } from '@/lib/db/images';
 import { createImageDataset } from '@/lib/db/imageDatasets';
-
-const prisma = new PrismaClient();
 
 // 创建标注
 export async function POST(request, { params }) {

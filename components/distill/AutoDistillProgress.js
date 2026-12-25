@@ -72,20 +72,13 @@ export default function AutoDistillProgress({ open, onClose, progress = {} }) {
   };
 
   return (
-    <Dialog
-      open={open}
-      onClose={progress.stage === 'completed' || !progress.stage ? onClose : null}
-      maxWidth="md"
-      fullWidth
-    >
+    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
       <DialogTitle>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           {t('distill.autoDistillProgress')}
-          {(progress.stage === 'completed' || !progress.stage) && (
-            <IconButton onClick={onClose} aria-label="close">
-              <CloseIcon />
-            </IconButton>
-          )}
+          <IconButton onClick={onClose} aria-label="close">
+            <CloseIcon />
+          </IconButton>
         </Box>
       </DialogTitle>
       <DialogContent>
@@ -189,7 +182,7 @@ export default function AutoDistillProgress({ open, onClose, progress = {} }) {
                   if (log.includes('成功') || log.includes('完成') || log.includes('Successfully')) {
                     color = '#4caf50';
                   }
-                  if (log.includes('失败') || log.toLowerCase().includes('error')) {
+                  if (log.includes('失败') || /error|failed/i.test(log)) {
                     color = '#f44336';
                   }
                   return (

@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import axios from 'axios';
+import { formatDataBatch } from '@/lib/util/datasetFormat';
 
 const useDatasetExport = projectId => {
   const { t } = useTranslation();
@@ -270,90 +271,6 @@ const useDatasetExport = projectId => {
       return headers;
     }
     return [];
-  };
-
-  // 格式化数据批次
-  const formatDataBatch = (dataBatch, exportOptions) => {
-    const formatType = exportOptions.formatType || 'alpaca';
-
-    if (formatType === 'alpaca') {
-      if (exportOptions.alpacaFieldType === 'instruction') {
-        return dataBatch.map(({ question, answer, cot }) => ({
-          instruction: question,
-          input: '',
-          output: cot && exportOptions.includeCOT ? `<think>${cot}</think>\n${answer}` : answer,
-          system: exportOptions.systemPrompt || ''
-        }));
-      } else {
-        return dataBatch.map(({ question, answer, cot }) => ({
-          instruction: exportOptions.customInstruction || '',
-          input: question,
-          output: cot && exportOptions.includeCOT ? `<think>${cot}</think>\n${answer}` : answer,
-          system: exportOptions.systemPrompt || ''
-        }));
-      }
-    } else if (formatType === 'sharegpt') {
-      return dataBatch.map(({ question, answer, cot }) => {
-        const messages = [];
-        if (exportOptions.systemPrompt) {
-          messages.push({ role: 'system', content: exportOptions.systemPrompt });
-        }
-        messages.push({
-          role: 'user',
-          content: question
-        });
-        messages.push({
-          role: 'assistant',
-          content: cot && exportOptions.includeCOT ? `<think>${cot}</think>\n${answer}` : answer
-        });
-        return { messages };
-      });
-    } else if (formatType === 'multilingualthinking') {
-      return dataBatch.map(({ question, answer, cot }) => ({
-        reasoning_language: exportOptions.reasoningLanguage || 'English',
-        developer: exportOptions.systemPrompt || '',
-        user: question,
-        analysis: exportOptions.includeCOT && cot ? cot : null,
-        final: answer,
-        messages: [
-          {
-            content: exportOptions.systemPrompt || '',
-            role: 'system',
-            thinking: null
-          },
-          {
-            content: question,
-            role: 'user',
-            thinking: null
-          },
-          {
-            content: answer,
-            role: 'assistant',
-            thinking: exportOptions.includeCOT && cot ? cot : null
-          }
-        ]
-      }));
-    } else if (formatType === 'custom') {
-      const { questionField, answerField, cotField, includeLabels, includeChunk, questionOnly } =
-        exportOptions.customFields;
-      return dataBatch.map(({ question, answer, cot, questionLabel: labels, chunkContent }) => {
-        const item = { [questionField]: question };
-        if (!questionOnly) {
-          item[answerField] = answer;
-          if (cot && exportOptions.includeCOT && cotField) {
-            item[cotField] = cot;
-          }
-        }
-        if (includeLabels && labels && labels.length > 0) {
-          item.label = labels.split(' ')[1];
-        }
-        if (includeChunk && chunkContent) {
-          item.chunk = chunkContent;
-        }
-        return item;
-      });
-    }
-    return dataBatch;
   };
 
   // 将批次格式化为CSV行

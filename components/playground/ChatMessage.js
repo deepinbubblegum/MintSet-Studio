@@ -17,6 +17,8 @@ import { useTranslation } from 'react-i18next';
 export default function ChatMessage({ message, modelName }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  // 处理推理过程的展示状态
+  const [showThinking, setShowThinking] = useState(message.showThinking || false);
 
   // 用户消息
   if (message.role === 'user') {
@@ -73,8 +75,6 @@ export default function ChatMessage({ message, modelName }) {
 
   // 助手消息
   if (message.role === 'assistant') {
-    // 处理推理过程的展示状态
-    const [showThinking, setShowThinking] = useState(message.showThinking || false);
     const hasThinking = message.thinking && message.thinking.trim().length > 0;
 
     return (

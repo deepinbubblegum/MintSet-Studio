@@ -1,10 +1,6 @@
-import { getProjectRoot } from '@/lib/db/base';
+import { getProjectPath } from '@/lib/db/base';
 import { NextResponse } from 'next/server';
-import path from 'path';
-import { exec } from 'child_process';
-import { promisify } from 'util';
-
-const execAsync = promisify(exec);
+import { spawn } from 'child_process';
 
 /**
  * Open project directory
@@ -24,26 +20,15 @@ export async function POST(request) {
       );
     }
 
-    // Get project root directory
-    const projectRoot = await getProjectRoot();
-    const projectPath = path.join(projectRoot, projectId);
+    const projectPath = await getProjectPath(projectId);
+    const opener = { win32: 'explorer', darwin: 'open' }[process.platform] || 'xdg-open';
 
-    // Open directory based on OS
-    const platform = process.platform;
-    let command;
-
-    if (platform === 'win32') {
-      // Windows
-      command = `explorer "${projectPath}"`;
-    } else if (platform === 'darwin') {
-      // macOS
-      command = `open "${projectPath}"`;
-    } else {
-      // Linux and others
-      command = `xdg-open "${projectPath}"`;
-    }
-
-    await execAsync(command);
+    // No shell, so the path can never be read as a command. Only wait for the start: explorer exits with 1 on success.
+    await new Promise((resolve, reject) => {
+      const child = spawn(opener, [projectPath], { stdio: 'ignore' });
+      child.once('error', reject);
+      child.once('spawn', resolve);
+    });
 
     return NextResponse.json({
       success: true,

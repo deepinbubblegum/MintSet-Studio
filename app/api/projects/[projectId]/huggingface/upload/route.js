@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getProject } from '@/lib/db/projects';
 import { getDatasets } from '@/lib/db/datasets';
+import { getChunkContentsByNames } from '@/lib/db/chunks';
+import { formatDataBatch } from '@/lib/util/datasetFormat';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -30,13 +32,26 @@ export async function POST(request, { params }) {
     }
 
     // 获取数据集问题
-    const questions = await getDatasets(projectId, confirmedOnly);
+    const questions = await getDatasets(projectId, confirmedOnly ? true : undefined);
     if (!questions || questions.length === 0) {
       return NextResponse.json({ error: '没有可用的数据集问题' }, { status: 400 });
     }
 
     // 格式化数据集
-    const formattedData = formatDataset(questions, formatType, systemPrompt, includeCOT, customFields);
+    if (formatType === 'custom' && customFields?.includeChunk) {
+      const chunkContents = await getChunkContentsByNames(projectId, [...new Set(questions.map(q => q.chunkName))]);
+      questions.forEach(q => {
+        q.chunkContent = chunkContents[q.chunkName];
+      });
+    }
+    const formattedData = formatDataBatch(questions, {
+      formatType,
+      systemPrompt,
+      includeCOT,
+      customFields,
+      reasoningLanguage,
+      alpacaFieldType: 'instruction'
+    });
 
     // 创建临时目录
     const tempDir = path.join(os.tmpdir(), `hf-upload-${projectId}-${Date.now()}`);
@@ -122,116 +137,6 @@ export async function POST(request, { params }) {
     console.error('Upload Faile:', String(error));
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
-
-// 格式化数据集
-function formatDataset(questions, formatType, systemPrompt, includeCOT, customFields) {
-  if (formatType === 'alpaca') {
-    return questions.map(q => {
-      const item = {
-        instruction: q.question,
-        input: '',
-        output: includeCOT && q.cot ? `${q.cot}\n\n${q.answer}` : q.answer
-      };
-
-      if (systemPrompt) {
-        item.system = systemPrompt;
-      }
-
-      return item;
-    });
-  } else if (formatType === 'sharegpt') {
-    return questions.map(q => {
-      const messages = [];
-
-      if (systemPrompt) {
-        messages.push({
-          role: 'system',
-          content: systemPrompt
-        });
-      }
-
-      messages.push({
-        role: 'user',
-        content: q.question
-      });
-
-      messages.push({
-        role: 'assistant',
-        content: includeCOT && q.cot ? `${q.cot}\n\n${q.answer}` : q.answer
-      });
-
-      return { messages };
-    });
-  } else if (formatType === 'multilingualthinking') {
-    return questions.map(q => {
-      const messages = [];
-
-      // Main message block
-      const mainMsg = {
-        reasoning_language: reasoningLanguage ? reasoningLanguage : 'English',
-        user: q.question,
-        analysis: includeCOT && q.cot ? `${q.cot}` : null,
-        final: q.answer
-      };
-      if (systemPrompt) {
-        mainMsg.developer = systemPrompt;
-      }
-      messages.push(mainMsg);
-
-      // Optional system prompt
-      if (systemPrompt) {
-        messages.push({
-          role: 'system',
-          content: systemPrompt,
-          thinking: null
-        });
-      }
-
-      // User message
-      messages.push({
-        role: 'user',
-        content: q.question,
-        thinking: null
-      });
-
-      // Assistant message
-      messages.push({
-        role: 'assistant',
-        content: q.answer,
-        thinking: includeCOT && q.cot ? `${q.cot}` : null
-      });
-
-      return { messages };
-    });
-  } else if (formatType === 'custom' && customFields) {
-    return questions.map(q => {
-      const item = {
-        [customFields.questionField]: q.question,
-        [customFields.answerField]: q.answer
-      };
-
-      if (includeCOT && q.cot) {
-        item[customFields.cotField] = q.cot;
-      }
-
-      if (customFields.includeLabels && q.labels) {
-        item.labels = q.labels;
-      }
-
-      if (customFields.includeChunk && q.chunkId) {
-        item.chunkId = q.chunkId;
-      }
-
-      return item;
-    });
-  }
-
-  // 默认返回 alpaca 格式
-  return questions.map(q => ({
-    instruction: q.question,
-    output: includeCOT && q.cot ? `${q.cot}\n\n${q.answer}` : q.answer
-  }));
 }
 
 // 将数据转换为 CSV 格式

@@ -85,8 +85,6 @@ export default function Home() {
           zIndex: 1
         }}
       >
-        {/* <StatsCard projects={projects} /> */}
-
         {loading && (
           <Box
             sx={{

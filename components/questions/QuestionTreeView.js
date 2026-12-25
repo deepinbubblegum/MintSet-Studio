@@ -430,90 +430,99 @@ export default function QuestionTreeView({
 }
 
 // 使用 memo 优化问题项渲染
-const QuestionItem = memo(
-  ({ question, index, total, isSelected, onSelect, onDelete, onGenerate, onEdit, isProcessing, t }) => {
-    const questionKey = question.id;
-    return (
-      <Box key={question.id}>
-        <ListItem
-          sx={{
-            pl: 4,
-            py: 1,
-            borderRadius: '4px',
-            ml: 2,
-            mr: 1,
-            mb: 0.5,
-            bgcolor: isSelected ? 'action.selected' : 'transparent',
-            '&:hover': {
-              bgcolor: 'action.hover'
-            }
-          }}
-        >
-          <Checkbox checked={isSelected} onChange={() => onSelect(questionKey)} size="small" />
-          <QuestionMarkIcon fontSize="small" sx={{ mr: 1, color: 'primary.main' }} />
-          <ListItemText
-            primary={
-              <Typography variant="body2" sx={{ fontWeight: 400 }}>
-                {question.question}
-                {question.dataSites && question.dataSites.length > 0 && (
-                  <Chip
-                    label={t('datasets.answerCount', { count: question.dataSites.length })}
-                    size="small"
-                    color="primary"
-                    variant="outlined"
-                    sx={{ ml: 1, fontSize: '0.75rem', maxWidth: 150 }}
-                  />
-                )}
-              </Typography>
-            }
-            secondary={
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                {t('datasets.source')}: {question.chunk?.name || question.chunkId || t('common.unknown')}
-              </Typography>
-            }
-          />
-          <Box>
-            <Tooltip title={t('common.edit')}>
-              <IconButton
-                size="small"
-                sx={{ mr: 1 }}
-                onClick={() =>
-                  onEdit({
-                    question: question.question,
-                    chunkId: question.chunkId,
-                    label: question.label || 'other'
-                  })
-                }
-                disabled={isProcessing}
-              >
-                <EditIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={t('datasets.generateDataset')}>
-              <IconButton
-                size="small"
-                sx={{ mr: 1 }}
-                onClick={() => onGenerate(question.id, question.question)}
-                disabled={isProcessing}
-              >
-                {isProcessing ? <CircularProgress size={16} /> : <AutoFixHighIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={t('common.delete')}>
-              <IconButton size="small" onClick={() => onDelete(question.id)}>
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          </Box>
-        </ListItem>
-        {index < total - 1 && <Divider component="li" variant="inset" sx={{ ml: 6 }} />}
-      </Box>
-    );
-  }
-);
+const QuestionItem = memo(function QuestionItem({
+  question,
+  index,
+  total,
+  isSelected,
+  onSelect,
+  onDelete,
+  onGenerate,
+  onEdit,
+  isProcessing,
+  t
+}) {
+  const questionKey = question.id;
+  return (
+    <Box key={question.id}>
+      <ListItem
+        sx={{
+          pl: 4,
+          py: 1,
+          borderRadius: '4px',
+          ml: 2,
+          mr: 1,
+          mb: 0.5,
+          bgcolor: isSelected ? 'action.selected' : 'transparent',
+          '&:hover': {
+            bgcolor: 'action.hover'
+          }
+        }}
+      >
+        <Checkbox checked={isSelected} onChange={() => onSelect(questionKey)} size="small" />
+        <QuestionMarkIcon fontSize="small" sx={{ mr: 1, color: 'primary.main' }} />
+        <ListItemText
+          primary={
+            <Typography variant="body2" sx={{ fontWeight: 400 }}>
+              {question.question}
+              {question.dataSites && question.dataSites.length > 0 && (
+                <Chip
+                  label={t('datasets.answerCount', { count: question.dataSites.length })}
+                  size="small"
+                  color="primary"
+                  variant="outlined"
+                  sx={{ ml: 1, fontSize: '0.75rem', maxWidth: 150 }}
+                />
+              )}
+            </Typography>
+          }
+          secondary={
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
+              {t('datasets.source')}: {question.chunk?.name || question.chunkId || t('common.unknown')}
+            </Typography>
+          }
+        />
+        <Box>
+          <Tooltip title={t('common.edit')}>
+            <IconButton
+              size="small"
+              sx={{ mr: 1 }}
+              onClick={() =>
+                onEdit({
+                  question: question.question,
+                  chunkId: question.chunkId,
+                  label: question.label || 'other'
+                })
+              }
+              disabled={isProcessing}
+            >
+              <EditIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={t('datasets.generateDataset')}>
+            <IconButton
+              size="small"
+              sx={{ mr: 1 }}
+              onClick={() => onGenerate(question.id, question.question)}
+              disabled={isProcessing}
+            >
+              {isProcessing ? <CircularProgress size={16} /> : <AutoFixHighIcon fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={t('common.delete')}>
+            <IconButton size="small" onClick={() => onDelete(question.id)}>
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Box>
+      </ListItem>
+      {index < total - 1 && <Divider component="li" variant="inset" sx={{ ml: 6 }} />}
+    </Box>
+  );
+});
 
 // 使用 memo 优化标签项渲染
-const TagItem = memo(({ tag, level, isExpanded, totalQuestions, onToggle, t }) => {
+const TagItem = memo(function TagItem({ tag, level, isExpanded, totalQuestions, onToggle, t }) {
   return (
     <ListItem
       button

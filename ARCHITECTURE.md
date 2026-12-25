@@ -25,14 +25,12 @@ easy-dataset/
 │   ├── home/              # 主页相关组件
 │   │   ├── HeroSection.js
 │   │   ├── ProjectList.js
-│   │   └── StatsCard.js
 │   ├── Navbar.js          # 导航栏组件
 │   └── CreateProjectDialog.js
 ├── lib/                    # 工具库
 │   └── db/                # 数据库模块
 │       ├── base.js        # 基础工具函数
 │       ├── projects.js    # 项目管理
-│       ├── texts.js       # 文本处理
 │       ├── datasets.js    # 数据集管理
 │       └── index.js       # 模块导出
 ├── styles/                # 样式文件
@@ -56,12 +54,6 @@ easy-dataset/
 - 项目配置管理
 - 项目目录结构维护
 
-#### texts.js
-
-- 文献处理功能
-- 文本片段存储和检索
-- 文件上传处理
-
 #### datasets.js
 
 - 数据集生成和管理
@@ -81,7 +73,6 @@ easy-dataset/
 
 - HeroSection.js: 主页顶部展示区
 - ProjectList.js: 项目列表展示
-- StatsCard.js: 数据统计展示
 - CreateProjectDialog.js: 创建项目的对话框
 
 ### 3. 页面路由 (`app/`)

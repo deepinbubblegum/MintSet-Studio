@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, beforeEach, test } from 'node:test';
+
+// A throwaway database, never the real one in prisma/ or local-db/
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-test-'));
+process.env.DATABASE_URL = `file:${path.join(dir, 'test.sqlite').replaceAll('\\', '/')}`;
+execSync('npx prisma db push --skip-generate', { stdio: 'pipe' });
+
+const { db } = await import('@/lib/db/index');
+const { batchSaveTags, deleteTag, updateTag } = await import('@/lib/db/tags');
+const { getDatasetsIds } = await import('@/lib/db/datasets');
+const { getQuestionsByTag } = await import('@/lib/db/questions');
+const { hasFileWithSameName } = await import('@/lib/db/upload-files');
+const { getProjectPath } = await import('@/lib/db/base');
+const { formatDataBatch } = await import('@/lib/util/datasetFormat');
+const { extractChoices } = await import('@/lib/services/evaluation/choices');
+const { getAssistantReplyPrompt } = await import('@/lib/llm/prompts/multiTurnConversation');
+const { distillQuestionsPrompt } = await import('@/lib/llm/prompts/distillQuestions');
+
+const projectId = 'p';
+const addQuestion = label => db.questions.create({ data: { projectId, chunkId: 'c', question: `q-${label}`, label } });
+const addDataset = questionLabel =>
+  db.datasets.create({
+    data: {
+      projectId,
+      questionId: 'x',
+      question: 'q',
+      answer: 'a',
+      chunkName: 'c',
+      chunkContent: '',
+      model: 'm',
+      questionLabel,
+      cot: ''
+    }
+  });
+const tagByLabel = label => db.tags.findFirst({ where: { label } });
+
+before(async () => {
+  await db.projects.create({ data: { id: projectId, name: 'n', description: '' } });
+  await db.chunks.create({
+    data: { id: 'c', name: 'c', projectId, fileId: 'f', fileName: 'f', content: '', summary: '', size: 1 }
+  });
+});
+
+beforeEach(async () => {
+  await db.datasets.deleteMany();
+  await db.questions.deleteMany();
+  await db.tags.deleteMany();
+});
+
+after(async () => {
+  await db.$disconnect();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('project paths cannot leave the data directory', async () => {
+  for (const id of ['..', '.', '', 'a/b', 'a\\b', 'x" & calc', undefined, ['..']]) {
+    await assert.rejects(getProjectPath(id), /Invalid project ID/);
+  }
+  assert.equal(path.basename(await getProjectPath('V1StGXR8_Z-j')), 'V1StGXR8_Z-j');
+});
+
+test('a second file with the same name is detected, also across .pdf and .md', async () => {
+  await db.uploadFiles.create({
+    data: { projectId, fileName: 'Report.pdf', size: 1, md5: 'm', fileExt: '.pdf', path: '' }
+  });
+  assert.equal(await hasFileWithSameName(projectId, 'report.md'), true);
+  assert.equal(await hasFileWithSameName(projectId, 'report2.md'), false);
+  assert.equal(await hasFileWithSameName('other', 'Report.pdf'), false);
+});
+
+test('a failed tag save keeps the old tag tree', async () => {
+  await batchSaveTags(projectId, [{ label: 'A', child: [{ label: 'B' }] }]);
+  await assert.rejects(batchSaveTags(projectId, [{ label: 'C' }, { name: 'no label' }]));
+  assert.deepEqual(
+    (await db.tags.findMany({ orderBy: { label: 'asc' } })).map(t => t.label),
+    ['A', 'B']
+  );
+});
+
+test('deleting a tag keeps data that a same-named tag still uses', async () => {
+  await batchSaveTags(projectId, [
+    { label: 'A', child: [{ label: 'Intro' }, { label: 'Only A' }] },
+    { label: 'B', child: [{ label: 'Intro' }] }
+  ]);
+  for (const label of ['Intro', 'Only A']) {
+    await addQuestion(label);
+    await addDataset(label);
+  }
+
+  await deleteTag((await tagByLabel('A')).id);
+  assert.deepEqual(
+    (await db.questions.findMany()).map(q => q.label),
+    ['Intro']
+  );
+  assert.deepEqual(
+    (await db.datasets.findMany()).map(d => d.questionLabel),
+    ['Intro']
+  );
+
+  await deleteTag((await tagByLabel('B')).id);
+  assert.equal(await db.questions.count(), 0);
+  assert.equal(await db.tags.count(), 0);
+});
+
+test('renaming a tag renames the label on its questions and datasets', async () => {
+  await batchSaveTags(projectId, [{ label: 'Old' }]);
+  await addQuestion('Old');
+  await addDataset('Old');
+  await updateTag('New', (await tagByLabel('Old')).id);
+  assert.equal((await db.questions.findFirst()).label, 'New');
+  assert.equal((await db.datasets.findFirst()).questionLabel, 'New');
+});
+
+test('filters: datasets without COT, uncategorized questions without any tags', async () => {
+  await addDataset('x');
+  await addQuestion('x');
+  assert.equal((await getDatasetsIds(projectId, undefined, '', 'question', 'no')).length, 1);
+  assert.equal((await getQuestionsByTag(projectId, 'uncategorized')).length, 1);
+});
+
+test('prompts contain the document and the existing questions', async () => {
+  const reply = await getAssistantReplyPrompt('en', {
+    scenario: 's',
+    roleA: 'a',
+    roleB: 'b',
+    chunkContent: 'REALDOC',
+    conversationHistory: 'h',
+    currentRound: 1,
+    totalRounds: 2
+  });
+  assert.match(reply, /REALDOC/);
+  for (const language of ['zh-CN', 'en', 'tr', 'th']) {
+    const prompt = await distillQuestionsPrompt(language, {
+      tagPath: 'x',
+      currentTag: 'x',
+      existingQuestions: ['OLDQ']
+    });
+    assert.match(prompt, /OLDQ/, language);
+    assert.doesNotMatch(prompt, /\{\{existingQuestions/, language);
+  }
+});
+
+test('single choice answers', () => {
+  const cases = {
+    B: 'B',
+    b: 'B',
+    '**B**': 'B',
+    '(B)': 'B',
+    'B. Paris': 'B',
+    'b) a city': 'B',
+    'B: Vitamin C': 'B',
+    'B. Vitamin C': 'B',
+    'The answer is B': 'B',
+    'Answer: C': 'C',
+    '答案是B。': 'B',
+    'คำตอบคือ B': 'B',
+    'I do not know': '',
+    '': ''
+  };
+  for (const [answer, expected] of Object.entries(cases))
+    assert.equal(extractChoices(answer, 4, true), expected, answer);
+  assert.notEqual(extractChoices('A or B', 4, true).length, 1);
+});
+
+test('multiple choice answers', () => {
+  const cases = {
+    AC: 'AC',
+    'C, A': 'AC',
+    'A and C': 'AC',
+    '["A","C"]': 'AC',
+    'Answer: A, C': 'AC',
+    'a,c': 'AC',
+    AAC: 'AC'
+  };
+  for (const [answer, expected] of Object.entries(cases)) assert.equal(extractChoices(answer, 4), expected, answer);
+});
+
+test('export format keeps the reasoning inside <think> and sets its language', () => {
+  const row = { question: 'q', answer: 'a', cot: 'c', questionLabel: '1.1 Data Science', chunkContent: 'text' };
+  const [alpaca] = formatDataBatch([row], { formatType: 'alpaca', alpacaFieldType: 'instruction', includeCOT: true });
+  assert.equal(alpaca.output, '<think>c</think>\na');
+  const [thinking] = formatDataBatch([row], { formatType: 'multilingualthinking', reasoningLanguage: 'Thai' });
+  assert.equal(thinking.reasoning_language, 'Thai');
+  const customFields = { questionField: 'q', answerField: 'a', includeLabels: true, includeChunk: true };
+  assert.deepEqual(formatDataBatch([row], { formatType: 'custom', customFields }), [
+    { q: 'q', a: 'a', label: 'Data Science', chunk: 'text' }
+  ]);
+});

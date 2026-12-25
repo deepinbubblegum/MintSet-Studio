@@ -28,7 +28,7 @@ export async function POST(request, { params }) {
     await fs.mkdir(tempDir, { recursive: true });
 
     // 1. 保存 PDF 到临时目录
-    tempPdfPath = path.join(tempDir, `temp_${Date.now()}_${pdfFile.name}`);
+    tempPdfPath = path.join(tempDir, `temp_${Date.now()}_${path.basename(pdfFile.name)}`);
     const pdfBuffer = Buffer.from(await pdfFile.arrayBuffer());
     await fs.writeFile(tempPdfPath, pdfBuffer);
 

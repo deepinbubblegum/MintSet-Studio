@@ -28,7 +28,7 @@ export async function POST(request, { params }) {
     await fs.mkdir(tempDir, { recursive: true });
 
     // 1. 保存压缩包到临时目录
-    tempZipPath = path.join(tempDir, `temp_${Date.now()}_${zipFile.name}`);
+    tempZipPath = path.join(tempDir, `temp_${Date.now()}_${path.basename(zipFile.name)}`);
     const zipBuffer = Buffer.from(await zipFile.arrayBuffer());
     await fs.writeFile(tempZipPath, zipBuffer);
 

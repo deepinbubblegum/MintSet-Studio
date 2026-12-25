@@ -1,4 +1,4 @@
-const { app, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const { setupLogging, setupIpcLogging } = require('./modules/logger');
 const { createWindow, loadAppUrl, openDevTools, getMainWindow } = require('./modules/window-manager');
 const { createMenu } = require('./modules/menu');

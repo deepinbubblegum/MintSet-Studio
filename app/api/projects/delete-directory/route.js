@@ -1,6 +1,5 @@
-import { getProjectRoot } from '@/lib/db/base';
+import { getProjectPath } from '@/lib/db/base';
 import { NextResponse } from 'next/server';
-import path from 'path';
 import fs from 'fs';
 import { promisify } from 'util';
 
@@ -24,9 +23,7 @@ export async function POST(request) {
       );
     }
 
-    // Get project root directory
-    const projectRoot = await getProjectRoot();
-    const projectPath = path.join(projectRoot, projectId);
+    const projectPath = await getProjectPath(projectId);
 
     // Check if directory exists
     if (!fs.existsSync(projectPath)) {

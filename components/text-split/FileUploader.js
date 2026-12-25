@@ -188,17 +188,29 @@ export default function FileUploader({
     setUploading(true);
     try {
       const uploadedFileInfos = [];
+      const failedFiles = [];
+      // 单个文件失败（如重名）不影响其他文件，失败的保留在列表中
       for (const file of files) {
-        const { fileContent, fileName } = await getContent(file);
-        const data = await fileApi.uploadFile({ file, projectId, fileContent, fileName, t });
-        uploadedFileInfos.push({ fileName: data.fileName, fileId: data.fileId });
+        try {
+          const { fileContent, fileName } = await getContent(file);
+          const data = await fileApi.uploadFile({ file, projectId, fileContent, fileName, t });
+          uploadedFileInfos.push({ fileName: data.fileName, fileId: data.fileId });
+        } catch (err) {
+          failedFiles.push(file);
+          toast.error(`${file.name}: ${err.message}`);
+        }
       }
-      toast.success(t('textSplit.uploadSuccess', { count: files.length }));
-      setFiles([]);
+      setFiles(failedFiles);
+      if (uploadedFileInfos.length === 0) return;
+      toast.success(t('textSplit.uploadSuccess', { count: uploadedFileInfos.length }));
       setCurrentPage(1);
       await fetchUploadedFiles();
       if (onUploadSuccess) {
-        await onUploadSuccess(uploadedFileInfos, pdfFiles, domainTreeActionType);
+        await onUploadSuccess(
+          uploadedFileInfos,
+          pdfFiles.filter(pdf => !failedFiles.some(file => file.name === pdf.name)),
+          domainTreeActionType
+        );
       }
     } catch (err) {
       toast.error(err.message || t('textSplit.uploadFailed'));

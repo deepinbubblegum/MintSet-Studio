@@ -31,6 +31,7 @@ import DomainAnalysis from '@/components/text-split/DomainAnalysis';
 import useTaskSettings from '@/hooks/useTaskSettings';
 import { useAtomValue } from 'jotai/index';
 import { selectedModelInfoAtom } from '@/lib/store';
+import { fileApi } from '@/lib/api';
 import useChunks from './useChunks';
 import useQuestionGeneration from './useQuestionGeneration';
 import useDataCleaning from './useDataCleaning';
@@ -115,7 +116,12 @@ export default function TextSplitPage({ params }) {
       setLoading(true);
       closeDeleteConfirm();
 
-      await axios.delete(`/api/projects/${projectId}/files/${fileToDelete.fileId}`);
+      await fileApi.deleteFile({
+        fileToDelete,
+        projectId,
+        domainTreeActionType: 'keep',
+        modelInfo: selectedModelInfo || {}
+      });
       await fetchUploadedFiles();
       fetchChunks();
 

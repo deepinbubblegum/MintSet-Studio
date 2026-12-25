@@ -25,14 +25,12 @@ easy-dataset/
 │   ├── home/              # Ana sayfa bileşenleri
 │   │   ├── HeroSection.js
 │   │   ├── ProjectList.js
-│   │   └── StatsCard.js
 │   ├── Navbar.js          # Navigasyon çubuğu bileşeni
 │   └── CreateProjectDialog.js
 ├── lib/                    # Araç kütüphanesi
 │   └── db/                # Veritabanı modülü
 │       ├── base.js        # Temel yardımcı fonksiyonlar
 │       ├── projects.js    # Proje yönetimi
-│       ├── texts.js       # Metin işleme
 │       ├── datasets.js    # Veri seti yönetimi
 │       └── index.js       # Modül dışa aktarımı
 ├── styles/                # Stil dosyaları
@@ -56,12 +54,6 @@ easy-dataset/
 - Proje yapılandırma yönetimi
 - Proje dizin yapısı bakımı
 
-#### texts.js
-
-- Belge işleme fonksiyonları
-- Metin parçası depolama ve geri alma
-- Dosya yükleme işleme
-
 #### datasets.js
 
 - Veri seti oluşturma ve yönetim
@@ -81,7 +73,6 @@ easy-dataset/
 
 - HeroSection.js: Ana sayfa üst gösterim alanı
 - ProjectList.js: Proje listesi gösterimi
-- StatsCard.js: Veri istatistikleri gösterimi
 - CreateProjectDialog.js: Proje oluşturma diyaloğu
 
 ### 3. Sayfa Yönlendirmesi (`app/`)

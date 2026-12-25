@@ -4,10 +4,10 @@ import path from 'path';
 import { getProjectRoot, ensureDir } from '@/lib/db/base';
 import { promises as fs } from 'fs';
 import {
-  checkUploadFileInfoByMD5,
   createUploadFileInfo,
   delUploadFileInfoById,
-  getUploadFilesPagination
+  getUploadFilesPagination,
+  hasFileWithSameName
 } from '@/lib/db/upload-files';
 import { getFileMD5 } from '@/lib/util/file';
 import { batchSaveTags } from '@/lib/db/tags';
@@ -174,7 +174,7 @@ export async function POST(request, { params }) {
 
     // 检查请求头中是否包含文件名
     const encodedFileName = request.headers.get('x-file-name');
-    const fileName = encodedFileName ? decodeURIComponent(encodedFileName) : null;
+    const fileName = encodedFileName ? path.basename(decodeURIComponent(encodedFileName)) : null;
     console.log('Get file name from request header:', fileName);
 
     if (!fileName) {
@@ -188,6 +188,15 @@ export async function POST(request, { params }) {
     // 检查文件类型
     if (!fileName.endsWith('.md') && !fileName.endsWith('.pdf')) {
       return NextResponse.json({ error: 'Only Markdown files are supported' }, { status: 400 });
+    }
+
+    if (await hasFileWithSameName(projectId, fileName)) {
+      return NextResponse.json(
+        {
+          error: `A file named "${fileName}" (.md or .pdf) already exists in this project. Rename it or delete the old one.`
+        },
+        { status: 409 }
+      );
     }
 
     // 直接从请求体中读取二进制数据
@@ -208,11 +217,6 @@ export async function POST(request, { params }) {
     const md5 = await getFileMD5(filePath);
     //获取文件扩展名
     const ext = path.extname(filePath);
-
-    // let res = await checkUploadFileInfoByMD5(projectId, md5);
-    // if (res) {
-    //   return NextResponse.json({ error: `【${fileName}】该文件已在此项目中存在` }, { status: 400 });
-    // }
 
     let fileInfo = await createUploadFileInfo({
       projectId,

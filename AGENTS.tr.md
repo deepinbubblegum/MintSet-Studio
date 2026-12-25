@@ -51,6 +51,9 @@ npm run dev
 
 # Derleme
 npm run build
+
+# Testler (Node 22.15+ gerekir)
+npm test
 ```
 
 ### Kodlama Standartları
