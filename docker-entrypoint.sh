@@ -61,6 +61,12 @@ if [ ! -f "$DB_FILE" ]; then
     fi
 else
     echo "${GREEN}Database file exists: $DB_FILE${NC}"
+
+    # Use the image's sql.json: the mounted prisma directory may hold another version
+    if ! node /app/electron/scripts/upgrade-db.cjs "$DB_FILE" "$PRISMA_TEMPLATE_DIR/sql.json" "$PRISMA_DIR"; then
+        echo "${RED}ERROR: Database upgrade failed. The application was not started.${NC}"
+        exit 1
+    fi
 fi
 
 echo "${GREEN}=== Database Ready! Starting application... ===${NC}"

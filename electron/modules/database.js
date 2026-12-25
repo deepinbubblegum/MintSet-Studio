@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { dialog } = require('electron');
-const { updateDatabase } = require('./db-updater');
+const { upgradeDatabase } = require('./db-upgrade.cjs');
 
 /**
  * 清除数据库缓存
@@ -99,34 +99,16 @@ async function initializeDatabase(app) {
     } else {
       // 数据库文件存在，检查是否需要更新
       global.appLog('检查数据库是否需要更新...');
-      try {
-        const resourcesPath =
-          process.env.NODE_ENV === 'development' ? path.join(__dirname, '../..') : process.resourcesPath;
+      const resourcesPath =
+        process.env.NODE_ENV === 'development' ? path.join(__dirname, '../..') : process.resourcesPath;
 
-        const isDev = process.env.NODE_ENV === 'development';
-
-        // 更新数据库
-        const result = await updateDatabase(userDataPath, resourcesPath, isDev, global.appLog);
-
-        if (result.updated) {
-          global.appLog(`数据库更新成功: ${result.message}`);
-          global.appLog(`执行的版本: ${result.executedVersions.join(', ')}`);
-        } else {
-          global.appLog(`数据库无需更新: ${result.message}`);
-        }
-      } catch (error) {
-        console.error('数据库更新失败:', error);
-        global.appLog(`数据库更新失败: ${error.message}`, 'error');
-
-        // 非致命错误，只提示但不阻止应用启动
-        dialog.showMessageBox({
-          type: 'warning',
-          title: '数据库更新警告',
-          message: '数据库更新过程中出现错误，部分功能可能受影响。',
-          detail: `错误详情: ${error.message}\n\n您可以继续使用应用，但如果遇到问题，请重新安装应用。`,
-          buttons: ['继续']
-        });
-      }
+      await upgradeDatabase({
+        dbPath: dbFilePath,
+        sqlPath: path.join(resourcesPath, 'prisma', 'sql.json'),
+        // Not in local-db: clearDatabaseCache deletes every other file there
+        backupDir: path.join(userDataPath, 'db-backups'),
+        log: global.appLog
+      });
     }
 
     return {

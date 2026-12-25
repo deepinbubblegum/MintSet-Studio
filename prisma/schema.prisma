@@ -36,6 +36,8 @@ model Projects {
   ImageDatasets        ImageDatasets[]
   QuestionTemplates    QuestionTemplates[]
   EvalDatasets         EvalDatasets[]
+  ownerId              String?
+  ProjectMembers       ProjectMembers[]
 }
 
 model UploadFiles {
@@ -196,24 +198,29 @@ model ModelConfig {
   status       Int
   createAt     DateTime @default(now())
   updateAt     DateTime @updatedAt
+  userId       String?
+  Task         Task[]
 }
 
 model Task {
-  id             String    @id @default(nanoid())
-  project        Projects  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id             String       @id @default(nanoid())
+  project        Projects     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   projectId      String
   taskType       String // 任务类型: text-processing, question-generation, answer-generation, data-distillation
   status         Int // 任务状态: 0-处理中, 1-已完成, 2-失败, 3-已中断
-  startTime      DateTime  @default(now())
+  startTime      DateTime     @default(now())
   endTime        DateTime?
-  completedCount Int       @default(0)
-  totalCount     Int       @default(0)
+  completedCount Int          @default(0)
+  totalCount     Int          @default(0)
   modelInfo      String // JSON格式存储，包含使用的模型信息
-  language       String    @default("zh-CN")
-  detail         String    @default("") // 任务详情
-  note           String    @default("") // 任务备注
-  createAt       DateTime  @default(now())
-  updateAt       DateTime  @updatedAt
+  language       String       @default("zh-CN")
+  detail         String       @default("") // 任务详情
+  note           String       @default("") // 任务备注
+  createAt       DateTime     @default(now())
+  updateAt       DateTime     @updatedAt
+  userId         String?
+  modelConfigId  String?
+  modelConfig    ModelConfig? @relation(fields: [modelConfigId], references: [id], onDelete: SetNull)
 
   @@index([projectId])
 }
@@ -403,4 +410,35 @@ model EvalResults {
   @@index([projectId])
   @@index([taskId])
   @@index([evalDatasetId])
+}
+
+model Users {
+  id             String           @id @default(nanoid())
+  username       String           @unique
+  passwordHash   String
+  role           String           @default("user") // 'admin' | 'user'
+  disabled       Boolean          @default(false)
+  createAt       DateTime         @default(now())
+  Sessions       Sessions[]
+  ProjectMembers ProjectMembers[]
+}
+
+model Sessions {
+  tokenHash String   @id
+  user      Users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  expiresAt DateTime
+}
+
+// The owner has a row too; the owner is the user in Projects.ownerId
+model ProjectMembers {
+  project              Projects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectId            String
+  user                 Users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId               String
+  defaultModelConfigId String?
+  huggingfaceToken     String   @default("")
+  minerUToken          String   @default("")
+
+  @@id([projectId, userId])
 }

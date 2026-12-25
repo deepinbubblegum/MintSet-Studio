@@ -61,6 +61,8 @@ app.whenReady().then(async () => {
       `An error occurred during startup, which may affect application functionality.
     Error details: ${error.message}`
     );
+    // Without a window the app would keep running unseen
+    if (!mainWindow) app.exit(1);
   }
 });
 
