@@ -55,13 +55,20 @@ test('a missing or broken hash never verifies and never throws', async () => {
 });
 
 test('a missing account still costs a scrypt run', async () => {
-  const time = async hash => {
+  const hash = await hashPassword('password2');
+  const times = { real: [], missing: [] };
+  const time = async (list, stored) => {
     const start = performance.now();
-    await verifyPassword('password1', hash);
-    return performance.now() - start;
+    await verifyPassword('password1', stored);
+    list.push(performance.now() - start);
   };
-  const real = await time(await hashPassword('password2'));
-  assert.ok((await time(null)) > real / 3);
+  // Interleaved medians, so one busy moment cannot decide the result
+  for (let i = 0; i < 5; i++) {
+    await time(times.real, hash);
+    await time(times.missing, null);
+  }
+  const median = list => list.sort((x, y) => x - y)[2];
+  assert.ok(median(times.missing) > median(times.real) / 3);
 });
 
 test('username and password rules', () => {
@@ -161,6 +168,30 @@ test('success clears the pair but gives the IP back only that attempt', () => {
   assert.equal(l.attempt('more', 'ip'), false);
   l.success('nobody', 'unknown');
   assert.equal(allowed(l, 6, 'nobody', 'unknown'), 5);
+});
+
+test('successful logins do not keep old IP failures alive', () => {
+  const l = limiter();
+  for (let i = 0; i < 49; i++) assert.equal(l.attempt(`user${i}`, 'ip'), true);
+  l.clock.time = 240_000;
+  assert.equal(l.attempt('owner', 'ip'), true);
+  l.success('owner', 'ip');
+  l.clock.time = 300_000;
+  for (let i = 0; i < 50; i++) assert.equal(l.attempt(`later${i}`, 'ip'), true);
+  assert.equal(l.attempt('later50', 'ip'), false);
+});
+
+test('a refund does not shorten a block that 50 failures earn', () => {
+  const l = limiter();
+  for (let i = 0; i < 49; i++) l.attempt(`user${i}`, 'ip');
+  l.clock.time = 240_000;
+  assert.equal(l.attempt('owner', 'ip'), true);
+  l.success('owner', 'ip');
+  assert.equal(l.attempt('user49', 'ip'), true);
+  l.clock.time = 240_000 + 299_999;
+  assert.equal(l.attempt('user50', 'ip'), false);
+  l.clock.time = 240_000 + 300_000;
+  assert.equal(l.attempt('user50', 'ip'), true);
 });
 
 test('at most 10,000 entries, oldest out first', () => {
@@ -267,6 +298,27 @@ test('a failed rotation keeps the old sessions', async t => {
     await db.$executeRawUnsafe('DROP TRIGGER no_session');
   }
   assert.ok(await getSessionUser(withToken(token)));
+});
+
+test('rotating inside a transaction is undone with it', async () => {
+  const user = await addUser('atomic');
+  const token = await createSession(user.id);
+  let cookie;
+  await assert.rejects(
+    db.$transaction(async tx => {
+      await tx.users.update({ where: { id: user.id }, data: { passwordHash: 'changed' } });
+      cookie = await rotateSession(user.id, request(), tx);
+      throw new Error('later step failed');
+    }),
+    /later step failed/
+  );
+  assert.ok(await getSessionUser(withToken(token)));
+  assert.equal(await getSessionUser(request({ cookie: cookie.split(';')[0] })), null);
+  assert.equal((await db.users.findUnique({ where: { id: user.id } })).passwordHash, 'unused');
+
+  cookie = await db.$transaction(tx => rotateSession(user.id, request(), tx));
+  assert.equal(await getSessionUser(withToken(token)), null);
+  assert.ok(await getSessionUser(request({ cookie: cookie.split(';')[0] })));
 });
 
 test('cookie attributes, with Secure from COOKIE_SECURE first', () => {
