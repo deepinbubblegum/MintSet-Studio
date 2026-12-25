@@ -19,7 +19,7 @@ const { NODE_OPTIONS, ...cleanEnv } = process.env;
 const url = file => `file:${file.replaceAll('\\', '/')}`;
 process.env.DATABASE_URL = url(path.join(dir, 'unused.sqlite'));
 
-const { upgradeDatabase } = await import('../electron/modules/db-upgrade.cjs');
+const { backupDatabase, upgradeDatabase } = await import('../electron/modules/db-upgrade.cjs');
 const { PrismaClient } = await import('@prisma/client');
 
 const prisma = (...args) =>
@@ -218,6 +218,68 @@ test('a failing statement throws, keeps the backup and can be rerun', async () =
   await upgradeDatabase({ ...options, backupDir: path.join(folder, 'rerun') });
   assert.equal(diff(dbPath).status, 0);
   assert.ok(indexes(dbPath, 'Users').includes('Users_username_key'));
+});
+
+/** Options whose upgrade always fails after the backup, as in a container that keeps restarting. */
+function setUpFailing(mode) {
+  const { folder, dbPath, options } = setUp(oldTemplate);
+  const failingSqlPath = path.join(folder, 'failing.json');
+  fs.writeFileSync(
+    failingSqlPath,
+    JSON.stringify([{ version: 'x', sql: 'ALTER TABLE NoSuchTable ADD COLUMN a TEXT;' }])
+  );
+  // Stays open so that in WAL mode the row stays in -wal
+  const writer = new DatabaseSync(dbPath);
+  const addProject = id =>
+    writer.exec(`INSERT INTO Projects (id, name, description, updateAt) VALUES ('${id}', 'n', 'd', 0)`);
+  writer.exec(`PRAGMA journal_mode = ${mode}; PRAGMA wal_autocheckpoint = 0`);
+  addProject('late');
+  const fail = () => assert.rejects(upgradeDatabase({ ...options, sqlPath: failingSqlPath }), /NoSuchTable/);
+  const backups = () => fs.readdirSync(options.backupDir).map(name => path.join(options.backupDir, name));
+  return { writer, addProject, fail, backups };
+}
+
+for (const mode of ['delete', 'wal'])
+  test(`repeated failures of a ${mode} database keep one backup until a row changes`, async () => {
+    const { writer, addProject, fail, backups } = setUpFailing(mode);
+    try {
+      const before = readAll(writer);
+      for (let run = 0; run < 3; run++) await fail();
+      // Any leftover temporary file would be listed too
+      assert.equal(backups().length, 1);
+      assert.deepEqual(dump(backups()[0]), before);
+
+      addProject('later');
+      await fail();
+      await fail();
+      assert.equal(backups().length, 2);
+      assert.deepEqual(dump(backups()[0]), before);
+      assert.deepEqual(dump(backups()[1]), readAll(writer));
+    } finally {
+      writer.close();
+    }
+  });
+
+test('two starts at the same moment share one backup', async () => {
+  const { writer, fail, backups } = setUpFailing('delete');
+  try {
+    await Promise.all([fail(), fail()]);
+    assert.equal(backups().length, 1);
+    assert.deepEqual(dump(backups()[0]), readAll(writer));
+  } finally {
+    writer.close();
+  }
+});
+
+test('a failed backup leaves no file behind and keeps earlier ones', async () => {
+  const backupDir = fs.mkdtempSync(path.join(dir, 'partial-'));
+  fs.writeFileSync(path.join(backupDir, 'db-backup-20200101-000000.sqlite'), 'earlier');
+  const diskFull = async sql => {
+    fs.writeFileSync(sql.match(/'(.*)'/)[1], 'half');
+    throw new Error('disk full');
+  };
+  await assert.rejects(backupDatabase(backupDir, diskFull), /disk full/);
+  assert.deepEqual(fs.readdirSync(backupDir), ['db-backup-20200101-000000.sqlite']);
 });
 
 test('nothing changes when the backup fails or a statement is not understood', async () => {

@@ -1,5 +1,7 @@
+const { createHash, randomUUID } = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { setTimeout: sleep } = require('timers/promises');
 
 /**
  * Splits sql.json into single statements and names what each one adds.
@@ -32,29 +34,76 @@ async function readStructure(db) {
   return new Set(rows.flatMap(row => [row.table, `${row.table}.${row.column}`]).map(name => name.toLowerCase()));
 }
 
+async function hashFile(file) {
+  const hash = createHash('sha256');
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+async function haveSameContent(a, b) {
+  return fs.statSync(a).size === fs.statSync(b).size && (await hashFile(a)) === (await hashFile(b));
+}
+
+function timestamp() {
+  const now = new Date();
+  const pad = number => String(number).padStart(2, '0');
+  const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  return `${date}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+}
+
 /**
- * Writes the whole database, rows still in -wal included, to one new file.
+ * Moves a finished file to a new db-backup name, unless the newest backup already has the same content.
+ * @returns {Promise<string>} the path of the backup that holds the content
+ */
+async function keepAsBackup(tempPath, backupDir) {
+  for (;;) {
+    const newest = fs
+      .readdirSync(backupDir)
+      .filter(name => /^db-backup-\d{8}-\d{6}\.sqlite$/.test(name))
+      .sort()
+      .at(-1);
+    if (newest && (await haveSameContent(tempPath, path.join(backupDir, newest)))) return path.join(backupDir, newest);
+
+    const backupPath = path.join(backupDir, `db-backup-${timestamp()}.sqlite`);
+    try {
+      // A rename overwrites, so first claim the name; 'wx' fails when the file exists
+      fs.closeSync(fs.openSync(backupPath, 'wx'));
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      // Taken within this second, perhaps by another process with the same content: look again
+      await sleep(1000);
+      continue;
+    }
+    try {
+      fs.renameSync(tempPath, backupPath);
+    } catch (error) {
+      fs.rmSync(backupPath, { force: true });
+      throw error;
+    }
+    return backupPath;
+  }
+}
+
+/**
+ * Writes the whole database, rows still in -wal included, to one file.
+ * VACUUM INTO gives identical bytes for an unchanged database, so an upgrade that fails at every
+ * start keeps one backup instead of filling the disk.
  * @param {string} backupDir
  * @param {(sql: string) => Promise<unknown>} execute runs SQL on the database to back up, throws on failure
  * @returns {Promise<string>} the backup's path
  */
 async function backupDatabase(backupDir, execute) {
-  const now = new Date();
-  const pad = number => String(number).padStart(2, '0');
-  const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
-  const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  const backupPath = path.join(backupDir, `db-backup-${date}-${time}.sqlite`);
-
   fs.mkdirSync(backupDir, { recursive: true });
-  if (fs.existsSync(backupPath)) throw new Error(`Backup file already exists: ${backupPath}`);
+  // Not a db-backup name until it is complete; .sqlite keeps it covered by the git and Docker ignore rules
+  const tempPath = path.join(backupDir, `partial-${randomUUID()}.sqlite`);
   try {
-    await execute(`VACUUM INTO '${backupPath.replaceAll("'", "''")}'`);
+    await execute(`VACUUM INTO '${tempPath.replaceAll("'", "''")}'`);
+    return await keepAsBackup(tempPath, backupDir);
   } catch (error) {
-    // A half-written file must not pass for a backup
-    fs.rmSync(backupPath, { force: true });
     throw new Error(`Database backup failed, nothing was changed: ${error.message}`, { cause: error });
+  } finally {
+    fs.rmSync(tempPath, { force: true, maxRetries: 10, retryDelay: 100 });
   }
-  return backupPath;
 }
 
 /**
