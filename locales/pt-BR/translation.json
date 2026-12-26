@@ -320,7 +320,10 @@
     "back": "Voltar",
     "refresh": "Atualizar",
     "expand": "Expandir Todos",
-    "collapse": "Recolher Conteúdo"
+    "collapse": "Recolher Conteúdo",
+    "retry": "Tentar novamente",
+    "help": "Ajuda",
+    "projectIdRequired": "Falta o ID do projeto"
   },
   "home": {
     "title": "Easy Dataset",
@@ -358,7 +361,8 @@
     "backToHome": "Voltar para Início",
     "deleteConfirmTitle": "Confirmar Exclusão do Projeto",
     "title": "Gerenciamento de Projetos",
-    "openDirectory": "Abrir Diretório do Projeto"
+    "openDirectory": "Abrir Diretório do Projeto",
+    "noDescription": "Sem descrição"
   },
   "textSplit": {
     "dragToUpload": "Arraste arquivos para cá para fazer upload",
@@ -806,7 +810,9 @@
     "notRated": "Não Avaliado",
     "minScore": "Pontuação Mínima",
     "maxScore": "Pontuação Máxima",
-    "unconfirmed": "Não Confirmado"
+    "unconfirmed": "Não Confirmado",
+    "multiTurnGenerateSuccess": "Diálogo de múltiplas rodadas gerado",
+    "multiTurnGenerateError": "Não foi possível gerar o diálogo de múltiplas rodadas"
   },
   "rating": {
     "veryPoor": "Muito Ruim",
@@ -965,7 +971,7 @@
   "documentation": "Documentação",
   "models": {
     "configNotFound": "Configuração do modelo não encontrada",
-    "notReady": "Escolha primeiro um dos seus próprios modelos no topo da página. Se a lista estiver vazia, informe uma chave de API na configuração de modelos.",
+    "notReady": "Escolha primeiro um dos seus próprios modelos no topo da página. Se a lista estiver vazia, informe o endereço da interface e uma chave de API na configuração de modelos.",
     "keyNeedsSavedEndpoint": "A chave salva só é enviada ao endereço salvo. Digite a chave novamente ou salve primeiro o novo endereço.",
     "parseError": "Falha ao analisar configuração do modelo",
     "fetchFailed": "Falha ao obter modelo",
@@ -1121,7 +1127,13 @@
     "autoDistillTaskDetail": "Tarefa de destilação automática: {{topic}}",
     "backgroundTaskCreated": "Tarefa de destilação em segundo plano criada, pode verificar o progresso no gerenciamento de tarefas",
     "backgroundTaskFailed": "Falha ao criar tarefa em segundo plano",
-    "taskExecutionError": "Erro na execução da tarefa: {{error}}"
+    "taskExecutionError": "Erro na execução da tarefa: {{error}}",
+    "startAutoDistillBackground": "Iniciar em segundo plano",
+    "stageBuildingMultiTurnDatasets": "Gerando conjuntos de diálogos de múltiplas rodadas",
+    "multiTurnDatasetsProgress": "Progresso dos diálogos de múltiplas rodadas",
+    "deleteTagFailed": "Não foi possível excluir a tag. Tente novamente.",
+    "subTags": "subtags",
+    "questions": "perguntas"
   },
   "tasks": {
     "pending": "{{count}} tarefa(s) em processamento",
@@ -1855,7 +1867,12 @@
     "ties": "Empates",
     "detailResults": "Resultados Detalhados",
     "left": "Esquerda",
-    "right": "Direita"
+    "right": "Direita",
+    "winner": "Vencedor",
+    "referenceAnswer": "Resposta de referência",
+    "noReferenceAnswer": "Sem resposta de referência",
+    "viewOnly": "Só quem iniciou este teste pode continuá-lo. Você pode ver os votos até agora ({{done}} de {{total}} perguntas).",
+    "stoppedHint": "Este teste foi interrompido antes do fim: alguém o interrompeu ou um dos modelos foi excluído. Os votos anteriores foram mantidos."
   },
   "auth": {
     "username": "Nome de usuário",
@@ -1882,6 +1899,52 @@
     "wrongCurrentPassword": "A senha atual está incorreta",
     "passwordChanged": "Senha alterada. Os outros dispositivos foram desconectados.",
     "logOut": "Sair",
-    "logOutFailed": "Não foi possível sair. Tente novamente."
+    "logOutFailed": "Não foi possível sair. Tente novamente.",
+    "manageUsers": "Gerenciar usuários",
+    "projectGone": "Você não pode mais abrir este projeto. Ele foi excluído ou não está mais compartilhado com você."
+  },
+  "sharing": {
+    "menu": "Menu do projeto {{name}}",
+    "share": "Compartilhar",
+    "sharedWithMe": "Compartilhado comigo",
+    "title": "Compartilhar o projeto \"{{name}}\"",
+    "hint": "Digite o nome de usuário exato. A pessoa poderá abrir e editar o projeto imediatamente e usará a própria chave de API nas tarefas de IA.",
+    "added": "Compartilhado com {{username}}",
+    "noSuchUser": "Não há nenhuma conta ativa com este nome de usuário. Verifique a grafia.",
+    "alreadyHasAccess": "Esta pessoa já tem acesso ao projeto",
+    "empty": "Ainda não compartilhado com ninguém",
+    "loadFailed": "Não foi possível carregar a lista de pessoas",
+    "remove": "Remover",
+    "removeTitle": "Remover {{username}} do projeto?",
+    "removeText": "{{username}} não poderá mais abrir este projeto. As tarefas dessa pessoa em andamento aqui serão interrompidas, e as chaves de API e os tokens que ela informou neste projeto serão excluídos. O conteúdo do projeto será mantido.",
+    "removed": "{{username}} foi removido do projeto",
+    "leave": "Sair do projeto",
+    "leaveTitle": "Sair do projeto \"{{name}}\"?",
+    "leaveText": "Você não poderá mais abrir este projeto, a menos que o dono o compartilhe novamente. Suas tarefas em andamento aqui serão interrompidas, e as chaves de API e os tokens que você informou neste projeto serão excluídos. O conteúdo do projeto será mantido."
+  },
+  "users": {
+    "title": "Gerenciar usuários",
+    "create": "Adicionar usuário",
+    "created": "Conta {{username}} criada",
+    "nameTaken": "Este nome de usuário já está em uso",
+    "role": "Função",
+    "roleUser": "Usuário",
+    "roleAdmin": "Administrador",
+    "roleHelp": "Administradores gerenciam contas, mas não veem os projetos de outras pessoas.",
+    "you": "Você",
+    "disabled": "Desativada",
+    "disable": "Desativar",
+    "enable": "Ativar",
+    "disableTitle": "Desativar a conta {{username}}?",
+    "disableText": "{{username}} será desconectado de todos os dispositivos, e todas as suas tarefas em andamento serão interrompidas em todos os projetos. Os projetos, as chaves de API e os tokens serão mantidos. Você pode ativar a conta novamente depois, mas as tarefas interrompidas não continuam sozinhas.",
+    "disableSelfText": "Esta é a sua própria conta. Você será desconectado imediatamente, e todas as suas tarefas em andamento serão interrompidas em todos os projetos. Seus projetos, chaves de API e tokens serão mantidos. Só outro administrador poderá ativar a conta novamente.",
+    "disabledDone": "Conta {{username}} desativada",
+    "enabledDone": "Conta {{username}} ativada",
+    "lastAdmin": "Este é o último administrador ativo, por isso a conta não pode ser desativada. Adicione ou ative outro administrador primeiro.",
+    "setPassword": "Definir nova senha",
+    "setPasswordTitle": "Definir uma nova senha para {{username}}",
+    "setPasswordText": "{{username}} será desconectado de todos os dispositivos e terá de entrar com a nova senha.",
+    "passwordSet": "Nova senha definida para {{username}}",
+    "loadFailed": "Não foi possível carregar a lista de usuários"
   }
 }

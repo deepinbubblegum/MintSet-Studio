@@ -326,7 +326,10 @@
     "collapse": "Collapse",
     "project": "Project",
     "error": "Error",
-    "contextNavigation": "Context navigation"
+    "contextNavigation": "Context navigation",
+    "retry": "Try again",
+    "help": "Help",
+    "projectIdRequired": "The project ID is missing"
   },
   "home": {
     "title": "Easy Dataset",
@@ -366,7 +369,8 @@
     "backToHome": "Back to Home",
     "deleteConfirmTitle": "Confirm Delete",
     "title": "Project Management",
-    "openDirectory": "Open Project Directory"
+    "openDirectory": "Open Project Directory",
+    "noDescription": "No description"
   },
   "textSplit": {
     "dragToUpload": "Drag files to upload",
@@ -933,7 +937,9 @@
     "notRated": "Not Rated",
     "minScore": "Min Score",
     "maxScore": "Max Score",
-    "unconfirmed": "Unconfirmed"
+    "unconfirmed": "Unconfirmed",
+    "multiTurnGenerateSuccess": "Multi-turn conversation generated",
+    "multiTurnGenerateError": "Could not generate the multi-turn conversation"
   },
   "rating": {
     "veryPoor": "Very Poor",
@@ -1032,7 +1038,7 @@
   "documentation": "Documentation",
   "models": {
     "configNotFound": "Model config not found",
-    "notReady": "Please choose one of your own models at the top of the page. If the list is empty, enter an API key under Settings > Model configuration.",
+    "notReady": "Please choose one of your own models at the top of the page. If the list is empty, enter an endpoint and an API key under Settings > Model configuration.",
     "keyNeedsSavedEndpoint": "The saved key is only sent to the saved endpoint. Enter the key again, or save the new endpoint first.",
     "parseError": "Failed to parse model config",
     "fetchFailed": "Failed to fetch model",
@@ -1190,7 +1196,11 @@
     "autoDistillTaskDetail": "Auto Distill Task: {{topic}}",
     "backgroundTaskCreated": "Background distill task created. You can check the progress in the task management center.",
     "backgroundTaskFailed": "Failed to create background task",
-    "taskExecutionError": "Task execution error: {{error}}"
+    "taskExecutionError": "Task execution error: {{error}}",
+    "startAutoDistillBackground": "Start in the background",
+    "stageBuildingMultiTurnDatasets": "Building multi-turn datasets",
+    "multiTurnDatasetsProgress": "Multi-turn Datasets Progress",
+    "deleteTagFailed": "Could not delete the tag. Please try again."
   },
   "tasks": {
     "pending": "{{count}} tasks are processing",
@@ -1924,7 +1934,12 @@
     "ties": "Ties",
     "detailResults": "Detailed Results",
     "left": "Left",
-    "right": "Right"
+    "right": "Right",
+    "winner": "Winner",
+    "referenceAnswer": "Reference answer",
+    "noReferenceAnswer": "No reference answer",
+    "viewOnly": "Only the person who started this test can continue it. You can see the votes so far ({{done}} of {{total}} questions).",
+    "stoppedHint": "This test was stopped before the end. Somebody pressed stop, or one of its models was deleted. The votes given before that are kept."
   },
   "auth": {
     "username": "Username",
@@ -1951,6 +1966,52 @@
     "wrongCurrentPassword": "The current password is wrong",
     "passwordChanged": "Password changed. Other devices are logged out.",
     "logOut": "Log out",
-    "logOutFailed": "Could not log out. Please try again."
+    "logOutFailed": "Could not log out. Please try again.",
+    "manageUsers": "Manage users",
+    "projectGone": "You can no longer open this project. It was deleted, or it is no longer shared with you."
+  },
+  "sharing": {
+    "menu": "Menu of project {{name}}",
+    "share": "Share",
+    "sharedWithMe": "Shared with me",
+    "title": "Share project \"{{name}}\"",
+    "hint": "Enter the exact username. This person can open and edit the project right away, and uses their own API key for AI work.",
+    "added": "Shared with {{username}}",
+    "noSuchUser": "There is no active account with this username. Check the spelling.",
+    "alreadyHasAccess": "This person already has access to the project",
+    "empty": "Not shared with anyone yet",
+    "loadFailed": "Could not load the list of people",
+    "remove": "Remove",
+    "removeTitle": "Remove {{username}} from the project?",
+    "removeText": "{{username}} can no longer open this project. Their work that is running here stops, and the API keys and tokens they entered in this project are deleted. The content of the project stays.",
+    "removed": "{{username}} was removed",
+    "leave": "Leave project",
+    "leaveTitle": "Leave project \"{{name}}\"?",
+    "leaveText": "You can no longer open this project, unless the owner shares it with you again. Your work that is running here stops, and the API keys and tokens you entered in this project are deleted. The content of the project stays."
+  },
+  "users": {
+    "title": "Manage users",
+    "create": "Add user",
+    "created": "Account {{username}} created",
+    "nameTaken": "This username is taken",
+    "role": "Role",
+    "roleUser": "User",
+    "roleAdmin": "Admin",
+    "roleHelp": "Admins manage accounts, but do not see the projects of other people.",
+    "you": "You",
+    "disabled": "Disabled",
+    "disable": "Disable",
+    "enable": "Enable",
+    "disableTitle": "Disable the account {{username}}?",
+    "disableText": "{{username}} is logged out on every device, and all their running work stops in every project. Their projects, API keys and tokens are kept. You can enable the account again later, but stopped work does not continue by itself.",
+    "disableSelfText": "This is your own account. You are logged out right away, and all your running work stops in every project. Your projects, API keys and tokens are kept. Only another admin can enable the account again.",
+    "disabledDone": "Account {{username}} disabled",
+    "enabledDone": "Account {{username}} enabled",
+    "lastAdmin": "This is the last active admin, so the account cannot be disabled. Add or enable another admin first.",
+    "setPassword": "Set new password",
+    "setPasswordTitle": "Set a new password for {{username}}",
+    "setPasswordText": "{{username}} is logged out on every device and has to log in with the new password.",
+    "passwordSet": "New password set for {{username}}",
+    "loadFailed": "Could not load the list of users"
   }
 }

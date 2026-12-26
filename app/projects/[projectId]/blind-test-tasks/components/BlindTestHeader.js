@@ -27,6 +27,8 @@ export default function BlindTestHeader({ title, status, onBack, actions }) {
     <Box
       sx={{
         ...styles.header,
+        flexWrap: 'wrap',
+        gap: 1,
         bgcolor: 'background.paper',
         borderBottom: '1px solid',
         borderColor: 'divider',
@@ -36,7 +38,7 @@ export default function BlindTestHeader({ title, status, onBack, actions }) {
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-        <IconButton onClick={onBack} size="small" sx={{ bgcolor: 'action.hover' }}>
+        <IconButton onClick={onBack} size="small" aria-label={t('common.back')} sx={{ bgcolor: 'action.hover' }}>
           <ArrowBackIcon />
         </IconButton>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>

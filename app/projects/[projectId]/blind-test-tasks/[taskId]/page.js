@@ -82,19 +82,63 @@ export default function BlindTestDetailPage() {
     );
   }
 
-  const isResultView = completed || task.status !== 0;
+  const isRunning = !completed && task.status === 0;
   const stats = getResultStats();
+  const interruptButton = (
+    <Button
+      variant="outlined"
+      color="warning"
+      startIcon={<StopIcon />}
+      onClick={() => setInterruptDialog(true)}
+      size="small"
+      sx={{ flexShrink: 0 }}
+    >
+      {t('blindTest.interrupt', '中断任务')}
+    </Button>
+  );
+  const interruptConfirmation = (
+    <Dialog open={interruptDialog} onClose={() => setInterruptDialog(false)}>
+      <DialogTitle>{t('blindTest.interruptConfirmTitle', '确认中断')}</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
+          {t('blindTest.interruptConfirmMessage', '确定要中断这个盲测任务吗？已完成的评判结果将保留。')}
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setInterruptDialog(false)}>{t('common.cancel', '取消')}</Button>
+        <Button color="warning" variant="contained" onClick={handleInterrupt}>
+          {t('blindTest.interrupt', '中断')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
 
-  // 结果展示页面（已完成或已中断）
-  if (isResultView) {
+  // 结果展示页面（已完成、已中断，或由其他人进行中）
+  if (!isRunning || !task.isMine) {
     return (
       <Container maxWidth="xl" sx={{ py: 3, height: 'calc(100vh - 64px)', overflow: 'auto' }}>
-        <BlindTestHeader title={t('blindTest.resultTitle', '盲测结果')} status={task.status} onBack={handleBack} />
+        <BlindTestHeader
+          title={t('blindTest.resultTitle', '盲测结果')}
+          status={task.status}
+          onBack={handleBack}
+          actions={isRunning && interruptButton}
+        />
 
         <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
+          {isRunning && (
+            <Alert severity="info" sx={{ mb: 3 }}>
+              {t('blindTest.viewOnly', { done: task.completedCount, total: task.totalCount })}
+            </Alert>
+          )}
+          {task.status === 3 && (
+            <Alert severity="warning" sx={{ mb: 3 }}>
+              {t('blindTest.stoppedHint')}
+            </Alert>
+          )}
           <ResultSummary stats={stats} modelInfo={task.modelInfo || '{}'} />
           <ResultDetailList task={task} />
         </Box>
+        {interruptConfirmation}
       </Container>
     );
   }
@@ -102,21 +146,7 @@ export default function BlindTestDetailPage() {
   // 盲测进行中页面
   return (
     <Container maxWidth="xl" sx={{ py: 3, height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column' }}>
-      <BlindTestHeader
-        title={t('blindTest.inProgress', '盲测进行中')}
-        onBack={handleBack}
-        actions={
-          <Button
-            variant="outlined"
-            color="warning"
-            startIcon={<StopIcon />}
-            onClick={() => setInterruptDialog(true)}
-            size="small"
-          >
-            {t('blindTest.interrupt', '中断任务')}
-          </Button>
-        }
-      />
+      <BlindTestHeader title={t('blindTest.inProgress', '盲测进行中')} onBack={handleBack} actions={interruptButton} />
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
@@ -139,21 +169,7 @@ export default function BlindTestDetailPage() {
         />
       </Box>
 
-      {/* 中断确认对话框 */}
-      <Dialog open={interruptDialog} onClose={() => setInterruptDialog(false)}>
-        <DialogTitle>{t('blindTest.interruptConfirmTitle', '确认中断')}</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {t('blindTest.interruptConfirmMessage', '确定要中断这个盲测任务吗？已完成的评判结果将保留。')}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setInterruptDialog(false)}>{t('common.cancel', '取消')}</Button>
-          <Button color="warning" variant="contained" onClick={handleInterrupt}>
-            {t('blindTest.interrupt', '中断')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {interruptConfirmation}
     </Container>
   );
 }

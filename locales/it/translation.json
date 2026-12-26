@@ -244,7 +244,8 @@
     "generateMultiTurnDataset": "Crea Dataset multi-round",
     "generateImageDataset": "Crea un Dataset visivi di domande e risposte",
     "generateMultiTurnDatasetDesc": "Crea un Dataset di conversazioni a più round basato su domande",
-    "deleteConfirm": "Are you sure you want to delete this question? Questa azione non può essere annullata."
+    "deleteConfirm": "Are you sure you want to delete this question? Questa azione non può essere annullata.",
+    "multiTurnNotConfigured": "Configura prima i parametri delle conversazioni a più turni nelle impostazioni del progetto"
   },
   "monitoring": {
     "title": "Dashboard di monitoraggio delle risorse",
@@ -350,7 +351,12 @@
     "copied": "copiato",
     "generating": "Creazione...",
     "items": "elemento",
-    "detailInfo": "Informazioni dettagliate"
+    "detailInfo": "Informazioni dettagliate",
+    "back": "Indietro",
+    "menu": "Menu",
+    "retry": "Riprova",
+    "help": "Aiuto",
+    "projectIdRequired": "Manca l'ID del progetto"
   },
   "home": {
     "title": "Easy Dataset",
@@ -384,7 +390,8 @@
     "deleteSuccess": "Progetto eliminato correttamente",
     "deleteFailed": "Impossibile eliminare il progetto",
     "backToHome": "Ritorna alla pagina iniziale",
-    "deleteConfirmTitle": "Conferma eliminazione"
+    "deleteConfirmTitle": "Conferma eliminazione",
+    "noDescription": "Nessuna descrizione"
   },
   "textSplit": {
     "dragToUpload": "Trascina i file da caricare",
@@ -876,7 +883,9 @@
     "notRated": "Non valutato",
     "minScore": "Punteggio Min",
     "maxScore": "Punteggio Max",
-    "unconfirmed": "Non approvato"
+    "unconfirmed": "Non approvato",
+    "multiTurnGenerateSuccess": "Conversazione a più turni generata",
+    "multiTurnGenerateError": "Impossibile generare la conversazione a più turni"
   },
   "rating": {
     "veryPoor": "Molto debole",
@@ -958,7 +967,7 @@
   "documentation": "Documentazione",
   "models": {
     "configNotFound": "Configurazione del modello non trovata",
-    "notReady": "Scegli prima uno dei tuoi modelli nella parte superiore della pagina. Se l'elenco è vuoto, inserisci una chiave API nella configurazione dei modelli.",
+    "notReady": "Scegli prima uno dei tuoi modelli nella parte superiore della pagina. Se l'elenco è vuoto, inserisci un endpoint e una chiave API nella configurazione dei modelli.",
     "keyNeedsSavedEndpoint": "La chiave salvata viene inviata solo all'indirizzo salvato. Inserisci di nuovo la chiave o salva prima il nuovo indirizzo.",
     "parseError": "Impossibile analizzare la configurazione del modello",
     "fetchFailed": "Impossibile recuperare il modello",
@@ -1095,7 +1104,11 @@
     "autoDistillTaskDetail": "Attività di distillazione automatica: PLACEholder0}",
     "backgroundTaskCreated": "Attività di distillazione in background creata. Puoi controllare lo stato di avanzamento nella gestione delle attività.",
     "backgroundTaskFailed": "Impossibile creare un'attività in background",
-    "taskExecutionError": "Errore di esecuzione dell'attività: PLACEholder0}"
+    "taskExecutionError": "Errore di esecuzione dell'attività: PLACEholder0}",
+    "startAutoDistillBackground": "Avvia in background",
+    "stageBuildingMultiTurnDatasets": "Creazione dei dataset a più turni in corso",
+    "multiTurnDatasetsProgress": "Avanzamento dei dataset a più turni",
+    "deleteTagFailed": "Impossibile eliminare il tag. Riprova."
   },
   "tasks": {
     "pending": "L'attività PLACEholder0} è in fase di elaborazione",
@@ -1515,6 +1528,59 @@
     "wrongCurrentPassword": "La password attuale è errata",
     "passwordChanged": "Password cambiata. Gli altri dispositivi sono stati disconnessi.",
     "logOut": "Esci",
-    "logOutFailed": "Disconnessione non riuscita. Riprova."
+    "logOutFailed": "Disconnessione non riuscita. Riprova.",
+    "manageUsers": "Gestisci utenti",
+    "projectGone": "Non puoi più aprire questo progetto: è stato eliminato o non è più condiviso con te."
+  },
+  "blindTest": {
+    "winner": "Vincitore",
+    "referenceAnswer": "Risposta di riferimento",
+    "noReferenceAnswer": "Nessuna risposta di riferimento",
+    "viewOnly": "Solo chi ha avviato questo test può continuarlo. Puoi vedere i voti espressi finora ({{done}} domande su {{total}}).",
+    "stoppedHint": "Questo test è stato interrotto prima della fine: qualcuno lo ha fermato oppure uno dei modelli è stato eliminato. I voti precedenti sono conservati."
+  },
+  "sharing": {
+    "menu": "Menu del progetto {{name}}",
+    "share": "Condividi",
+    "sharedWithMe": "Condiviso con me",
+    "title": "Condividi il progetto \"{{name}}\"",
+    "hint": "Inserisci il nome utente esatto. Questa persona potrà subito aprire e modificare il progetto e userà la propria chiave API per le attività di IA.",
+    "added": "Condiviso con {{username}}",
+    "noSuchUser": "Non esiste un account attivo con questo nome utente. Controlla che sia scritto bene.",
+    "alreadyHasAccess": "Questa persona ha già accesso al progetto",
+    "empty": "Non ancora condiviso con nessuno",
+    "loadFailed": "Impossibile caricare l'elenco delle persone",
+    "remove": "Rimuovi",
+    "removeTitle": "Rimuovere {{username}} dal progetto?",
+    "removeText": "{{username}} non potrà più aprire questo progetto. Le sue attività in corso qui si fermano e le chiavi API e i token che ha inserito in questo progetto vengono eliminati. Il contenuto del progetto resta.",
+    "removed": "{{username}} non ha più accesso",
+    "leave": "Esci dal progetto",
+    "leaveTitle": "Uscire dal progetto \"{{name}}\"?",
+    "leaveText": "Non potrai più aprire questo progetto, a meno che il proprietario non lo condivida di nuovo con te. Le tue attività in corso qui si fermano e le chiavi API e i token che hai inserito in questo progetto vengono eliminati. Il contenuto del progetto resta."
+  },
+  "users": {
+    "title": "Gestisci utenti",
+    "create": "Aggiungi utente",
+    "created": "Account {{username}} creato",
+    "nameTaken": "Questo nome utente è già in uso",
+    "role": "Ruolo",
+    "roleUser": "Utente",
+    "roleAdmin": "Amministratore",
+    "roleHelp": "Gli amministratori gestiscono gli account, ma non vedono i progetti degli altri.",
+    "you": "Tu",
+    "disabled": "Disattivato",
+    "disable": "Disattiva",
+    "enable": "Riattiva",
+    "disableTitle": "Disattivare l'account {{username}}?",
+    "disableText": "{{username}} verrà disconnesso da tutti i dispositivi e tutte le sue attività in corso si fermeranno in ogni progetto. I suoi progetti, le chiavi API e i token restano. Potrai riattivare l'account in seguito, ma le attività interrotte non riprendono da sole.",
+    "disableSelfText": "Questo è il tuo account. Verrai disconnesso subito e tutte le tue attività in corso si fermeranno in ogni progetto. I tuoi progetti, le chiavi API e i token restano. Solo un altro amministratore potrà riattivare l'account.",
+    "disabledDone": "Account {{username}} disattivato",
+    "enabledDone": "Account {{username}} riattivato",
+    "lastAdmin": "Questo è l'ultimo amministratore attivo, quindi l'account non può essere disattivato. Prima aggiungi o riattiva un altro amministratore.",
+    "setPassword": "Imposta nuova password",
+    "setPasswordTitle": "Imposta una nuova password per {{username}}",
+    "setPasswordText": "{{username}} verrà disconnesso da tutti i dispositivi e dovrà accedere con la nuova password.",
+    "passwordSet": "Nuova password impostata per {{username}}",
+    "loadFailed": "Impossibile caricare l'elenco degli utenti"
   }
 }

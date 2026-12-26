@@ -2200,7 +2200,19 @@ describe('tasks', () => {
       const { a, b } = people;
       await openBlindTest(idsA);
       await refused([stream(b), vote(b)].map(request => [403, request]));
-      assert.equal((await b.send('GET', part())).status, 200);
+      // The screens offer to go on with a test only to the person who started it
+      const isMine = async person => {
+        const list = await person.send('GET', url('blind-test-tasks'));
+        const one = await person.send('GET', part());
+        return [list.json.data.items.find(({ id }) => id === idsA.task).isMine, one.json.data.isMine];
+      };
+      assert.deepEqual(
+        [await isMine(a), await isMine(b)],
+        [
+          [true, true],
+          [false, false]
+        ]
+      );
 
       const asked = app.ai.requests.length;
       const answer = await stream(a)();
@@ -2213,6 +2225,13 @@ describe('tasks', () => {
 
       // Older tasks do not say who started them
       await app.db.task.update({ where: { id: idsA.task }, data: { userId: null, status: 0 } });
+      assert.deepEqual(
+        [await isMine(a), await isMine(b)],
+        [
+          [false, false],
+          [false, false]
+        ]
+      );
       await refused([stream(a), stream(b), vote(a)].map(request => [403, request]));
     });
 

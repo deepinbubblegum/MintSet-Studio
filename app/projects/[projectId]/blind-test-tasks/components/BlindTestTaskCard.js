@@ -266,7 +266,12 @@ export default function BlindTestTaskCard({ task, onView, onDelete, onInterrupt,
 
           {/* Menu */}
           <Grid item xs={12} md={1} lg={1} sx={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <IconButton size="small" onClick={handleMenuOpen} sx={{ color: 'text.secondary' }}>
+            <IconButton
+              size="small"
+              aria-label={t('common.menu')}
+              onClick={handleMenuOpen}
+              sx={{ color: 'text.secondary' }}
+            >
               <MoreVertIcon />
             </IconButton>
           </Grid>
@@ -293,7 +298,7 @@ export default function BlindTestTaskCard({ task, onView, onDelete, onInterrupt,
           <VisibilityIcon fontSize="small" color="action" />
           <Typography variant="body2">{t('blindTest.viewDetails', '查看详情')}</Typography>
         </MenuItem>
-        {isProcessing && (
+        {isProcessing && task.isMine && (
           <MenuItem onClick={handleContinue} sx={{ gap: 1.5, py: 1 }}>
             <PlayArrowIcon fontSize="small" color="primary" />
             <Typography variant="body2">{t('blindTest.continue', '继续盲测')}</Typography>

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
-  Divider,
   IconButton,
   ListItem,
   ListItemButton,
@@ -81,12 +81,14 @@ export default function AccountMenu({ theme, inDrawer = false }) {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
+        {/* A disabled item, because the menu gives the focus to its first other child, and arrow keys start there */}
         {user && (
-          <Typography component="li" variant="body2" color="text.secondary" noWrap sx={{ px: 2, py: 1, maxWidth: 280 }}>
-            {user.username}
-          </Typography>
+          <MenuItem disabled divider sx={{ maxWidth: 280, '&.Mui-disabled': { opacity: 1 } }}>
+            <Typography variant="body2" color="text.secondary" noWrap>
+              {user.username}
+            </Typography>
+          </MenuItem>
         )}
-        {user && <Divider component="li" />}
         <MenuItem
           onClick={() => {
             closeMenu();
@@ -95,6 +97,11 @@ export default function AccountMenu({ theme, inDrawer = false }) {
         >
           {t('auth.changePassword')}
         </MenuItem>
+        {user?.role === 'admin' && (
+          <MenuItem component={Link} href="/admin/users" onClick={closeMenu}>
+            {t('auth.manageUsers')}
+          </MenuItem>
+        )}
         <MenuItem onClick={logOut}>{t('auth.logOut')}</MenuItem>
       </Menu>
 

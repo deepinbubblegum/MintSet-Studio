@@ -7,20 +7,45 @@ const languages = ['en', 'it', 'pt-BR', 'th', 'tr', 'zh-CN'];
 const read = language => JSON.parse(fs.readFileSync(path.resolve('locales', language, 'translation.json'), 'utf8'));
 
 test('every language has every text about accounts', () => {
-  const keys = Object.keys(read('en').auth).sort();
-  assert.ok(keys.length > 0);
-  for (const language of languages) {
-    const { auth: texts, common } = read(language);
-    assert.ok(common.itemsGone?.trim(), `${language} itemsGone`);
-    assert.deepEqual(Object.keys(texts).sort(), keys, language);
-    for (const key of keys) assert.ok(texts[key].trim(), `${language} ${key}`);
-  }
+  const folders = {
+    auth: ['app/login', 'app/setup', 'components/auth'],
+    sharing: ['components/home'],
+    users: ['app/admin/users']
+  };
+  for (const [section, names] of Object.entries(folders)) {
+    const keys = Object.keys(read('en')[section]).sort();
+    assert.ok(keys.length > 0);
+    for (const language of languages) {
+      const { [section]: texts, common } = read(language);
+      assert.ok(common.itemsGone?.trim(), `${language} itemsGone`);
+      assert.deepEqual(Object.keys(texts).sort(), keys, language);
+      for (const key of keys) {
+        assert.ok(texts[key].trim(), `${language} ${key}`);
+        const fields = text => (text.match(/\{\{\w+\}\}/g) ?? []).sort();
+        assert.deepEqual(fields(texts[key]), fields(read('en')[section][key]), `${language} ${key}`);
+      }
+    }
 
-  const files = ['app/login', 'app/setup', 'components/auth'].flatMap(folder =>
+    const files = names.flatMap(folder =>
+      fs.readdirSync(path.resolve(folder)).map(file => fs.readFileSync(path.resolve(folder, file), 'utf8'))
+    );
+    const pattern = new RegExp(`['"]${section}\\.(\\w+)['"]`, 'g');
+    const used = new Set(files.flatMap(source => [...source.matchAll(pattern)].map(match => match[1])));
+    assert.deepEqual([...used].sort(), keys);
+  }
+});
+
+test('every language has every text of the distillation screens', () => {
+  const files = ['components/distill', 'app/projects/[projectId]/distill'].flatMap(folder =>
     fs.readdirSync(path.resolve(folder)).map(file => fs.readFileSync(path.resolve(folder, file), 'utf8'))
   );
-  const used = new Set(files.flatMap(source => [...source.matchAll(/['"]auth\.(\w+)['"]/g)].map(match => match[1])));
-  assert.deepEqual([...used].sort(), keys);
+  const used = new Set(files.flatMap(source => [...source.matchAll(/\bt\(\s*'([\w.]+)'/g)].map(match => match[1])));
+  assert.ok(used.size > 50);
+  for (const language of languages) {
+    const texts = read(language);
+    const missing = [...used].filter(key => !key.split('.').reduce((part, name) => part?.[name], texts));
+    assert.deepEqual(missing, [], language);
+  }
 });
 
 test('every language has every text about keys and models', () => {

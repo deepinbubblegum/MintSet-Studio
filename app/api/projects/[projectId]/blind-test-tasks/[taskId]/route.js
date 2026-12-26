@@ -10,7 +10,7 @@ import { withAuth } from '@/lib/auth/guard';
  */
 export const GET = withAuth(
   { scope: 'project', ids: { params: { taskId: 'task' } } },
-  async (request, { params, projectId }) => {
+  async (request, { params, projectId, user }) => {
     try {
       const { taskId } = params;
 
@@ -79,6 +79,8 @@ export const GET = withAuth(
         code: 0,
         data: {
           ...rest,
+          // Only this person can go on with the test
+          isMine: task.userId === user.id,
           detail: {
             ...detail,
             results // Include results from EvalResults table

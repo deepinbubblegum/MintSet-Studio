@@ -323,7 +323,10 @@
     "collapse": "收起内容",
     "project": "项目",
     "error": "错误",
-    "contextNavigation": "上下文导航"
+    "contextNavigation": "上下文导航",
+    "retry": "重试",
+    "help": "帮助",
+    "projectIdRequired": "缺少项目 ID"
   },
   "home": {
     "title": "Easy Dataset",
@@ -363,7 +366,8 @@
     "backToHome": "返回首页",
     "deleteConfirmTitle": "确认删除项目",
     "title": "项目管理",
-    "openDirectory": "打开项目目录"
+    "openDirectory": "打开项目目录",
+    "noDescription": "暂无描述"
   },
   "textSplit": {
     "dragToUpload": "拖拽文件到此处上传",
@@ -812,7 +816,9 @@
     "notRated": "未评分",
     "minScore": "最低评分",
     "maxScore": "最高评分",
-    "unconfirmed": "未确认"
+    "unconfirmed": "未确认",
+    "multiTurnGenerateSuccess": "多轮对话数据集生成成功",
+    "multiTurnGenerateError": "生成多轮对话数据集失败"
   },
   "rating": {
     "veryPoor": "很差",
@@ -988,7 +994,7 @@
   "documentation": "文档",
   "models": {
     "configNotFound": "未找到模型配置",
-    "notReady": "请先在页面顶部选择您自己的模型。如果列表为空，请在“设置 > 模型配置”中填写 API 密钥。",
+    "notReady": "请先在页面顶部选择您自己的模型。如果列表为空，请在“设置 > 模型配置”中填写接口地址和 API 密钥。",
     "keyNeedsSavedEndpoint": "已保存的密钥只会发送到已保存的接口地址。请重新输入密钥，或先保存新的接口地址。",
     "parseError": "解析模型配置失败",
     "fetchFailed": "获取模型失败",
@@ -1144,7 +1150,13 @@
     "autoDistillTaskDetail": "自动蒸馏任务: {{topic}}",
     "backgroundTaskCreated": "后台蒸馏任务已创建，可在任务管理中查看进度",
     "backgroundTaskFailed": "创建后台任务失败",
-    "taskExecutionError": "任务执行出错: {{error}}"
+    "taskExecutionError": "任务执行出错: {{error}}",
+    "startAutoDistillBackground": "开始自动蒸馏（后台运行）",
+    "stageBuildingMultiTurnDatasets": "正在生成多轮对话数据集",
+    "multiTurnDatasetsProgress": "多轮对话数据集生成进度",
+    "deleteTagFailed": "删除标签失败，请重试",
+    "subTags": "个子标签",
+    "questions": "个问题"
   },
   "tasks": {
     "pending": "有 {{count}} 个任务处理中",
@@ -1878,7 +1890,12 @@
     "ties": "平局",
     "detailResults": "详细结果",
     "left": "左",
-    "right": "右"
+    "right": "右",
+    "winner": "胜出",
+    "referenceAnswer": "参考答案",
+    "noReferenceAnswer": "暂无参考答案",
+    "viewOnly": "只有发起此盲测的人才能继续。您可以查看目前的评判结果（已完成 {{done}} / {{total}} 题）。",
+    "stoppedHint": "此盲测在完成前已停止：有人点击了中断，或所用的模型被删除。此前的评判结果均已保留。"
   },
   "auth": {
     "username": "用户名",
@@ -1905,6 +1922,52 @@
     "wrongCurrentPassword": "当前密码错误",
     "passwordChanged": "密码已修改，其他设备已退出登录",
     "logOut": "退出登录",
-    "logOutFailed": "退出登录失败，请重试"
+    "logOutFailed": "退出登录失败，请重试",
+    "manageUsers": "管理用户",
+    "projectGone": "您已无法打开此项目：项目已被删除，或不再与您共享。"
+  },
+  "sharing": {
+    "menu": "项目“{{name}}”的菜单",
+    "share": "共享",
+    "sharedWithMe": "与我共享",
+    "title": "共享项目“{{name}}”",
+    "hint": "请输入准确的用户名。对方可以立即打开和编辑此项目，并使用自己的 API 密钥运行 AI 任务。",
+    "added": "已共享给 {{username}}",
+    "noSuchUser": "没有使用此用户名的有效账号，请检查拼写",
+    "alreadyHasAccess": "此用户已经可以访问该项目",
+    "empty": "尚未与任何人共享",
+    "loadFailed": "加载成员列表失败",
+    "remove": "移除",
+    "removeTitle": "将 {{username}} 移出项目？",
+    "removeText": "{{username}} 将立即无法打开此项目，其在此项目中正在运行的任务会停止，在此项目中填写的 API 密钥和令牌会被删除。项目内容会全部保留。",
+    "removed": "已移除 {{username}}",
+    "leave": "退出项目",
+    "leaveTitle": "退出项目“{{name}}”？",
+    "leaveText": "除非所有者再次与您共享，否则您将无法打开此项目。您在此项目中正在运行的任务会停止，填写的 API 密钥和令牌会被删除。项目内容会全部保留。"
+  },
+  "users": {
+    "title": "管理用户",
+    "create": "添加用户",
+    "created": "已创建账号 {{username}}",
+    "nameTaken": "此用户名已被使用",
+    "role": "角色",
+    "roleUser": "普通用户",
+    "roleAdmin": "管理员",
+    "roleHelp": "管理员可以管理账号，但看不到其他人的项目。",
+    "you": "您",
+    "disabled": "已停用",
+    "disable": "停用",
+    "enable": "启用",
+    "disableTitle": "停用账号 {{username}}？",
+    "disableText": "{{username}} 将立即在所有设备上退出登录，其在所有项目中正在运行的任务都会停止。其项目、API 密钥和令牌会保留。您之后可以重新启用该账号，但已停止的任务不会自动继续。",
+    "disableSelfText": "这是您自己的账号。您将立即在所有设备上退出登录，在所有项目中正在运行的任务都会停止。您的项目、API 密钥和令牌会保留。只有其他管理员才能重新启用该账号。",
+    "disabledDone": "已停用账号 {{username}}",
+    "enabledDone": "已启用账号 {{username}}",
+    "lastAdmin": "这是最后一位有效的管理员，无法停用。请先添加或启用另一位管理员。",
+    "setPassword": "设置新密码",
+    "setPasswordTitle": "为 {{username}} 设置新密码",
+    "setPasswordText": "{{username}} 将在所有设备上退出登录，并需要使用新密码登录。",
+    "passwordSet": "已为 {{username}} 设置新密码",
+    "loadFailed": "加载用户列表失败"
   }
 }

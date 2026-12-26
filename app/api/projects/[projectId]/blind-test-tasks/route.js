@@ -7,7 +7,7 @@ import { HttpError, withAuth } from '@/lib/auth/guard';
 /**
  * Get all blind-test tasks for a project
  */
-export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
+export const GET = withAuth({ scope: 'project' }, async (request, { projectId, user }) => {
   try {
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
@@ -74,6 +74,8 @@ export const GET = withAuth({ scope: 'project' }, async (request, { projectId })
 
       return {
         ...rest,
+        // Only this person can go on with the test
+        isMine: task.userId === user.id,
         detail: {
           ...detail,
           results // Attach results for display in task card

@@ -14,13 +14,31 @@ import {
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
+import FormDialog from '@/components/auth/FormDialog';
+import useCurrentUser from '@/hooks/useCurrentUser';
+import { sendJson } from '@/lib/auth/client';
 import ProjectCard from './ProjectCard';
+import ShareProjectDialog from './ShareProjectDialog';
 
 export default function ProjectList({ projects, onCreateProject }) {
   const { t } = useTranslation();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [projectToShare, setProjectToShare] = useState(null);
+  const [projectToLeave, setProjectToLeave] = useState(null);
+  const { user } = useCurrentUser();
+
+  const leaveProject = async () => {
+    const { status } = await sendJson('DELETE', `/api/projects/${projectToLeave.id}/members`, {
+      username: user.username
+    });
+    // 404: the owner was faster
+    if (status !== 200 && status !== 404) return t('auth.requestFailed');
+    // Also forgets the models of this project, which are only in memory
+    window.location.reload();
+  };
+
   // 打开删除确认对话框
   const handleOpenDeleteDialog = (event, project) => {
     setProjectToDelete(project);
@@ -76,11 +94,29 @@ export default function ProjectList({ projects, onCreateProject }) {
         ) : (
           projects.map(project => (
             <Grid item xs={12} sm={6} md={4} key={project.id}>
-              <ProjectCard project={project} onDeleteClick={handleOpenDeleteDialog} />
+              <ProjectCard
+                project={project}
+                onDeleteClick={handleOpenDeleteDialog}
+                onShareClick={setProjectToShare}
+                onLeaveClick={setProjectToLeave}
+              />
             </Grid>
           ))
         )}
       </Grid>
+
+      {projectToShare && <ShareProjectDialog project={projectToShare} onClose={() => setProjectToShare(null)} />}
+
+      {projectToLeave && (
+        <FormDialog
+          title={t('sharing.leaveTitle', projectToLeave)}
+          description={t('sharing.leaveText')}
+          submitLabel={t('sharing.leave')}
+          submitColor="error"
+          onSubmit={leaveProject}
+          onClose={() => setProjectToLeave(null)}
+        />
+      )}
 
       {/* 删除确认对话框 */}
       <Dialog

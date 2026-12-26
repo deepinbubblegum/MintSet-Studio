@@ -222,6 +222,7 @@ export default function BlindTestInProgress({
     }
   }, [rightAnswer?.content, rightAnswer?.thinking, streamingB]);
 
+  const cannotVote = voting || streamingA || streamingB || answersLoading;
   const progress = task ? (task.completedCount / task.totalCount) * 100 : 0;
 
   if (answersLoading && !currentQuestion) {
@@ -347,7 +348,7 @@ export default function BlindTestInProgress({
             size="large"
             startIcon={<ThumbUpIcon />}
             onClick={() => onVote('left')}
-            disabled={voting || streamingA || streamingB}
+            disabled={cannotVote}
             sx={{ ...styles.voteBtn, bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' } }}
           >
             {t('blindTest.leftBetter', '左边更好')}
@@ -358,7 +359,7 @@ export default function BlindTestInProgress({
             size="large"
             startIcon={<ThumbsUpDownIcon />}
             onClick={() => onVote('both_good')}
-            disabled={voting || streamingA || streamingB}
+            disabled={cannotVote}
             sx={{ ...styles.voteBtn, borderWidth: 2, '&:hover': { borderWidth: 2 } }}
           >
             {t('blindTest.bothGood', '都好')}
@@ -427,7 +428,7 @@ export default function BlindTestInProgress({
             size="large"
             startIcon={<ThumbDownIcon />}
             onClick={() => onVote('both_bad')}
-            disabled={voting || streamingA || streamingB}
+            disabled={cannotVote}
             sx={{ ...styles.voteBtn, borderWidth: 2, '&:hover': { borderWidth: 2 } }}
           >
             {t('blindTest.bothBad', '都不好')}
@@ -438,7 +439,7 @@ export default function BlindTestInProgress({
             size="large"
             startIcon={<ThumbUpIcon />}
             onClick={() => onVote('right')}
-            disabled={voting || streamingA || streamingB}
+            disabled={cannotVote}
             sx={{ ...styles.voteBtn, bgcolor: 'secondary.main', '&:hover': { bgcolor: 'secondary.dark' } }}
           >
             {t('blindTest.rightBetter', '右边更好')}

@@ -167,3 +167,45 @@ test('an error that the app explains reaches the screens in the language of the 
   assert.deepEqual(window.visited, []);
   stop();
 });
+
+/** What happens when a request on a page of project p1 gets an answer, and the project itself then answers projectStatus */
+async function whenRefused({ status = 404, url = '/api/projects/p1/tasks/list', projectStatus = 404, page, via } = {}) {
+  const window = fakeWindow();
+  if (page) window.location.pathname = page;
+  const asked = [];
+  window.fetch = async address => {
+    asked.push(address);
+    const isProject = address === '/api/projects/p1';
+    return { status: asked.length > 1 && isProject ? projectStatus : status, url: `${origin}${address}` };
+  };
+  const lost = [];
+  const client = axios.create();
+  const stop = watchSession(window, client, undefined, () => lost.push('lost'));
+  if (via === 'axios') {
+    const request = { responseURL: `${origin}${url}` };
+    const adapter = async config => {
+      asked.push(url);
+      throw new axios.AxiosError('404', 'ERR_BAD_REQUEST', config, request, { status, config, request });
+    };
+    await assert.rejects(client.get(url, { adapter }));
+  } else await Promise.all([window.fetch(url), window.fetch(url)]);
+  await new Promise(resolve => setImmediate(resolve));
+  stop();
+  return { lost: lost.length, asked: asked.filter(address => address === '/api/projects/p1').length };
+}
+
+test('people whose open project is gone are told so once, and a missing item is not a missing project', async () => {
+  assert.deepEqual(await whenRefused(), { lost: 1, asked: 1 });
+  assert.deepEqual(await whenRefused({ via: 'axios' }), { lost: 1, asked: 1 });
+  assert.deepEqual(await whenRefused({ projectStatus: 200 }), { lost: 0, asked: 1 });
+  assert.deepEqual(await whenRefused({ projectStatus: 503 }), { lost: 0, asked: 1 });
+  for (const options of [
+    { status: 403 },
+    { status: 500 },
+    { page: '/' },
+    { page: '/projects/p10/tasks' },
+    { url: '/api/projects/p2/model-config' },
+    { url: '/api/users' }
+  ])
+    assert.deepEqual(await whenRefused(options), { lost: 0, asked: 0 }, JSON.stringify(options));
+});

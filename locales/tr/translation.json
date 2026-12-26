@@ -333,7 +333,10 @@
     "collapse": "Daralt",
     "project": "Proje",
     "error": "Hata",
-    "contextNavigation": "Bağlam navigasyonu"
+    "contextNavigation": "Bağlam navigasyonu",
+    "retry": "Tekrar dene",
+    "help": "Yardım",
+    "projectIdRequired": "Proje kimliği eksik"
   },
   "home": {
     "title": "Easy Dataset",
@@ -373,7 +376,8 @@
     "backToHome": "Ana Sayfaya Dön",
     "deleteConfirmTitle": "Silmeyi Onayla",
     "title": "Proje Yönetimi",
-    "openDirectory": "Proje Dizinini Aç"
+    "openDirectory": "Proje Dizinini Aç",
+    "noDescription": "Açıklama yok"
   },
   "textSplit": {
     "dragToUpload": "Yüklemek için dosyaları sürükleyin",
@@ -940,7 +944,9 @@
     "notRated": "Puanlanmadı",
     "minScore": "Min Puan",
     "maxScore": "Max Puan",
-    "unconfirmed": "Onaylanmadı"
+    "unconfirmed": "Onaylanmadı",
+    "multiTurnGenerateSuccess": "Çok turlu konuşma oluşturuldu",
+    "multiTurnGenerateError": "Çok turlu konuşma oluşturulamadı"
   },
   "rating": {
     "veryPoor": "Çok Zayıf",
@@ -1039,7 +1045,7 @@
   "documentation": "Dokümantasyon",
   "models": {
     "configNotFound": "Model yapılandırması bulunamadı",
-    "notReady": "Önce sayfanın üst kısmından kendi modellerinizden birini seçin. Liste boşsa ayarlardaki model yapılandırmasında bir API anahtarı girin.",
+    "notReady": "Önce sayfanın üst kısmından kendi modellerinizden birini seçin. Liste boşsa ayarlardaki model yapılandırmasında bir uç nokta ve API anahtarı girin.",
     "keyNeedsSavedEndpoint": "Kayıtlı anahtar yalnızca kayıtlı adrese gönderilir. Anahtarı yeniden girin veya önce yeni adresi kaydedin.",
     "parseError": "Model yapılandırması ayrıştırılamadı",
     "fetchFailed": "Model getirilemedi",
@@ -1197,7 +1203,11 @@
     "autoDistillTaskDetail": "Otomatik Damıtma Görevi: {{topic}}",
     "backgroundTaskCreated": "Arka plan damıtma görevi oluşturuldu. İlerlemeyi görev yönetiminde kontrol edebilirsiniz.",
     "backgroundTaskFailed": "Arka plan görevi oluşturulamadı",
-    "taskExecutionError": "Görev yürütme hatası: {{error}}"
+    "taskExecutionError": "Görev yürütme hatası: {{error}}",
+    "startAutoDistillBackground": "Arka planda başlat",
+    "stageBuildingMultiTurnDatasets": "Çok turlu veri setleri oluşturuluyor",
+    "multiTurnDatasetsProgress": "Çok Turlu Veri Setleri İlerlemesi",
+    "deleteTagFailed": "Etiket silinemedi. Lütfen tekrar deneyin."
   },
   "tasks": {
     "pending": "{{count}} görev işleniyor",
@@ -1933,7 +1943,12 @@
     "ties": "Beraberlik",
     "detailResults": "Detaylı Sonuçlar",
     "left": "Sol",
-    "right": "Sağ"
+    "right": "Sağ",
+    "winner": "Kazanan",
+    "referenceAnswer": "Referans yanıt",
+    "noReferenceAnswer": "Referans yanıt yok",
+    "viewOnly": "Bu teste yalnızca onu başlatan kişi devam edebilir. Şu ana kadarki oyları görebilirsiniz ({{done}} / {{total}} soru).",
+    "stoppedHint": "Bu test bitmeden durduruldu: biri testi durdurdu veya kullanılan modellerden biri silindi. Önceki oylar korunur."
   },
   "auth": {
     "username": "Kullanıcı adı",
@@ -1960,6 +1975,52 @@
     "wrongCurrentPassword": "Mevcut şifre hatalı",
     "passwordChanged": "Şifre değiştirildi. Diğer cihazlardaki oturumlar kapatıldı.",
     "logOut": "Çıkış yap",
-    "logOutFailed": "Çıkış yapılamadı. Lütfen tekrar deneyin."
+    "logOutFailed": "Çıkış yapılamadı. Lütfen tekrar deneyin.",
+    "manageUsers": "Kullanıcıları yönet",
+    "projectGone": "Bu projeyi artık açamazsınız. Proje silindi veya artık sizinle paylaşılmıyor."
+  },
+  "sharing": {
+    "menu": "{{name}} projesinin menüsü",
+    "share": "Paylaş",
+    "sharedWithMe": "Benimle paylaşıldı",
+    "title": "\"{{name}}\" projesini paylaş",
+    "hint": "Kullanıcı adını tam olarak yazın. Bu kişi projeyi hemen açıp düzenleyebilir ve yapay zeka işlerinde kendi API anahtarını kullanır.",
+    "added": "{{username}} ile paylaşıldı",
+    "noSuchUser": "Bu kullanıcı adıyla etkin bir hesap yok. Yazımı kontrol edin.",
+    "alreadyHasAccess": "Bu kişinin projeye zaten erişimi var",
+    "empty": "Henüz kimseyle paylaşılmadı",
+    "loadFailed": "Kişi listesi yüklenemedi",
+    "remove": "Çıkar",
+    "removeTitle": "{{username}} projeden çıkarılsın mı?",
+    "removeText": "{{username}} bu projeyi artık açamaz. Bu projede devam eden işleri durur ve bu projeye girdiği API anahtarları ile token'lar silinir. Projenin içeriği korunur.",
+    "removed": "{{username}} çıkarıldı",
+    "leave": "Projeden ayrıl",
+    "leaveTitle": "\"{{name}}\" projesinden ayrılmak istiyor musunuz?",
+    "leaveText": "Sahibi yeniden paylaşmadıkça bu projeyi artık açamazsınız. Bu projede devam eden işleriniz durur ve bu projeye girdiğiniz API anahtarları ile token'lar silinir. Projenin içeriği korunur."
+  },
+  "users": {
+    "title": "Kullanıcıları yönet",
+    "create": "Kullanıcı ekle",
+    "created": "{{username}} hesabı oluşturuldu",
+    "nameTaken": "Bu kullanıcı adı zaten kullanılıyor",
+    "role": "Rol",
+    "roleUser": "Kullanıcı",
+    "roleAdmin": "Yönetici",
+    "roleHelp": "Yöneticiler hesapları yönetir ama başkalarının projelerini görmez.",
+    "you": "Siz",
+    "disabled": "Kapalı",
+    "disable": "Hesabı kapat",
+    "enable": "Hesabı aç",
+    "disableTitle": "{{username}} hesabı kapatılsın mı?",
+    "disableText": "{{username}} tüm cihazlardaki oturumlarından çıkarılır ve tüm projelerde devam eden işleri durur. Projeleri, API anahtarları ve token'ları korunur. Hesabı daha sonra yeniden açabilirsiniz, ancak durdurulan işler kendiliğinden devam etmez.",
+    "disableSelfText": "Bu sizin kendi hesabınız. Oturumunuz hemen kapatılır ve tüm projelerde devam eden işleriniz durur. Projeleriniz, API anahtarlarınız ve token'larınız korunur. Hesabı yalnızca başka bir yönetici yeniden açabilir.",
+    "disabledDone": "{{username}} hesabı kapatıldı",
+    "enabledDone": "{{username}} hesabı açıldı",
+    "lastAdmin": "Bu, etkin olan son yönetici olduğu için hesap kapatılamaz. Önce başka bir yönetici ekleyin veya hesabını açın.",
+    "setPassword": "Yeni şifre belirle",
+    "setPasswordTitle": "{{username}} için yeni şifre belirle",
+    "setPasswordText": "{{username}} tüm cihazlardaki oturumlarından çıkarılır ve yeni şifreyle giriş yapması gerekir.",
+    "passwordSet": "{{username}} için yeni şifre belirlendi",
+    "loadFailed": "Kullanıcı listesi yüklenemedi"
   }
 }

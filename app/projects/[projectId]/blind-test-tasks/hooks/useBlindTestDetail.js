@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { splitThinking } from '@/lib/util/thinking';
 
 /**
  * 盲测任务详情和盲测过程管理 Hook
@@ -55,6 +56,8 @@ export default function useBlindTestDetail(projectId, taskId) {
             setCompleted(true);
           }
         } else {
+          // Deleted, also while it was open here
+          if (response.status === 404) setTask(null);
           if (!silent) setError(result.error || '加载任务详情失败');
         }
       } catch (err) {
@@ -131,69 +134,13 @@ export default function useBlindTestDetail(projectId, taskId) {
           const decoder = new TextDecoder();
 
           let fullContent = '';
-          let currentContent = '';
-          let currentThinking = '';
-          let isInThinking = false;
-          let pendingBuffer = ''; // 用于处理跨 chunk 的标签识别
-
-          while (true) {
+          for (;;) {
             const { done, value } = await reader.read();
+            // At the end also what is left of a character that was cut
+            fullContent += done ? decoder.decode() : decoder.decode(value, { stream: true });
+            const parts = splitThinking(fullContent, done);
+            setAnswer(prev => ({ ...prev, fullContent, ...parts }));
             if (done) break;
-
-            const chunk = decoder.decode(value, { stream: true });
-            pendingBuffer += chunk;
-
-            // 处理缓冲区中的内容
-            while (pendingBuffer.length > 0) {
-              // 如果正在思考中，寻找结束标签
-              if (isInThinking) {
-                const endTagIndex = pendingBuffer.indexOf('</think>');
-                if (endTagIndex !== -1) {
-                  const thinkingPart = pendingBuffer.substring(0, endTagIndex);
-                  currentThinking += thinkingPart;
-                  fullContent += thinkingPart + '</think>';
-                  isInThinking = false;
-                  pendingBuffer = pendingBuffer.substring(endTagIndex + 8);
-                  continue;
-                } else {
-                  // 没有找到结束标签，但可能缓冲区末尾包含了部分结束标签
-                  // 保留最后 7 个字符（"</think>" 长度为 8）以防被截断
-                  const safeLength = Math.max(0, pendingBuffer.length - 7);
-                  const processingPart = pendingBuffer.substring(0, safeLength);
-                  currentThinking += processingPart;
-                  fullContent += processingPart;
-                  pendingBuffer = pendingBuffer.substring(safeLength);
-                  break; // 等待下一个 chunk
-                }
-              } else {
-                // 不在思考中，寻找开始标签
-                const startTagIndex = pendingBuffer.indexOf('<think>');
-                if (startTagIndex !== -1) {
-                  const contentPart = pendingBuffer.substring(0, startTagIndex);
-                  currentContent += contentPart;
-                  fullContent += contentPart + '<think>';
-                  isInThinking = true;
-                  pendingBuffer = pendingBuffer.substring(startTagIndex + 7);
-                  continue;
-                } else {
-                  // 没有找到开始标签，保留最后 6 个字符以防开始标签被截断
-                  const safeLength = Math.max(0, pendingBuffer.length - 6);
-                  const processingPart = pendingBuffer.substring(0, safeLength);
-                  currentContent += processingPart;
-                  fullContent += processingPart;
-                  pendingBuffer = pendingBuffer.substring(safeLength);
-                  break; // 等待下一个 chunk
-                }
-              }
-            }
-
-            setAnswer(prev => ({
-              ...prev,
-              fullContent,
-              content: currentContent,
-              thinking: currentThinking,
-              isThinking: isInThinking
-            }));
           }
 
           const modelDuration = Date.now() - modelStartTime;
@@ -222,6 +169,8 @@ export default function useBlindTestDetail(projectId, taskId) {
         processStream(leftModel, setLeftAnswer, setStreamingA),
         processStream(rightModel, setRightAnswer, setStreamingB)
       ]);
+      // An answer also ends when the test is stopped or deleted elsewhere, and then there is nothing to vote on
+      if (!controller.signal.aborted) await loadTask(true);
     } catch (err) {
       if (err.name === 'AbortError') return;
       console.error('获取题目失败:', err);
@@ -234,7 +183,7 @@ export default function useBlindTestDetail(projectId, taskId) {
         setAnswersLoading(false);
       }
     }
-  }, [projectId, taskId]);
+  }, [projectId, taskId, loadTask]);
 
   // 提交投票
   const submitVote = useCallback(
@@ -272,6 +221,8 @@ export default function useBlindTestDetail(projectId, taskId) {
           }
           return { success: true, data: result.data };
         } else {
+          // The test can have ended meanwhile, which the page then shows
+          await loadTask(true);
           setError(result.error || '提交投票失败');
           return { success: false, error: result.error };
         }
@@ -328,7 +279,7 @@ export default function useBlindTestDetail(projectId, taskId) {
 
   // 任务加载完成后，如果任务进行中，自动获取当前题目（只执行一次）
   useEffect(() => {
-    if (task && task.status === 0 && !completed && !hasAutoLoadedRef.current && projectId && taskId) {
+    if (task?.isMine && task.status === 0 && !completed && !hasAutoLoadedRef.current && projectId && taskId) {
       hasAutoLoadedRef.current = true;
       fetchCurrentQuestion();
     }
