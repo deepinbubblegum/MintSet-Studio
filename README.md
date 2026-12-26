@@ -148,13 +148,13 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
    cd easy-dataset
 ```
 
-2. Install dependencies:
+2. Install dependencies (Node.js 20.12 or later):
 
 ```bash
    npm install
 ```
 
-3. Start the development server:
+3. Build and start the app:
 
 ```bash
    npm run build
@@ -162,9 +162,13 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
    npm run start
 ```
 
-4. Open your browser and visit `http://localhost:1717`
+4. Open your browser and visit `http://localhost:1717`. The [first start](#first-start) asks for the setup token that the terminal shows
 
-### Using the Official Docker Image
+### Using Docker Compose
+
+`docker-compose.yml` builds the app from the code in this folder.
+
+> **Note:** The ready-made image `ghcr.io/conardli/easy-dataset` and the installers on the releases page have no login until the project publishes a new version. Until then, everyone who can reach such an app can use it.
 
 1. Clone the repository:
 
@@ -173,32 +177,33 @@ git clone https://github.com/ConardLi/easy-dataset.git
 cd easy-dataset
 ```
 
-2. Modify the `docker-compose.yml` file:
-
-```yml
-services:
-  easy-dataset:
-    image: ghcr.io/conardli/easy-dataset
-    container_name: easy-dataset
-    ports:
-      - '1717:1717'
-    volumes:
-      - ./local-db:/app/local-db
-      - ./prisma:/app/prisma
-    restart: unless-stopped
-```
-
-> **Note:** It is recommended to use the `local-db` and `prisma` folders in the current code repository directory as mount paths to maintain consistency with the database paths when starting via NPM.
-
-> **Note:** The database file will be automatically initialized on first startup, no need to manually run `npm run db:push`.
-
-3. Start with docker-compose:
+2. Build and start the app. The first build takes several minutes:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
-4. Open a browser and visit `http://localhost:1717`
+> **Note:** The data stays in the `local-db` and `prisma` folders, the same ones that starting via NPM uses. The database file is created on first startup, no need to manually run `npm run db:push`.
+
+3. Open a browser and visit `http://localhost:1717`. The [first start](#first-start) asks for a setup token, which is in the log:
+
+```bash
+docker logs easy-dataset
+```
+
+**Updating, also from the ready-made image**
+
+`docker compose up -d` alone keeps using an image that was built before, so add `--build`. Stop the app and copy both data folders first:
+
+```bash
+docker compose down
+mkdir ../easy-dataset-backup
+cp -r prisma local-db ../easy-dataset-backup/
+git pull
+docker compose up -d --build
+```
+
+If you started the container with `docker run`, remove it with `docker rm -f easy-dataset` instead of `docker compose down`. If you changed `docker-compose.yml`, take over the line `build: .` in place of `image: ...`, and the `environment` part.
 
 ### Building with a Local Dockerfile
 
@@ -232,7 +237,83 @@ docker run -d \
 
 > **Note:** The database file will be automatically initialized on first startup, no need to manually run `npm run db:push`.
 
-4. Open a browser and visit `http://localhost:1717`
+4. Open a browser and visit `http://localhost:1717`. The [first start](#first-start) asks for the setup token from `docker logs easy-dataset`
+
+## Accounts and Sharing
+
+Everyone logs in with their own account and sees only their own projects and those shared with them.
+
+### First Start
+
+While there is no account, every page leads to the setup page. Enter the setup token and choose a username and password for the first admin.
+
+- **Docker**: `docker logs easy-dataset` shows the token.
+- **NPM**: the terminal shows the token.
+- **Desktop client**: the token is already filled in.
+
+The token changes at every start, so use the last one in the log. To skip the setup page, start with `ADMIN_USERNAME` and `ADMIN_PASSWORD` (in PowerShell, set them with `$env:` first):
+
+```bash
+ADMIN_USERNAME=admin ADMIN_PASSWORD='choose your own' docker compose up -d
+```
+
+Both only count while there is no account. Afterwards, run `docker compose up -d` once more without them, so that the password does not stay in the container's settings. Do not write it to `.env`: git tracks that file.
+
+### Accounts, Sharing and Keys
+
+- **Accounts**: admins add and disable accounts and set new passwords under account menu > Manage users. They do not see the projects of other people.
+- **Sharing**: the owner of a project opens the menu on its card, clicks Share and enters the exact username. Members can change everything in the project, but only the owner can share or delete it.
+- **Keys**: everyone enters their own API keys and tokens in the settings of each project. AI work always uses the key of the person who starts it. Saved keys are never shown again.
+
+Anyone with an account can let the server call addresses in its network, which local models such as Ollama need. Give accounts only to people you trust.
+
+### Forgotten Password
+
+An admin can set a new one. If no admin can log in, use the command for your setup. It prints a new password and logs that account out everywhere:
+
+```bash
+# Docker
+docker exec easy-dataset npm run reset-password -- <username>
+
+# NPM, in the project folder
+npm run reset-password -- <username>
+```
+
+In the desktop client, use the menu More > Reset Admin Password.
+
+### Upgrading, Backup and Restore
+
+An older database is upgraded at the next start (NPM: at the next `npm run build` or `npm run dev`), and saved as `db-backup-<date>-<time>.sqlite` before that. The backup is beside the database in `prisma`, or for the desktop client in `db-backups`, next to the folder that More > Open Data Directory opens. If the upgrade fails, the app does not start and says why.
+
+The first admin becomes the owner of all projects that are already there, with their keys and tokens. Unfinished tasks are stopped and have to be started again.
+
+The automatic backup holds only the database, not the files in `local-db`, and is made only before an upgrade. Copy both `prisma` and `local-db` for a complete backup, while the app is stopped. Backups are never deleted by the app and contain API keys, so protect them like the database.
+
+To restore a backup in Docker, use its name in the third line:
+
+```bash
+docker compose stop
+rm -f prisma/db.sqlite-wal prisma/db.sqlite-shm
+cp prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite
+docker compose start
+```
+
+A backup from before the accounts leads to the setup page again.
+
+### Environment Variables
+
+| Variable                           | Meaning                                                                                                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                             | Port of `npm run start` and `npm run dev`, 1717 by default; `npm run electron-dev` needs 1717. With Docker Compose, change the first number under `ports` instead                                     |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The first admin, see [First Start](#first-start)                                                                                                                                                      |
+| `TRUST_PROXY`                      | `1` when the app is only reachable through a reverse proxy that adds `X-Forwarded-For` (addresses without a port) and `X-Forwarded-Proto`. Otherwise leave it out, or visitors can fake their address |
+| `COOKIE_SECURE`                    | `true` or `false` sets whether the login only works over HTTPS. Without it, the app decides by the connection                                                                                         |
+
+Set them in the shell, or write a value in `docker-compose.yml`, such as `- TRUST_PROXY=1`.
+
+### Access from Other Computers
+
+Others in your network open `http://<address of your computer>:1717`. Over plain HTTP, people on the same network can intercept passwords and logins, so use it only in a network you trust and leave `COOKIE_SECURE` unset. Do not open the port to the internet: put a reverse proxy with HTTPS in front of it.
 
 ## Documentation
 
@@ -260,6 +341,8 @@ We welcome contributions from the community! If you'd like to contribute to Easy
 6. Open a Pull Request (submit to the DEV branch)
 
 Please ensure that tests are appropriately updated and adhere to the existing coding style.
+
+`npm test` and `npm run test:e2e` need Node 22.15 or later. The second one builds the app and tries it on a throwaway database, but replaces the `.next` folder, so stop a running app first.
 
 ## Join Discussion Group & Contact the Author
 

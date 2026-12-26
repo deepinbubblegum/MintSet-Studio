@@ -148,13 +148,13 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
    cd easy-dataset
 ```
 
-2. 安装依赖：
+2. 安装依赖（需要 Node.js 20.12 或更高版本）：
 
 ```bash
    npm install
 ```
 
-3. 启动开发服务器：
+3. 构建并启动应用：
 
 ```bash
    npm run build
@@ -162,9 +162,13 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
    npm run start
 ```
 
-4. 打开浏览器并访问 `http://localhost:1717`
+4. 打开浏览器并访问 `http://localhost:1717`，[首次启动](#首次启动)时需要填写终端中显示的设置码
 
-### 使用官方 Docker 镜像
+### 使用 Docker Compose
+
+`docker-compose.yml` 使用当前目录中的代码构建应用。
+
+> **注意：** 在项目发布新版本之前，现成的镜像 `ghcr.io/conardli/easy-dataset` 和发布页面上的安装包都没有登录功能，任何能访问该应用的人都可以使用它。
 
 1. 克隆仓库：
 
@@ -173,32 +177,33 @@ git clone https://github.com/ConardLi/easy-dataset.git
 cd easy-dataset
 ```
 
-2. 更改 `docker-compose.yml` 文件：
-
-```yml
-services:
-  easy-dataset:
-    image: ghcr.io/conardli/easy-dataset
-    container_name: easy-dataset
-    ports:
-      - '1717:1717'
-    volumes:
-      - ./local-db:/app/local-db
-      - ./prisma:/app/prisma
-    restart: unless-stopped
-```
-
-> **注意：** 建议直接使用当前代码仓库目录下的 `local-db` 和 `prisma` 文件夹作为挂载路径，这样可以和 NPM 启动时的数据库路径保持一致。
-
-> **注意：** 数据库文件会在首次启动时自动初始化，无需手动执行 `npm run db:push`。
-
-3. 使用 docker-compose 启动
+2. 构建并启动应用，首次构建需要几分钟：
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
-4. 打开浏览器并访问 `http://localhost:1717`
+> **注意：** 数据保存在 `local-db` 和 `prisma` 文件夹中，与 NPM 启动时使用的文件夹相同。数据库文件会在首次启动时自动创建，无需手动执行 `npm run db:push`。
+
+3. 打开浏览器并访问 `http://localhost:1717`。[首次启动](#首次启动)时需要填写设置码，可在日志中查看：
+
+```bash
+docker logs easy-dataset
+```
+
+**更新（包括从现成的镜像更新）**
+
+只运行 `docker compose up -d` 会继续使用之前构建的镜像，因此需要加上 `--build`。请先停止应用并复制两个数据文件夹：
+
+```bash
+docker compose down
+mkdir ../easy-dataset-backup
+cp -r prisma local-db ../easy-dataset-backup/
+git pull
+docker compose up -d --build
+```
+
+如果容器是用 `docker run` 启动的，请用 `docker rm -f easy-dataset` 代替 `docker compose down`。如果您修改过 `docker-compose.yml`，请将 `image: ...` 换成 `build: .`，并加入 `environment` 部分。
 
 ### 使用本地 Dockerfile 构建
 
@@ -232,7 +237,83 @@ docker run -d \
 
 > **注意：** 数据库文件会在首次启动时自动初始化，无需手动执行 `npm run db:push`。
 
-4. 打开浏览器，访问 `http://localhost:1717`
+4. 打开浏览器，访问 `http://localhost:1717`，[首次启动](#首次启动)时需要填写 `docker logs easy-dataset` 中显示的设置码
+
+## 账号与共享
+
+每个人使用自己的账号登录，只能看到自己的项目和与自己共享的项目。
+
+### 首次启动
+
+还没有账号时，所有页面都会跳转到设置页面。请填写设置码，并为第一位管理员设置用户名和密码。
+
+- **Docker**：运行 `docker logs easy-dataset` 查看设置码。
+- **NPM**：设置码显示在终端中。
+- **桌面客户端**：设置码已自动填写。
+
+每次启动都会生成新的设置码，请使用日志中的最后一个。如需跳过设置页面，可在启动时提供 `ADMIN_USERNAME` 和 `ADMIN_PASSWORD`（在 PowerShell 中请先用 `$env:` 设置）：
+
+```bash
+ADMIN_USERNAME=admin ADMIN_PASSWORD='choose your own' docker compose up -d
+```
+
+这两个变量只在还没有账号时有效。之后请不带这两个变量再运行一次 `docker compose up -d`，避免密码留在容器配置中。请勿将密码写入 `.env`，该文件由 git 跟踪。
+
+### 账号、共享与密钥
+
+- **账号**：管理员在账号菜单 > 管理用户中添加、停用账号或设置新密码，但看不到其他人的项目。
+- **共享**：项目所有者打开项目卡片上的菜单，点击“共享”并输入准确的用户名。成员可以修改项目中的所有内容，但只有所有者可以共享或删除项目。
+- **密钥**：每个人在每个项目的设置中填写自己的 API 密钥和令牌。AI 任务始终使用启动者自己的密钥。已保存的密钥不会再次显示。
+
+有账号的人可以让服务器访问其所在网络中的地址（Ollama 等本地模型需要此功能），因此请只为信任的人创建账号。
+
+### 忘记密码
+
+管理员可以为其他人设置新密码。如果所有管理员都无法登录，请使用对应的命令。命令会显示新密码，并让该账号在所有设备上退出登录：
+
+```bash
+# Docker
+docker exec easy-dataset npm run reset-password -- <用户名>
+
+# NPM，在项目目录中运行
+npm run reset-password -- <用户名>
+```
+
+在桌面客户端中，请使用菜单 More > Reset Admin Password。
+
+### 升级、备份与恢复
+
+旧数据库会在下次启动时升级（NPM 方式为下次运行 `npm run build` 或 `npm run dev` 时），升级前会自动保存为 `db-backup-<日期>-<时间>.sqlite`。备份位于数据库所在的 `prisma` 文件夹，桌面客户端则位于 More > Open Data Directory 所打开文件夹旁边的 `db-backups` 文件夹。如果升级失败，应用不会启动，并会显示原因。
+
+现有的所有项目及其密钥和令牌都将归第一位管理员所有。未完成的任务会停止，需要重新启动。
+
+自动备份只包含数据库，不包含 `local-db` 中的文件，并且只在升级前生成。如需完整备份，请在应用停止后复制 `prisma` 和 `local-db` 两个文件夹。应用不会删除备份；备份中含有 API 密钥，请像数据库一样妥善保管。
+
+在 Docker 中恢复备份时，请将第三行换成实际的文件名：
+
+```bash
+docker compose stop
+rm -f prisma/db.sqlite-wal prisma/db.sqlite-shm
+cp prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite
+docker compose start
+```
+
+恢复没有账号的旧备份后，会再次进入设置页面。
+
+### 环境变量
+
+| 变量                               | 说明                                                                                                                                              |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                             | `npm run start` 和 `npm run dev` 的端口，默认 1717；`npm run electron-dev` 需要 1717。使用 Docker Compose 时，请修改 `ports` 中的第一个数字       |
+| `ADMIN_USERNAME`、`ADMIN_PASSWORD` | 第一位管理员，参见[首次启动](#首次启动)                                                                                                           |
+| `TRUST_PROXY`                      | 仅当应用只能通过反向代理访问，且代理会添加 `X-Forwarded-For`（地址不含端口）和 `X-Forwarded-Proto` 时设为 `1`。否则请不要设置，以免访问者伪造地址 |
+| `COOKIE_SECURE`                    | 设为 `true` 或 `false`，决定登录是否只能通过 HTTPS 使用。不设置时由应用根据连接判断                                                               |
+
+可以在 shell 中设置，也可以在 `docker-compose.yml` 中写入值，例如 `- TRUST_PROXY=1`。
+
+### 从其他电脑访问
+
+同一网络中的其他人可以访问 `http://<您电脑的地址>:1717`。使用 HTTP 时，同一网络中的人可能截获密码和登录信息，因此请只在信任的网络中使用，并且不要设置 `COOKIE_SECURE`。请勿将端口直接开放到互联网，应在前面使用支持 HTTPS 的反向代理。
 
 ## 文档
 
@@ -266,6 +347,8 @@ docker run -d \
 6. 打开 Pull Request（提交至 DEV 分支）
 
 请确保适当更新测试并遵守现有的编码风格。
+
+`npm test` 和 `npm run test:e2e` 需要 Node 22.15 或更高版本。后者会构建应用并在临时数据库上测试，但会替换 `.next` 文件夹，请先停止正在运行的应用。
 
 ## 加交流群 & 联系作者
 

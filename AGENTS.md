@@ -54,7 +54,13 @@ npm run build
 
 # 测试（需要 Node 22.15+）
 npm test
+
+# 端到端测试：构建应用并在临时数据库上运行（会替换 .next，请先停止正在运行的应用）
+npm run test:e2e
 ```
+
+运行应用需要 Node 20.12+。首次启动时终端会显示设置码，用于在 `/setup` 创建第一位管理员。
+`npm run dev`、`npm run build` 和 `npm run db:push` 会修改 `DATABASE_URL` 指向的数据库（默认 `prisma/db.sqlite`），修改前自动备份为 `prisma/db-backup-*.sqlite`。
 
 ### 代码规范
 
@@ -113,6 +119,13 @@ npm test
   - Question (问题)
   - Dataset (数据集)
   - Tag (标签)
+
+### 5. 账号与权限 (`lib/auth/`)
+
+- **启动**: 所有模式都通过 `electron/modules/launcher.cjs` 启动，它生成内部密钥和设置码，不要直接运行 `next start`；修改 `next.config.js` 后需手动重启 `npm run dev`
+- **两层检查**: `middleware.js` 默认拒绝所有请求；每个 API 处理函数还必须用 `withAuth`（`lib/auth/guard.js`）包装，并声明范围 `public`、`user`、`project`、`owner` 或 `admin`
+- **密钥**: 每个成员使用自己的 API 密钥和令牌，通过 `lib/services/model-access.js` 读取，不返回给浏览器，也不写入日志
+- **数据库变更**: 同时修改 `prisma/schema.prisma` 和 `prisma/sql.json`；后者只能新增表、列和索引
 
 ## 常用开发任务
 
@@ -226,8 +239,16 @@ console.log('Text chunks:', chunks.length, chunks[0]);
 docker build -t easy-dataset .
 
 # 运行容器
-docker run -d -p 1717:1717 -v ./local-db:/app/local-db easy-dataset
+docker run -d -p 1717:1717 -v ./local-db:/app/local-db -v ./prisma:/app/prisma --name easy-dataset easy-dataset
+
+# 查看设置码
+docker logs easy-dataset
+
+# 重置密码
+docker exec easy-dataset npm run reset-password -- <用户名>
 ```
+
+也可以用 `docker compose up -d --build` 从当前代码构建并启动。环境变量、备份与恢复见 `README.zh-CN.md`。
 
 ### 桌面应用构建
 
