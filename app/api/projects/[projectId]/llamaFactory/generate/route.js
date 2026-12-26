@@ -16,7 +16,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId }
     const multilingualThinkingPath = path.join(projectPath, 'multilingual-thinking.json');
 
     // 获取数据集
-    let datasets = await getDatasets(projectId, !!confirmedOnly);
+    let datasets = await getDatasets(projectId, confirmedOnly ? true : undefined);
 
     // 创建 dataset_info.json 配置
     const config = {

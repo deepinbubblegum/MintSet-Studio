@@ -202,11 +202,13 @@ export default function QuestionsPage() {
     setExportDialogOpen(false);
   };
 
-  const handleExportQuestions = async exportOptions => {
+  const handleExportQuestions = async ({ selectedOnly, ...exportOptions }) => {
     const options = {
       ...exportOptions,
-      selectedIds: selectedQuestions,
+      selectedIds: selectedOnly ? selectedQuestions : undefined,
       filters: {
+        status: answerFilter,
+        searchMatchMode,
         searchTerm: debouncedSearchTerm,
         chunkName: debouncedChunkNameFilter,
         sourceType: sourceTypeFilter

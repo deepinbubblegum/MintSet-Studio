@@ -66,7 +66,7 @@
     "chunkSize": "块大小",
     "chunkOverlap": "块重叠长度",
     "separator": "分隔符",
-    "separatorHelper": "用于分割文本的分隔符，如 \n\n 表示空行",
+    "separatorHelper": "用于分割文本的分隔符，如 \\n\\n 表示空行",
     "customSeparator": "自定义分隔符",
     "customSeparatorHelper": "用于分割文本的自定义分符，如 --- 或 ===",
     "separators": "分隔符列表",

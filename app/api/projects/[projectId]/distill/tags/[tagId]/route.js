@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { updateTag } from '@/lib/db/tags';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -48,11 +49,8 @@ export const PUT = withAuth({ scope: 'project', ids: { params: { tagId: 'tags' }
       return NextResponse.json({ error: '同级标签名称已存在' }, { status: 400 });
     }
 
-    // 更新标签
-    const updatedTag = await db.tags.update({
-      where: { id: tagId },
-      data: { label: label.trim() }
-    });
+    // 更新标签，以及按标签名关联的问题和数据集
+    const updatedTag = await updateTag(label.trim(), tagId);
 
     return NextResponse.json(updatedTag);
   } catch (error) {

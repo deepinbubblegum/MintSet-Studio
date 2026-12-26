@@ -67,7 +67,7 @@
     "chunkSize": "Chunk Size",
     "chunkOverlap": "Chunk Overlap",
     "separator": "Separator",
-    "separatorHelper": "Separator used for splitting text, e.g. \n\n for blank lines",
+    "separatorHelper": "Separator used for splitting text, e.g. \\n\\n for blank lines",
     "customSeparator": "Custom Separator",
     "customSeparatorHelper": "Custom separator used for splitting text, e.g. --- or ===",
     "separators": "Separators List",

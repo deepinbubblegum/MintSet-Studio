@@ -26,7 +26,7 @@ export default function ExportQuestionsDialog({ open, onClose, onExport, selecte
   const handleExport = () => {
     const exportOptions = {
       format,
-      selectedIds: exportScope === 'selected' ? [] : undefined
+      selectedOnly: exportScope === 'selected'
     };
 
     onExport(exportOptions);

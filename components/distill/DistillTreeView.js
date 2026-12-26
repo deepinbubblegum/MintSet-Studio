@@ -214,6 +214,8 @@ const DistillTreeView = forwardRef(function DistillTreeView(
     // 调用父组件的回调更新标签列表
     const updatedTags = updateTagInTree(tags);
     onTagsUpdate?.(updatedTags);
+    // 问题的标签名也已更改
+    fetchQuestionsStats();
   };
 
   // 打开删除确认对话框

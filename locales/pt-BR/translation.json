@@ -66,7 +66,7 @@
     "chunkSize": "Tamanho do Bloco",
     "chunkOverlap": "Comprimento de Sobreposição do Bloco",
     "separator": "Separador",
-    "separatorHelper": "Separador usado para dividir texto, como \n\n representa linha em branco",
+    "separatorHelper": "Separador usado para dividir texto, como \\n\\n representa linha em branco",
     "customSeparator": "Separador Personalizado",
     "customSeparatorHelper": "Separador personalizado usado para dividir texto, como --- ou ===",
     "separators": "Lista de Separadores",

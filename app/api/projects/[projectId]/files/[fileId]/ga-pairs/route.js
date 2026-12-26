@@ -209,35 +209,38 @@ export const PUT = withAuth(
 
       // 使用数据库事务确保原子性操作
       const results = await db.$transaction(async tx => {
-        // 1. 先删除所有现有的GA对
-        await tx.gaPairs.deleteMany({
-          where: { fileId }
-        });
+        // Questions hold the id of their pair, so a pair that stays keeps its row
+        const pairs = await tx.gaPairs.findMany({ where: { fileId }, select: { id: true } });
+        const oldIds = new Set(pairs.map(({ id }) => id));
+        const rows = updates.map((pair, index) => ({
+          // Not a second time for the same id
+          id: oldIds.delete(pair.id) ? pair.id : undefined,
+          projectId,
+          fileId,
+          pairNumber: index + 1,
+          genreTitle: pair.genreTitle || pair.genre?.title || pair.genre || '',
+          genreDesc: pair.genreDesc || pair.genre?.description || '',
+          audienceTitle: pair.audienceTitle || pair.audience?.title || pair.audience || '',
+          audienceDesc: pair.audienceDesc || pair.audience?.description || '',
+          isActive: pair.isActive !== undefined ? pair.isActive : true
+        }));
 
-        // 2. 然后创建新的GA对
-        if (updates.length > 0) {
-          const gaPairData = updates.map((pair, index) => ({
-            projectId,
-            fileId,
-            pairNumber: index + 1,
-            genreTitle: pair.genreTitle || pair.genre?.title || pair.genre || '',
-            genreDesc: pair.genreDesc || pair.genre?.description || '',
-            audienceTitle: pair.audienceTitle || pair.audience?.title || pair.audience || '',
-            audienceDesc: pair.audienceDesc || pair.audience?.description || '',
-            isActive: pair.isActive !== undefined ? pair.isActive : true
-          }));
-
-          // 验证数据
-          for (const data of gaPairData) {
-            if (!data.genreTitle || !data.audienceTitle) {
-              throw new Error(`Invalid GA pair data: missing genre or audience title`);
-            }
+        // 验证数据
+        for (const data of rows) {
+          if (!data.genreTitle || !data.audienceTitle) {
+            throw new Error(`Invalid GA pair data: missing genre or audience title`);
           }
-
-          await tx.gaPairs.createMany({ data: gaPairData });
         }
 
-        // 3. 返回新创建的GA对
+        await tx.gaPairs.deleteMany({ where: { id: { in: [...oldIds] } } });
+        // The numbers of a file are unique: out of the way before they are given again
+        await tx.gaPairs.updateMany({ where: { fileId }, data: { pairNumber: { multiply: -1 } } });
+        for (const { id, ...data } of rows) {
+          if (id) await tx.gaPairs.update({ where: { id }, data });
+          else await tx.gaPairs.create({ data });
+        }
+
+        // 返回保存后的GA对
         return await tx.gaPairs.findMany({
           where: { fileId },
           orderBy: { pairNumber: 'asc' }

@@ -63,13 +63,12 @@ export const POST = withAuth(
       }
 
       // 更新数据集
-      const updatedDataset = {
-        ...dataset,
+      // Only these: the rest may have changed while the AI was answering
+      const updatedDataset = await updateDataset({
+        id: datasetId,
         answer: optimizedResult.answer,
         cot: cot ? optimizedResult.cot || cot : '' // 如果没有提供思考过程，则不更新
-      };
-
-      await updateDataset(updatedDataset);
+      });
 
       // 返回优化后的数据集
       return NextResponse.json({

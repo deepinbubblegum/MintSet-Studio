@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { saveChunks, deleteChunksByFileId } from '@/lib/db/chunks';
+import { replaceChunksOfFile } from '@/lib/db/chunks';
 import path from 'path';
 import fs from 'fs/promises';
 import { getProjectRoot } from '@/lib/db/base';
@@ -37,14 +37,11 @@ export const POST = withAuth(
 
       const { fileName } = await getUploadFileInfoById(fileId);
 
-      // 先删除该文件已有的文本块
-      await deleteChunksByFileId(projectId, fileId);
-
       // 根据分块点将文件内容分割成多个块
       const customChunks = generateCustomChunks(projectId, fileId, fileName, content, splitPoints);
 
-      // 保存新的文本块
-      await saveChunks(customChunks);
+      // 用新的文本块替换该文件已有的文本块
+      await replaceChunksOfFile(projectId, fileId, customChunks);
 
       return NextResponse.json({
         success: true,

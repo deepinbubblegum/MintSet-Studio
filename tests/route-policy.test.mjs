@@ -19,6 +19,8 @@ const NOT_PROJECT_IDS = {
   'POST projects/[projectId]/datasets/export body.after.id': 'a place in a list of this project only',
   'POST projects/[projectId]/datasets/export body.selectedIds':
     'checked by the handler with assertInProject, at the start of an export only',
+  'PUT projects/[projectId]/files/[fileId]/ga-pairs body.updates[].id':
+    'only compared with the ids of this file; any other is a new pair',
   'GET projects/[projectId]/files query.getAllIds': 'a flag',
   'GET projects/[projectId]/dataset-conversations query.getAllIds': 'a flag',
   'GET monitoring/logs query.projectId': 'checked by the handler with getProjectAccess, because it may be "all"',

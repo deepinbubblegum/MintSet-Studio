@@ -1,107 +1,34 @@
 import { NextResponse } from 'next/server';
-import { withOwnChunk } from '@/lib/db/questions';
+import { getQuestionsForExport } from '@/lib/db/questions';
 import { withAuth } from '@/lib/auth/guard';
 
 export const POST = withAuth(
   { scope: 'project', ids: { body: { selectedIds: 'questions' } } },
   async (request, { params }) => {
     try {
-      const { projectId } = params;
-      const body = await request.json();
-      const { format, selectedIds, filters } = body;
+      const { selectedIds, filters } = await request.json();
+      const { status, searchTerm, searchMatchMode, chunkName, sourceType } = filters ?? {};
 
-      let questions;
-
-      // 如果有选中的问题 ID，按 ID 获取
-      if (selectedIds && selectedIds.length > 0) {
-        questions = await getQuestionsByIds(projectId, selectedIds);
-      } else {
-        // 否则获取全部问题（不限分页）
-        questions = await getAllQuestions(
-          projectId,
-          filters?.searchTerm || '',
-          filters?.chunkName || '',
-          filters?.sourceType || 'all'
-        );
-      }
+      // 有选中的问题 ID 时按 ID 导出，否则导出符合筛选条件的全部问题（不限分页）
+      const questions = await getQuestionsForExport(params.projectId, selectedIds, {
+        answered: { answered: true, unanswered: false }[status],
+        input: searchTerm,
+        searchMatchMode,
+        chunkName,
+        sourceType
+      });
 
       // 固定导出字段：问题内容、文本块名称、问题标签
-      const filteredQuestions = questions.map(withOwnChunk).map(q => ({
-        question: q.question,
-        chunkName: q.chunk?.name || q.chunkName || '',
-        questionLabel: q.questionLabel || ''
-      }));
-
-      return NextResponse.json(filteredQuestions);
+      return NextResponse.json(
+        questions.map(({ question, chunk, label }) => ({
+          question,
+          chunkName: chunk?.name || '',
+          questionLabel: label || ''
+        }))
+      );
     } catch (error) {
       console.error('Failed to export questions:', error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
   }
 );
-
-// 获取全部问题（不限分页）
-async function getAllQuestions(projectId, searchTerm = '', chunkName = '', sourceType = 'all') {
-  const { db } = await import('@/lib/db/index');
-
-  const whereClause = {
-    projectId
-  };
-
-  // 搜索条件
-  if (searchTerm) {
-    whereClause.OR = [{ question: { contains: searchTerm } }, { questionLabel: { contains: searchTerm } }];
-  }
-
-  // 文本块名称筛选
-  if (chunkName) {
-    whereClause.chunk = {
-      name: { contains: chunkName }
-    };
-  }
-
-  // 数据源类型筛选
-  if (sourceType === 'text') {
-    whereClause.imageName = null;
-  } else if (sourceType === 'image') {
-    whereClause.imageName = { not: null };
-  }
-
-  return await db.questions.findMany({
-    where: whereClause,
-    include: {
-      chunk: {
-        select: {
-          projectId: true,
-          name: true
-        }
-      }
-    },
-    orderBy: {
-      createAt: 'desc'
-    }
-  });
-}
-
-// 根据 ID 列表获取问题
-async function getQuestionsByIds(projectId, questionIds) {
-  const { db } = await import('@/lib/db/index');
-
-  return await db.questions.findMany({
-    where: {
-      projectId,
-      id: { in: questionIds }
-    },
-    include: {
-      chunk: {
-        select: {
-          projectId: true,
-          name: true
-        }
-      }
-    },
-    orderBy: {
-      createAt: 'desc'
-    }
-  });
-}

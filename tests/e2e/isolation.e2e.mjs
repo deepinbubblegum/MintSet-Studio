@@ -413,7 +413,13 @@ const ROWS = {
   [`GET ${P}/distill/tags/all`]: { finds: true, request: () => ({}) },
   [`PUT ${P}/distill/tags/[tagId]`]: {
     request: ids => ({ params: { tagId: ids.tag }, json: { label: 'New', parentId: FORGED } }),
-    saves: ids => ({ [`Tags ${ids.tag}`]: { label: 'New' } })
+    saves: ids => ({
+      [`Tags ${ids.tag}`]: { label: 'New' },
+      [`Questions ${ids.question}`]: { label: 'New' },
+      [`Questions ${ids.imageQuestion}`]: { label: 'New' },
+      [`Datasets ${ids.dataset}`]: { questionLabel: 'New' },
+      [`DatasetConversations ${ids.conversation}`]: { questionLabel: 'New' }
+    })
   },
 
   [`POST ${P}/batch-add-manual-ga`]: {
