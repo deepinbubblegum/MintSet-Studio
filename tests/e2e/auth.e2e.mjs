@@ -163,6 +163,31 @@ describe('an app with accounts', () => {
     assert.equal((await b.send('GET', `/api/projects/%50a_1-x`)).status, 200);
   });
 
+  test('having one project does not open another through it', async () => {
+    const own = 'Pc_1-x';
+    await app.db.projects.create({ data: { id: own, name: 'Own name', description: '', ownerId: c.user.id } });
+    await app.db.projectMembers.create({ data: { projectId: own, userId: c.user.id } });
+    const query = `nxtPprojectId=${project}&projectId=${project}`;
+    for (const url of [`/api/projects/${own}`, `/api/projects/${own}?${query}`])
+      assert.equal((await c.send('GET', url)).json.name, 'Own name', url);
+    const page = await c.send('GET', `/projects/${own}/tasks?${query}`);
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(page.text, /Private name/);
+
+    for (const url of [
+      `/api/projects/${own}/../${project}`,
+      `/api/projects/${own}/%2e%2e/${project}`,
+      `/api/projects/${own}/..%2F${project}`,
+      `/api/projects/${own}%2F..%2F${project}`,
+      `/api/projects/${own}/..%5C${project}`,
+      `/projects/${own}/../${project}/tasks`
+    ]) {
+      const { status, text } = await c.send('GET', url);
+      assert.equal(status, 404, url);
+      assert.doesNotMatch(text, /Private name/, url);
+    }
+  });
+
   test('forged headers change nothing', async () => {
     const attempts = [
       { 'x-middleware-subrequest': 'middleware' },
@@ -197,6 +222,12 @@ describe('an app with accounts', () => {
       }
     // A secret alone opens nothing else
     assert.equal((await app.send('GET', '/api/projects', { headers: { 'x-internal-secret': 'x' } })).status, 401);
+  });
+
+  test('the build has no server actions', () => {
+    const file = path.join(root, '.next/server/server-reference-manifest.json');
+    const { node, edge } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual([node, edge], [{}, {}]);
   });
 
   test('requests from other sites and server actions are refused', async () => {
