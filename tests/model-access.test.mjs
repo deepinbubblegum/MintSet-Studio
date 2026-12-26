@@ -64,6 +64,7 @@ test('a key stays when it is left out or blank, goes with null, and is replaced 
     const row = await rowOf('m');
     assert.equal(row.apiKey, 'KEY-A');
     assert.equal(row.temperature, 0.2);
+    assert.equal((await save({ apiKey })).hasKey, true, 'also when nothing else is sent');
   }
   assert.equal((await save({ apiKey: null })).hasKey, false);
   assert.equal((await rowOf('m')).apiKey, '');
