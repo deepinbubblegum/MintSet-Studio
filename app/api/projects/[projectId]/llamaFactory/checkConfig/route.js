@@ -1,18 +1,12 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
 import fs from 'fs';
-import { getProjectRoot } from '@/lib/db/base';
+import { getProjectPath } from '@/lib/db/base';
+import { withAuth } from '@/lib/auth/guard';
 
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
   try {
-    const { projectId } = params;
-    if (!projectId) {
-      return NextResponse.json({ error: 'The project ID cannot be empty' }, { status: 400 });
-    }
-
-    const projectRoot = await getProjectRoot();
-    const projectPath = path.join(projectRoot, projectId);
-    const configPath = path.join(projectPath, 'dataset_info.json');
+    const configPath = path.join(await getProjectPath(projectId), 'dataset_info.json');
 
     const exists = fs.existsSync(configPath);
 
@@ -24,4 +18,4 @@ export async function GET(request, { params }) {
     console.error('Error checking Llama Factory config:', String(error));
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});

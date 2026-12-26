@@ -6,12 +6,13 @@ import { formatDataBatch } from '@/lib/util/datasetFormat';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { withAuth } from '@/lib/auth/guard';
 import { uploadFiles, createRepo, checkRepoAccess } from '@huggingface/hub';
 
 // 上传数据集到 HuggingFace
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { projectId }) => {
+  let tempDir;
   try {
-    const projectId = params.projectId;
     const {
       token,
       datasetName,
@@ -24,6 +25,11 @@ export async function POST(request, { params }) {
       customFields,
       reasoningLanguage
     } = await request.json();
+
+    // It becomes part of the path of a file that is uploaded
+    if (!['json', 'jsonl', 'csv'].includes(fileFormat)) {
+      return NextResponse.json({ error: 'Unknown file format' }, { status: 400 });
+    }
 
     // 获取项目信息
     const project = await getProject(projectId);
@@ -54,7 +60,7 @@ export async function POST(request, { params }) {
     });
 
     // 创建临时目录
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-upload-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-upload-'));
 
     // 创建数据集文件
     const datasetFilePath = path.join(tempDir, `dataset.${fileFormat}`);
@@ -122,9 +128,6 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: `Upload Error: ${error.message}` }, { status: 500 });
     }
 
-    // 清理临时目录
-    fs.rmSync(tempDir, { recursive: true, force: true });
-
     // 返回成功信息
     const datasetUrl = `https://huggingface.co/datasets/${datasetName}`;
     return NextResponse.json({
@@ -135,8 +138,11 @@ export async function POST(request, { params }) {
   } catch (error) {
     console.error('Upload Faile:', String(error));
     return NextResponse.json({ error: error.message }, { status: 500 });
+  } finally {
+    // 清理临时目录
+    if (tempDir) fs.rmSync(tempDir, { recursive: true, force: true });
   }
-}
+});
 
 // 将数据转换为 CSV 格式
 function convertToCSV(data) {

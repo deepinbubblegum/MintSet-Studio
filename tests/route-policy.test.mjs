@@ -5,25 +5,6 @@ import { routes, scan } from './routes.mjs';
 
 const { Prisma } = createRequire(import.meta.url)('@prisma/client');
 
-// Routes that still have to be wrapped. This list only gets shorter: remove a route once all its handlers are done.
-const NOT_WRAPPED_YET = [
-  'monitoring/logs',
-  'monitoring/summary',
-  'projects/[projectId]/blind-test-tasks',
-  'projects/[projectId]/blind-test-tasks/[taskId]',
-  'projects/[projectId]/blind-test-tasks/[taskId]/question',
-  'projects/[projectId]/blind-test-tasks/[taskId]/stream-model',
-  'projects/[projectId]/blind-test-tasks/[taskId]/vote',
-  'projects/[projectId]/eval-tasks',
-  'projects/[projectId]/eval-tasks/[taskId]',
-  'projects/[projectId]/huggingface/upload',
-  'projects/[projectId]/llamaFactory/checkConfig',
-  'projects/[projectId]/llamaFactory/generate',
-  'projects/[projectId]/tasks',
-  'projects/[projectId]/tasks/[taskId]',
-  'projects/[projectId]/tasks/list'
-];
-
 // Ids that name nothing inside a project, each with the reason. Written as "METHOD route source.field".
 const NOT_PROJECT_IDS = {
   'GET llm/model query.providerId': 'a provider, the same list for everyone',
@@ -40,6 +21,12 @@ const NOT_PROJECT_IDS = {
   'POST projects/[projectId]/dataset-conversations body.model.modelId': "the provider's name for a model",
   'POST projects/[projectId]/datasets/batch-evaluate body.model.modelId': "the provider's name for a model",
   'POST projects/[projectId]/datasets/batch-evaluate body.model.providerId': 'a provider, not a row of the project',
+  'GET monitoring/logs query.projectId': 'checked by the handler with getProjectAccess, because it may be "all"',
+  'GET monitoring/summary query.projectId': 'checked by the handler with getProjectAccess, because it may be "all"',
+  'POST projects/[projectId]/eval-tasks body.models[].modelId': "a name, looked up among the caller's own models",
+  'POST projects/[projectId]/eval-tasks body.models[].providerId': "a name, looked up among the caller's own models",
+  'POST projects/[projectId]/eval-tasks body.judgeModelId': "a name, looked up among the caller's own models",
+  'POST projects/[projectId]/eval-tasks body.judgeProviderId': "a name, looked up among the caller's own models",
   'POST projects/[projectId]/model-config body.providerId': 'a provider, not a row of the project',
   'POST projects/[projectId]/model-config body.modelId': "the provider's name for a model"
 };
@@ -65,15 +52,10 @@ const idsChecked = ({ ids = {} }) =>
 const uncheckedIds = (route, handler) =>
   idsRead(route, handler).filter(field => !idsChecked(handler.options).includes(field));
 
-test('every handler is wrapped with withAuth in the known way, apart from the routes that are listed', () => {
+test('every handler is wrapped with withAuth in the known way', () => {
   assert.ok(routes.length >= 95, `found ${routes.length}`);
   const open = routes.filter(({ problems }) => problems.length > 0);
-  const problems = open.filter(({ route }) => !NOT_WRAPPED_YET.includes(route));
-  assert.deepEqual(Object.fromEntries(problems.map(({ route, problems }) => [route, problems])), {});
-  assert.deepEqual(
-    open.map(({ route }) => route),
-    NOT_WRAPPED_YET
-  );
+  assert.deepEqual(Object.fromEntries(open.map(({ route, problems }) => [route, problems])), {});
 });
 
 test('only the login, the setup and the internal check are open to everyone', () => {

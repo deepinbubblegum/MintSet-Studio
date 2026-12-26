@@ -12,6 +12,7 @@
 //   finds: true   the answer has to hold something of the own project, so that an empty one does not pass
 //   setup(ids)    changes the seed of a project first
 //   replies       what the AI answers, in order; the last one repeats
+//   leaves        the status of the tasks afterwards; 1 (done) when left out. Open blind tests do not count
 //   works: false  not tried, because it would do something outside the app. Say why, and test it by itself
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -81,7 +82,53 @@ const setDefault = (ids, defaultModelConfigId = ids.model) =>
     data: { defaultModelConfigId }
   });
 
+/** Another model with the key of the same person */
+const addSecondModel = async ids => {
+  const row = await app.db.modelConfig.findUnique({ where: { id: ids.model } });
+  return app.db.modelConfig.create({ data: { ...row, id: `${ids.model}-2`, modelId: 'mock-2', modelName: 'mock-2' } });
+};
+/** Makes the task of the seed a blind test that this person just started, about one question */
+const openBlindTest = async ids => {
+  await addSecondModel(ids);
+  await app.db.evalResults.delete({ where: { id: ids.evalResult } });
+  const info = (id, modelId) => ({ id, modelId, modelName: modelId, providerId: 'openai', providerName: 'p' });
+  const modelInfo = { modelA: info(ids.model, 'mock'), modelB: info(`${ids.model}-2`, 'mock-2') };
+  return app.db.task.update({
+    where: { id: ids.task },
+    data: {
+      taskType: 'blind-test',
+      status: 0,
+      userId: ids.user,
+      totalCount: 1,
+      modelInfo: JSON.stringify(modelInfo),
+      detail: JSON.stringify({ evalDatasetIds: [ids.evalDataset], currentIndex: 0 })
+    }
+  });
+};
+const addUsage = ids =>
+  app.db.llmUsageLogs.create({
+    data: {
+      projectId: ids.project,
+      provider: secretOf(ids),
+      model: secretOf(ids),
+      totalTokens: 5,
+      dateString: new Date().toISOString().slice(0, 10)
+    }
+  });
+const SETTINGS = {
+  textSplitMinLength: 1,
+  concurrencyLimit: 3,
+  multiTurnScenario: 'New',
+  evalQuestionTypeRatios: { true_false: 1, open_ended: 2 },
+  splitType: 'text',
+  minerULocalUrl: 'http://localhost:1'
+};
+
 const P = 'projects/[projectId]';
+const taskRequest = json => ids => ({ params: { taskId: ids.task }, json });
+const stopped = (ids, changed) => ({
+  [`Task ${ids.task}`]: { status: 3, endTime: changed[`Task ${ids.task}`]?.endTime }
+});
 const chunkRequest = json => ids => ({ params: { chunkId: ids.chunk }, json });
 const ROWS = {
   'POST llm/fetch-models': { request: () => ({ json: { endpoint: app.ai.url, providerId: 'openai', apiKey: 'KEY' } }) },
@@ -526,7 +573,126 @@ const ROWS = {
     })
   },
   [`POST ${P}/eval-datasets/sample`]: { request: ids => ({ json: { chunkId: ids.chunk, limit: 1 } }) },
-  [`GET ${P}/eval-datasets/tags`]: { finds: true, request: () => ({}) }
+  [`GET ${P}/eval-datasets/tags`]: { finds: true, request: () => ({}) },
+
+  [`GET ${P}/tasks`]: { finds: true, request: () => ({}) },
+  [`PUT ${P}/tasks`]: {
+    request: () => ({ json: { ...SETTINGS, huggingfaceToken: 'NEW-TOKEN', minerUToken: 'NEW-TOKEN' } }),
+    saves: ids => ({ [`file ${ids.project}/task-config.json`]: { content: JSON.stringify(SETTINGS, null, 2) } })
+  },
+  [`POST ${P}/tasks`]: {
+    replies: QUESTIONS,
+    request: ids => ({
+      json: {
+        taskType: 'question-generation',
+        modelInfo: { ...model(), id: ids.model },
+        language: 'en',
+        detail: 'x',
+        note: { chunkIds: [ids.chunk] }
+      }
+    })
+  },
+  [`GET ${P}/tasks/list`]: { finds: true, request: () => ({}) },
+  [`GET ${P}/tasks/[taskId]`]: { finds: true, request: taskRequest() },
+  [`PATCH ${P}/tasks/[taskId]`]: {
+    leaves: 3,
+    setup: ids => app.db.task.update({ where: { id: ids.task }, data: { status: 0 } }),
+    request: taskRequest({ status: 3, note: 'Not here', detail: 'Not here', modelInfo: 'Not here', taskType: 'x' }),
+    saves: (ids, changed) => ({
+      [`Task ${ids.task}`]: {
+        status: 3,
+        note: 'Task was interrupted',
+        endTime: changed[`Task ${ids.task}`]?.endTime
+      }
+    })
+  },
+  [`DELETE ${P}/tasks/[taskId]`]: { request: taskRequest() },
+
+  [`GET ${P}/eval-tasks`]: { finds: true, request: () => ({}) },
+  [`POST ${P}/eval-tasks`]: {
+    setup: ids => addSecondModel(ids),
+    replies: ['mock answer', '{"score":1,"reason":"fine"}'],
+    request: ids => ({
+      json: {
+        models: [{ modelId: 'mock', providerId: 'openai' }],
+        judgeModelId: 'mock-2',
+        judgeProviderId: 'openai',
+        evalDatasetIds: [ids.evalDataset],
+        language: 'en',
+        customScoreAnchors: { open_ended: [{ range: '1.0', description: 'good' }] }
+      }
+    })
+  },
+  [`GET ${P}/eval-tasks/[taskId]`]: { finds: true, request: taskRequest() },
+  [`PUT ${P}/eval-tasks/[taskId]`]: {
+    leaves: 3,
+    request: taskRequest({ action: 'interrupt', status: 1, detail: 'Not here' }),
+    saves: stopped
+  },
+  [`DELETE ${P}/eval-tasks/[taskId]`]: { request: taskRequest() },
+
+  [`GET ${P}/blind-test-tasks`]: { finds: true, setup: ids => openBlindTest(ids), request: () => ({}) },
+  [`POST ${P}/blind-test-tasks`]: {
+    setup: ids => addSecondModel(ids),
+    request: ids => ({
+      json: {
+        modelA: { id: ids.model, modelId: 'mock', providerId: 'openai' },
+        modelB: { id: `${ids.model}-2`, modelId: 'mock-2', providerId: 'openai' },
+        evalDatasetIds: [ids.evalDataset]
+      }
+    })
+  },
+  [`GET ${P}/blind-test-tasks/[taskId]`]: {
+    finds: true,
+    setup: ids => openBlindTest(ids),
+    request: taskRequest()
+  },
+  [`PUT ${P}/blind-test-tasks/[taskId]`]: {
+    leaves: 3,
+    setup: ids => openBlindTest(ids),
+    request: taskRequest({ action: 'interrupt', status: 1, detail: 'Not here' }),
+    saves: stopped
+  },
+  [`DELETE ${P}/blind-test-tasks/[taskId]`]: { setup: ids => openBlindTest(ids), request: taskRequest() },
+  [`GET ${P}/blind-test-tasks/[taskId]/question`]: {
+    finds: true,
+    setup: ids => openBlindTest(ids),
+    request: taskRequest()
+  },
+  [`POST ${P}/blind-test-tasks/[taskId]/stream-model`]: {
+    setup: ids => openBlindTest(ids),
+    request: ids => ({ params: { taskId: ids.task }, query: { model: 'B' } })
+  },
+  [`POST ${P}/blind-test-tasks/[taskId]/vote`]: {
+    setup: ids => openBlindTest(ids),
+    request: ids => ({
+      params: { taskId: ids.task },
+      json: { vote: 'left', questionId: ids.evalDataset, isSwapped: false, leftAnswer: 'l', rightAnswer: 'r' }
+    })
+  },
+
+  'GET monitoring/logs': {
+    finds: true,
+    setup: ids => addUsage(ids),
+    request: ids => ({ query: { projectId: ids.project } })
+  },
+  'GET monitoring/summary': {
+    finds: true,
+    setup: ids => addUsage(ids),
+    request: ids => ({ query: { projectId: ids.project } })
+  },
+
+  [`GET ${P}/llamaFactory/checkConfig`]: { request: () => ({}) },
+  [`POST ${P}/llamaFactory/generate`]: {
+    request: () => ({
+      json: { formatType: '../x', systemPrompt: 's', confirmedOnly: false, includeCOT: true, configPath: '../x' }
+    })
+  },
+  // It would send the datasets to huggingface.co; huggingface.test.mjs has a pretended one
+  [`POST ${P}/huggingface/upload`]: {
+    works: false,
+    request: () => ({ json: { token: 'x', datasetName: 'x/x', fileFormat: 'json' } })
+  }
 };
 
 const handlers = routes
@@ -682,11 +848,13 @@ async function addProject(ids, members) {
     chunkId: ids.chunk,
     tags: secret
   });
+  const ownerKey = keyOf(ids, members[0]);
   await add('task', ids.task, {
     taskType: 'model-evaluation',
     status: 1,
-    modelInfo: '{}',
-    note: secret,
+    // Tasks hold the key of the person who started them
+    modelInfo: JSON.stringify({ ...model(), apiKey: ownerKey }),
+    note: JSON.stringify({ secret, vsionModel: { ...model(), apiKey: ownerKey } }),
     userId: ids.user
   });
   const result = { taskId: ids.task, evalDatasetId: ids.evalDataset, modelAnswer: secret };
@@ -784,6 +952,11 @@ async function usedFor(own, count) {
   return logs.map(({ projectId }) => projectId);
 }
 
+async function untilNoTask(where) {
+  for (let i = 0; i < 250 && (await app.db.task.count({ where })) > 0; i++)
+    await new Promise(resolve => setTimeout(resolve, 20));
+}
+
 async function send(person, method, route, project, { params = {}, query = {}, json, headers, body, form }) {
   const url = route.replace(/\[(\w+)\]/g, (_, name) =>
     encodeURIComponent(name === 'projectId' ? project : (params[name] ?? 'any'))
@@ -815,9 +988,10 @@ async function allowed(person, { key, method, route }, own, other) {
 
   if (row.finds) assert.ok(answer.text.includes(secretOf(own)), answer.text);
   // Some requests start a task and answer at once
-  for (let i = 0; i < 250 && (await app.db.task.count({ where: { status: 0 } })) > 0; i++)
-    await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(await app.db.task.count({ where: { status: { not: 1 } } }), 0, 'every task is done');
+  const tasks = { projectId: own.project, taskType: { not: 'blind-test' } };
+  await untilNoTask({ ...tasks, status: 0 });
+  const unfinished = await app.db.task.findMany({ where: { ...tasks, status: { not: row.leaves ?? 1 } } });
+  assert.deepEqual(unfinished, [], 'every task is done');
 
   const changed = changes(before, await snapshot());
   const toAi = app.ai.requests.slice(asked);
@@ -848,6 +1022,8 @@ before(async () => {
   app.importDir = path.join(app.dataDir, 'folder to import');
   fs.mkdirSync(app.importDir);
   fs.writeFileSync(path.join(app.importDir, 'รูป 1.2.png'), PNG);
+  // The first request for a task stops the tasks that an earlier run of the app left open
+  await b.send('GET', `/api/projects/${idsA.project}/tasks`);
 });
 beforeEach(async () => {
   await reset();
@@ -899,7 +1075,7 @@ describe('every handler', () => {
       assert.equal(app.ai.requests.length, requestsBefore, 'a refused request does not reach the AI');
 
       // Their own request works, and finds nothing of A, whose rows and files have the same names and come first
-      if (!row.as) {
+      if (!row.as && row.works !== false) {
         await allowed(c, handler, idsC, idsA);
         await reset();
         await setup();
@@ -1500,4 +1676,331 @@ test('a new tag and a new question for an image', async () => {
   assert.equal((await send('POST', 'questions', question)).status, 200);
   const saved = await app.db.questions.findFirst({ where: { question: 'New' }, include: { chunk: true } });
   assert.deepEqual([saved.imageName, saved.label, saved.chunk.name], ['pic.png', 'image', 'Image Chunk']);
+});
+
+describe('tasks', () => {
+  const url = (part, ids = idsA) => `/api/projects/${ids.project}/${part}`;
+  const start = (taskType, note, more = {}) =>
+    people.b.send('POST', url('tasks'), {
+      json: { taskType, modelInfo: { ...model(), id: idsB.model }, language: 'en', note, ...more }
+    });
+  /** The row of a task once it has ended */
+  async function ended({ json }) {
+    await untilNoTask({ id: json.data.id, status: 0 });
+    return app.db.task.findUnique({ where: { id: json.data.id } });
+  }
+  /** Runs requests that have to be refused, and changes nothing and asks no AI */
+  async function refused(requests) {
+    const before = await snapshot();
+    const asked = app.ai.requests.length;
+    for (const [status, request] of requests) {
+      const answer = await request();
+      assert.equal(answer.status, status, `${request} ${answer.text}`);
+    }
+    assert.deepEqual(changes(before, await snapshot()), {});
+    assert.equal(app.ai.requests.length, asked);
+  }
+
+  test('ids in a note, and the models, have to be of the project and the person', () => {
+    const { b } = people;
+    return refused([
+      ...[[idsC.chunk], [idsA.chunk, idsC.chunk], idsC.chunk].flatMap(chunkIds =>
+        ['question-generation', 'data-cleaning'].map(type => [404, () => start(type, { chunkIds })])
+      ),
+      ...[[], [''], [null], idsA.chunk, {}].map(chunkIds => [400, () => start('question-generation', { chunkIds })]),
+      [404, () => start('file-processing', { fileList: [{ fileId: idsA.file }, { fileId: idsC.file }] })],
+      [404, () => start('file-processing', { projectId: idsC.project, fileList: [{ fileId: idsC.file }] })],
+      ...[undefined, [], [{ fileName: 'doc.md' }], [{ fileId: '' }]].map(fileList => [
+        400,
+        () => start('file-processing', { fileList })
+      ]),
+      [404, () => start('file-processing', { fileList: [{ fileId: idsA.file }], vsionModel: { id: idsA.model } })],
+      [404, () => start('answer-generation', '', { modelInfo: { ...model(), id: idsA.model } })],
+      // These would take a detail that nobody has checked
+      ...['model-evaluation', 'blind-test', 'dataset-evaluation', 'x', ['question-generation'], undefined].map(type => [
+        400,
+        () => start(type, {}, { detail: JSON.stringify({ evalDatasetIds: [idsC.evalDataset] }) })
+      ]),
+      ...[null, [], {}, { huggingfaceToken: 'x' }].map(json => [400, () => b.send('PUT', url('tasks'), { json })])
+    ]);
+  });
+
+  test('a file task takes the project and the names from the database', async () => {
+    app.ai.reply = () => '[{"label":"1 New"}]';
+    const before = await snapshot();
+    const asked = app.ai.requests.length;
+    const fileList = [{ fileId: idsA.file, fileName: `../../${idsC.project}/files/doc.md`, projectId: idsC.project }];
+    const answer = await start('file-processing', {
+      projectId: idsC.project,
+      fileList,
+      strategy: 'default',
+      domainTreeAction: 'rebuild',
+      options: { projectId: idsC.project },
+      vsionModel: { ...model(), id: idsB.model, apiKey: 'KEY-VISION' }
+    });
+    assert.equal(answer.status, 200, answer.text);
+    assert.doesNotMatch(answer.text, /KEY/);
+    const task = await ended(answer);
+    assert.equal(task.status, 1, JSON.stringify(task));
+    assert.deepEqual([JSON.parse(task.detail).errorList, task.userId], [[], people.b.user.id]);
+    const changed = JSON.stringify(changes(before, await snapshot()));
+    assert.ok(app.ai.requests.length > asked);
+    for (const text of [changed, JSON.stringify(app.ai.requests.slice(asked))])
+      assert.ok(text.includes(secretOf(idsA)) && !text.includes(idsC.project), text);
+  });
+
+  test('no answer has the key of a model', async () => {
+    await openBlindTest(idsA);
+    const row = await app.db.task.findUnique({ where: { id: idsA.task } });
+    const vision = JSON.stringify({ strategy: 'vision', vsionModel: { ...model(), apiKey: 'KEY-VISION' } });
+    const add = data => app.db.task.create({ data: { ...row, modelInfo: JSON.stringify(model()), ...data } });
+    await add({ id: 'files', taskType: 'file-processing', note: vision });
+    await add({ id: 'evaluation', taskType: 'model-evaluation' });
+    for (const [i, modelInfo] of ['KEY', '"KEY"', '["KEY"]', '', 'null'].entries())
+      await add({ id: `${i}`, modelInfo });
+    for (const part of [
+      'tasks/list?limit=99',
+      'tasks/files',
+      'tasks/0',
+      'eval-tasks',
+      'eval-tasks/evaluation',
+      'blind-test-tasks',
+      `blind-test-tasks/${idsA.task}`
+    ]) {
+      const { status, text } = await people.b.send('GET', url(part));
+      assert.equal(status, 200, text);
+      assert.doesNotMatch(text, /KEY|apiKey|endpoint/, part);
+    }
+    // What the list shows
+    const { data } = (await people.b.send('GET', url('tasks/files'))).json;
+    assert.equal(JSON.parse(data.modelInfo).modelName, 'mock');
+    assert.deepEqual(JSON.parse(data.note), {
+      strategy: 'vision',
+      vsionModel: { modelId: 'mock', modelName: 'mock', providerId: 'openai' }
+    });
+  });
+
+  test('a task can only be stopped, and only while it runs', async () => {
+    const { b } = people;
+    const patch = json => () => b.send('PATCH', url(`tasks/${idsA.task}`), { json });
+    await refused([[400, patch({ status: 3 })]]);
+    await app.db.task.update({ where: { id: idsA.task }, data: { status: 0 } });
+    await refused([
+      ...[0, 1, 2, '3', undefined].map(status => [400, patch({ status, detail: 'x', note: 'x' })]),
+      ...['eval-tasks', 'blind-test-tasks'].map(part => [
+        part === 'eval-tasks' ? 400 : 404,
+        () => b.send('PUT', url(`${part}/${idsA.task}`), { json: { action: 'finish', status: 1 } })
+      ])
+    ]);
+  });
+
+  test('distillation ends with a reason that people understand', async () => {
+    const asked = app.ai.requests.length;
+    const note = { topic: 't', levels: 1, tagsPerLevel: 1, questionsPerTag: 1, projectId: idsC.project };
+    const task = await ended(await start('data-distillation', note));
+    assert.equal(task.status, 2);
+    assert.match(task.detail, /automatic distillation cannot sign in/);
+    assert.equal(app.ai.requests.length, asked);
+  });
+
+  describe('evaluations', () => {
+    const mock = { modelId: 'mock', providerId: 'openai' };
+    const second = { modelId: 'mock-2', providerId: 'openai' };
+    const evaluate = json => () => people.b.send('POST', url('eval-tasks'), { json });
+
+    test('only take questions of the project and own models', async () => {
+      // A has both models, B only one
+      await addSecondModel(idsA);
+      const good = {
+        models: [mock],
+        judgeModelId: 'mock',
+        judgeProviderId: 'openai',
+        evalDatasetIds: [idsA.evalDataset]
+      };
+      await app.db.evalDatasets.update({ where: { id: idsA.evalDataset }, data: { questionType: 'true_false' } });
+      await refused([
+        [400, evaluate({ ...good, models: [mock, second] })],
+        [400, evaluate({ ...good, judgeModelId: 'mock-2' })],
+        ...[undefined, [], 'mock', [{}], [{ modelId: { not: '' }, providerId: { not: '' } }]].map(models => [
+          400,
+          evaluate({ ...good, models })
+        ]),
+        ...[undefined, [], [''], idsA.evalDataset].map(ids => [400, evaluate({ ...good, evalDatasetIds: ids })]),
+        [404, evaluate({ ...good, evalDatasetIds: [idsA.evalDataset, idsC.evalDataset] })]
+      ]);
+    });
+
+    test('leave results about questions of other projects out', async () => {
+      const { evalResult, evalDataset, task } = idsA;
+      const read = async () => (await people.b.send('GET', url(`eval-tasks/${task}`))).json.data;
+      assert.equal((await read()).total, 1);
+      assert.notDeepEqual((await read()).stats, {});
+      await app.db.evalResults.update({ where: { id: evalResult }, data: { evalDatasetId: idsC.evalDataset } });
+      const { results, total, stats } = await read();
+      assert.deepEqual([results, total], [[], 0]);
+      assert.ok(!JSON.stringify(stats).includes(evalDataset));
+      const typed = await people.b.send('GET', url(`eval-tasks/${task}?type=open_ended`));
+      assert.equal(typed.json.data.total, 0);
+    });
+  });
+
+  describe('blind tests', () => {
+    const part = (rest = '') => url(`blind-test-tasks/${idsA.task}${rest}`);
+    const vote = person => () =>
+      person.send('POST', part('/vote'), { json: { vote: 'left', questionId: idsA.evalDataset } });
+    const stream = person => () => person.send('POST', part('/stream-model?model=A'));
+
+    test('compare two different models of the person who asks', async () => {
+      await addSecondModel(idsB);
+      const pair = (a, b, ids = [idsA.evalDataset]) => [
+        { modelA: { id: a }, modelB: { id: b }, evalDatasetIds: ids },
+        json => people.b.send('POST', url('blind-test-tasks'), { json })
+      ];
+      const other = `${idsB.model}-2`;
+      await refused(
+        [
+          [400, pair(idsB.model, idsB.model)],
+          [400, pair(idsB.model, undefined)],
+          [404, pair(idsB.model, idsA.model)],
+          ...[[], [''], idsA.evalDataset].map(ids => [400, pair(idsB.model, other, ids)])
+        ].map(([status, [json, create]]) => [status, () => create(json)])
+      );
+    });
+
+    test('go on with the key of the person who started them, and only for that person', async () => {
+      const { a, b } = people;
+      await openBlindTest(idsA);
+      await refused([stream(b), vote(b)].map(request => [403, request]));
+      assert.equal((await b.send('GET', part())).status, 200);
+
+      const asked = app.ai.requests.length;
+      const answer = await stream(a)();
+      assert.deepEqual([answer.status, answer.text], [200, 'mock answer']);
+      assert.deepEqual(
+        app.ai.requests.slice(asked).map(({ key }) => key),
+        [keyOf(idsA, a)]
+      );
+      assert.equal((await vote(a)()).json.data.isCompleted, true);
+
+      // Older tasks do not say who started them
+      await app.db.task.update({ where: { id: idsA.task }, data: { userId: null, status: 0 } });
+      await refused([stream(a), stream(b), vote(a)].map(request => [403, request]));
+    });
+
+    test('never use a model of someone else that a task names', async () => {
+      await openBlindTest(idsA);
+      const modelInfo = JSON.stringify({ modelA: { id: idsB.model }, modelB: { id: idsC.model } });
+      await app.db.task.update({ where: { id: idsA.task }, data: { modelInfo } });
+      await refused(['A', 'B'].map(name => [400, () => people.a.send('POST', part(`/stream-model?model=${name}`))]));
+    });
+
+    test('answers cannot be asked for by a link or by another website', async () => {
+      await openBlindTest(idsA);
+      const headers = { 'sec-fetch-site': 'cross-site' };
+      await refused([
+        [405, () => people.a.send('GET', part('/stream-model?model=A'))],
+        [403, () => people.a.send('POST', part('/stream-model?model=A'), { headers })]
+      ]);
+    });
+
+    test('an answer can be broken off, and asked for again', async () => {
+      await openBlindTest(idsA);
+      const count = app.ai.requests.length;
+      const release = app.ai.hold();
+      const controller = new AbortController();
+      try {
+        const answer = fetch(app.baseUrl + part('/stream-model?model=A'), {
+          method: 'POST',
+          headers: { cookie: people.a.cookie },
+          signal: controller.signal
+        });
+        await app.ai.waitFor(count + 1);
+        controller.abort();
+        await assert.rejects(answer, { name: 'AbortError' });
+      } finally {
+        release();
+      }
+      assert.equal((await stream(people.a)()).text, 'mock answer');
+    });
+
+    test('do not show questions of another project that a task names', async () => {
+      const { a } = people;
+      await openBlindTest(idsA);
+      const detail = JSON.stringify({ evalDatasetIds: [idsC.evalDataset], currentIndex: 0 });
+      await app.db.task.update({ where: { id: idsA.task }, data: { detail } });
+      await refused([
+        [404, () => a.send('GET', part('/question'))],
+        [404, stream(a)]
+      ]);
+      assert.deepEqual((await a.send('GET', part())).json.data.evalDatasets, []);
+    });
+  });
+});
+
+test('monitoring shows only projects that a person can open, to administrators too', async () => {
+  const { a, admin, c } = people;
+  await addUsage(idsA);
+  await addUsage(idsC);
+  await app.db.projectMembers.deleteMany({ where: { projectId: idsA.project, userId: admin.user.id } });
+  for (const query of ['', '?projectId=all', '?projectId='])
+    for (const [person, ids] of [
+      [a, idsA],
+      [c, idsC],
+      [admin, null]
+    ]) {
+      const names = ids ? [secretOf(ids)] : [];
+      const { json: sums } = await person.send('GET', `/api/monitoring/summary${query}`);
+      assert.deepEqual([sums.summary.totalCalls, sums.summary.totalTokens], ids ? [1, 5] : [0, 0]);
+      assert.deepEqual([sums.projects.map(({ name }) => name), sums.providers], [names, names]);
+      assert.deepEqual(
+        sums.modelDistribution.map(({ name }) => name),
+        names
+      );
+      const { json: logs } = await person.send('GET', `/api/monitoring/logs${query}`);
+      assert.deepEqual([logs.total, logs.details.map(({ projectName }) => projectName)], [names.length, names]);
+    }
+  for (const part of ['logs', 'summary'])
+    for (const projectId of [idsA.project, idsC.project, 'deleted'])
+      assert.equal((await admin.send('GET', `/api/monitoring/${part}?projectId=${projectId}`)).status, 404);
+});
+
+test('files for LLaMA Factory are written in the folder of the project', async () => {
+  const { b } = people;
+  const url = part => `/api/projects/${idsA.project}/llamaFactory/${part}`;
+  assert.deepEqual((await b.send('GET', url('checkConfig'))).json, { exists: false, configPath: null });
+  const before = await snapshot();
+  assert.equal((await b.send('POST', url('generate'), { json: { formatType: '../../x' } })).status, 200);
+  assert.deepEqual(
+    Object.keys(changes(before, await snapshot())).sort(),
+    ['alpaca', 'dataset_info', 'multilingual-thinking', 'sharegpt'].map(name => `file ${idsA.project}/${name}.json`)
+  );
+  assert.equal((await b.send('GET', url('checkConfig'))).json.exists, true);
+});
+
+// Last, because it starts the app again
+test('tasks that were stored with ids of another project do not reach it after a restart', async () => {
+  const { dataDir } = app;
+  await app.stop({ keep: true });
+  app = await startApp({ dataDir });
+  const c = await app.login('user-c');
+  const add = (id, taskType, note) =>
+    app.db.task.create({
+      data: {
+        id,
+        projectId: idsC.project,
+        taskType,
+        status: 0,
+        modelInfo: JSON.stringify(model()),
+        note: JSON.stringify({ projectId: idsA.project, ...note })
+      }
+    });
+  await add('questions', 'question-generation', { chunkIds: [idsA.chunk] });
+  await add('files', 'file-processing', { fileList: [{ fileId: idsA.file, fileName: 'doc.md' }] });
+  const before = await snapshot();
+  await c.send('GET', `/api/projects/${idsC.project}/tasks`);
+  await untilNoTask({ status: 0 });
+  const after = await snapshot();
+  assert.deepEqual([after['Task questions'].status, after['Task files'].status], [1, 2]);
+  assert.deepEqual(Object.keys(changes(before, after)).sort(), ['Task files', 'Task questions']);
+  assert.equal(app.ai.requests.length, 0);
 });

@@ -1,21 +1,15 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
 import fs from 'fs';
-import { getProjectRoot } from '@/lib/db/base';
+import { getProjectPath } from '@/lib/db/base';
+import { withAuth } from '@/lib/auth/guard';
 import { getDatasets } from '@/lib/db/datasets';
 
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { projectId }) => {
   try {
-    const { projectId } = params;
-    const { formatType, systemPrompt, confirmedOnly, includeCOT, reasoningLanguage } = await request.json();
+    const { systemPrompt, confirmedOnly, includeCOT, reasoningLanguage } = await request.json();
 
-    if (!projectId) {
-      return NextResponse.json({ error: 'The project ID cannot be empty' }, { status: 400 });
-    }
-
-    // 获取项目根目录
-    const projectRoot = await getProjectRoot();
-    const projectPath = path.join(projectRoot, projectId);
+    const projectPath = await getProjectPath(projectId);
     const configPath = path.join(projectPath, 'dataset_info.json');
     const alpacaPath = path.join(projectPath, 'alpaca.json');
     const sharegptPath = path.join(projectPath, 'sharegpt.json');
@@ -138,4 +132,4 @@ export async function POST(request, { params }) {
     console.error('Error generating Llama Factory config:', String(error));
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});
