@@ -31,34 +31,21 @@ if [ ! -f "$DB_FILE" ]; then
         echo "${YELLOW}If you have existing data, ensure prisma volume is mounted.${NC}"
     fi
 
-    # Safety check: only initialize if directory is completely empty
-    if [ -z "$(ls -A $PRISMA_DIR 2>/dev/null)" ]; then
-        # Directory is completely empty - safe to initialize
-        echo "${GREEN}Prisma directory is empty. Initializing from template...${NC}"
-
-        if [ -d "$PRISMA_TEMPLATE_DIR" ]; then
-            cp -r "$PRISMA_TEMPLATE_DIR"/* "$PRISMA_DIR/"
-            echo "${GREEN}Database initialized from template!${NC}"
-        else
-            echo "${YELLOW}No template found. Running prisma db push...${NC}"
-            cd /app
-            pnpm prisma db push --accept-data-loss
-            echo "${GREEN}Database created successfully!${NC}"
-        fi
-    else
-        # Directory is not empty but database is missing - error out
-        echo "${RED}ERROR: Database file missing but prisma directory is not empty!${NC}"
-        echo "${YELLOW}This may indicate a configuration problem.${NC}"
-        echo ""
-        echo "${YELLOW}Files in $PRISMA_DIR:${NC}"
+    # Files of a source checkout, such as schema.prisma, may be here. Remains of a database may not:
+    # a new empty database would hide that the real one is gone
+    if ls -A "$PRISMA_DIR" | grep -q '\.sqlite'; then
+        echo "${RED}ERROR: Database file missing, but other database files are here!${NC}"
         ls -lh "$PRISMA_DIR"
         echo ""
         echo "${YELLOW}Please either:${NC}"
-        echo "  1. Remove all files in prisma directory to re-initialize"
-        echo "  2. Or run: pnpm prisma db push --accept-data-loss"
+        echo "  1. Copy the database or its latest backup (db-backup-*.sqlite) to db.sqlite in this directory"
+        echo "  2. Or move the .sqlite files elsewhere to start with an empty database"
         echo ""
         exit 1
     fi
+
+    cp "$PRISMA_TEMPLATE_DIR/db.sqlite" "$DB_FILE"
+    echo "${GREEN}Database initialized from template!${NC}"
 else
     echo "${GREEN}Database file exists: $DB_FILE${NC}"
 

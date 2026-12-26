@@ -2,6 +2,9 @@
   "name": "easy-dataset",
   "version": "1.7.3",
   "private": true,
+  "engines": {
+    "node": "^20.12.0 || >=21.7.0"
+  },
   "author": {
     "name": "ConardLi",
     "email": "1009903985@qq.com",
@@ -107,6 +110,7 @@
       "public/**/*",
       "locales/**/*",
       "package.json",
+      "next.config.js",
       "electron/**/*",
       "node_modules/**/*",
       "!node_modules/.cache/**/*",

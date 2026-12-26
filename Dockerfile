@@ -1,6 +1,8 @@
 # 创建包含pnpm的基础镜像
 FROM node:20-alpine AS pnpm-base
 RUN npm install -g pnpm@9
+# 数据库的绝对路径：构建时在此创建模板数据库，运行时应用和密码重置脚本使用同一路径
+ENV DATABASE_URL=file:/app/prisma/db.sqlite
 
 # 构建阶段
 FROM pnpm-base AS builder
@@ -57,8 +59,8 @@ RUN apk add --no-cache \
     librsvg \
     pixman
 
-# 复制package.json和.env文件
-COPY package.json .env ./
+# 复制package.json和next.config.js（next.config.js 在运行时也会读取，缺少时图片优化接口会绕过登录检查）
+COPY package.json next.config.js ./
 
 # 从构建阶段复制精简后的node_modules（只包含生产依赖）
 COPY --from=builder /app/node_modules ./node_modules
@@ -78,6 +80,8 @@ RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && \
 
 # 设置生产环境
 ENV NODE_ENV=production
+# 代码直接引用了间接依赖 @hyzyla/pdfium，而 pnpm 不会把它放到顶层 node_modules；缺少它时所有任务都会失败
+ENV NODE_PATH=/app/node_modules/.pnpm/node_modules
 
 EXPOSE 1717
 

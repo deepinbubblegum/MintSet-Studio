@@ -1,9 +1,15 @@
 services:
   easy-dataset:
-    image: ghcr.io/conardli/easy-dataset
+    build: .
     container_name: easy-dataset
     ports:
       - '1717:1717'
+    # Each one reaches the app only when it is set where docker compose runs
+    environment:
+      - ADMIN_USERNAME
+      - ADMIN_PASSWORD
+      - TRUST_PROXY
+      - COOKIE_SECURE
     volumes:
       - ./local-db:/app/local-db
       - ./prisma:/app/prisma

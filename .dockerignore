@@ -5,12 +5,10 @@ node_modules
 README.md
 README.zh-CN.md
 .gitignore
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+**/.env*
+/.superpowers
+/docs
 /test
 /local-db
 /video
-/prisma/*.sqlite
-/prisma/*.sqlite-*
+**/*.sqlite*
