@@ -1479,6 +1479,32 @@ test('a model without a key, or one that is deleted, asks no AI and changes noth
   assert.equal(app.ai.requests.length, asked);
 });
 
+test('people without a key can split files as long as the domain tree stays as it is', async () => {
+  const { b } = people;
+  await app.db.modelConfig.update({ where: { id: idsB.model }, data: { apiKey: '' } });
+  const asked = app.ai.requests.length;
+  const fileList = [{ fileId: idsA.file }];
+  const send = domainTreeAction =>
+    Promise.all(
+      [
+        ['split', { fileNames: [{ fileName: 'doc.md', fileId: idsA.file }], domainTreeAction }],
+        ['tasks', { taskType: 'file-processing', note: { fileList, domainTreeAction } }]
+      ].map(([part, json]) =>
+        b.send('POST', `/api/projects/${idsA.project}/${part}`, { json: { modelConfigId: idsB.model, ...json } })
+      )
+    );
+  for (const action of ['rebuild', 'revise', undefined])
+    for (const { status, json } of await send(action))
+      assert.deepEqual([status, json.error], [400, MODEL_NOT_READY], String(action));
+
+  const [split, task] = await send('keep');
+  assert.deepEqual([split.status, task.status], [200, 200], split.text + task.text);
+  const { id } = task.json.data;
+  await untilNoTask({ id, status: 0 });
+  assert.equal((await app.db.task.findUnique({ where: { id } })).status, 1);
+  assert.equal(app.ai.requests.length, asked);
+});
+
 test('keys and tokens stay when others are saved, and no answer shows them', async () => {
   const { a, b } = people;
   const url = `/api/projects/${idsA.project}`;

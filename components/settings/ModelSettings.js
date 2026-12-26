@@ -220,7 +220,11 @@ export default function ModelSettings({ projectId }) {
         return null;
       }
       const { id, providerId, endpoint, apiKey } = modelConfigForm;
-      if (editingModel?.hasKey && !apiKey.trim() && normalizeEndpoint(endpoint) !== editingModel.endpoint) {
+      if (
+        editingModel?.hasKey &&
+        !apiKey.trim() &&
+        normalizeEndpoint(endpoint) !== normalizeEndpoint(editingModel.endpoint)
+      ) {
         toast.info(t('models.keyNeedsSavedEndpoint'), { duration: 6000 });
         return null;
       }

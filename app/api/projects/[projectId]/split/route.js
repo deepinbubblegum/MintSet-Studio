@@ -4,23 +4,27 @@ import { getProject } from '@/lib/db/projects';
 import { getTags } from '@/lib/db/tags';
 import { handleDomainTree } from '@/lib/util/domain-tree';
 import { HttpError, withAuth } from '@/lib/auth/guard';
+import { loadModel } from '@/lib/services/model-access';
 import { projectFile } from '@/lib/util/project-file';
 
 // 处理文本分割请求
 export const POST = withAuth(
-  { scope: 'project', model: true, ids: { body: { 'fileNames[].fileId': 'uploadFiles' } } },
-  async (request, { params, model }) => {
+  { scope: 'project', ids: { body: { 'fileNames[].fileId': 'uploadFiles' } } },
+  async (request, { params, user }) => {
     try {
       const { projectId } = params;
 
       // 获取请求体
-      const { fileNames, language, domainTreeAction = 'rebuild' } = await request.json();
+      const { fileNames, language, domainTreeAction = 'rebuild', modelConfigId } = await request.json();
 
       if (!Array.isArray(fileNames) || !fileNames.every(file => file?.fileId)) {
         return NextResponse.json({ error: 'Files with an id are required' }, { status: 400 });
       }
       // All of them first, so that a refused name leaves nothing half done
       for (const { fileName } of fileNames) await projectFile(projectId, 'files', fileName);
+
+      // Without a key, people can still split files and leave the domain tree as it is
+      const model = domainTreeAction !== 'keep' && (await loadModel({ projectId, userId: user.id, modelConfigId }));
 
       const project = await getProject(projectId);
 

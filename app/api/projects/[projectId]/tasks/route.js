@@ -118,7 +118,6 @@ export const PUT = withAuth({ scope: 'project' }, async (request, { projectId, u
 export const POST = withAuth(
   {
     scope: 'project',
-    model: true,
     ids: {
       body: {
         'note.chunkIds': 'chunks',
@@ -126,15 +125,16 @@ export const POST = withAuth(
       }
     }
   },
-  async (request, { projectId, user, model }) => {
+  async (request, { projectId, user }) => {
     try {
-      const { taskType, language, detail, totalCount, note } = await request.json();
+      const { taskType, language, detail, totalCount, note, modelConfigId } = await request.json();
       const refuse = error => NextResponse.json({ code: 400, error }, { status: 400 });
 
       // 验证必填字段
       if (!taskType) return refuse('Missing required parameter: taskType');
       if (!TASK_TYPES.includes(taskType)) return refuse('Unknown task type');
 
+      const person = { projectId, userId: user.id };
       // What each type of task reads from its note
       let taskNote;
       if (taskType === 'question-generation' || taskType === 'data-cleaning') {
@@ -159,7 +159,6 @@ export const POST = withAuth(
         const { fileList, strategy, visionModelConfigId } = note ?? {};
         if (!Array.isArray(fileList) || fileList.length === 0 || fileList.some(file => !file.fileId))
           return refuse('Please select files to process');
-        const person = { projectId, userId: user.id };
         const vsionModel =
           strategy === 'vision' && taskModel(await loadModel({ ...person, modelConfigId: visionModelConfigId }));
         taskNote = {
@@ -170,6 +169,10 @@ export const POST = withAuth(
         };
       }
 
+      // Without a key, people can still split files and leave the domain tree as it is
+      const needsModel = taskType !== 'file-processing' || taskNote.domainTreeAction !== 'keep';
+      const model = needsModel ? taskModel(await loadModel({ ...person, modelConfigId })) : {};
+
       // 创建新任务
       const newTask = await db.task.create({
         data: {
@@ -177,7 +180,7 @@ export const POST = withAuth(
           userId: user.id,
           taskType,
           status: 0, // 初始状态: 处理中
-          modelInfo: JSON.stringify(taskModel(model)),
+          modelInfo: JSON.stringify(model),
           language: String(language || 'zh-CN'),
           detail: String(detail || ''),
           totalCount: totalCount | 0, // always fits: the error of Prisma would show the key in the log

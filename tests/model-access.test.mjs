@@ -105,6 +105,9 @@ test('nobody saves a model of someone else, or chooses whose it is', async () =>
 test('a model is only loaded for its owner, and with a key', async () => {
   const load = (userId, modelConfigId, project = projectId) => loadModel({ projectId: project, userId, modelConfigId });
   assert.equal((await load('a', 'm')).apiKey, 'KEY-A');
+  const endpoint = `${settings.endpoint}/chat/completions`;
+  await db.modelConfig.update({ where: { id: 'm' }, data: { endpoint } });
+  assert.equal((await load('a', 'm')).endpoint, settings.endpoint);
   for (const args of [
     ['b', 'm'],
     ['a', 'm', 'other'],
