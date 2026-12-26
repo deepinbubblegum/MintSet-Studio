@@ -9,6 +9,7 @@ import { after, afterEach, before, test } from 'node:test';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-guard-'));
 process.env.DATABASE_URL = `file:${path.join(dir, 'test.sqlite').replaceAll('\\', '/')}`;
 execSync('npx prisma db push --skip-generate', { stdio: 'pipe' });
+process.env.INTERNAL_AUTH_SECRET = 'the secret';
 
 const { db } = await import('@/lib/db/index');
 const { createSession } = await import('@/lib/auth/session');
@@ -128,10 +129,8 @@ test('ids in params, query and body must all belong to the project', async () =>
   const scope = 'project';
   const inParams = { scope, ids: { params: { chunkId: 'chunks' } } };
   const inQuery = { scope, ids: { query: { id: 'chunks' } } };
-  const inBody = {
-    scope,
-    ids: { body: { id: 'chunks', 'updates[].id': 'chunks', 'note.chunkIds': 'chunks', '[].top': 'chunks' } }
-  };
+  const inObject = { scope, ids: { body: { id: 'chunks', 'updates[].id': 'chunks', 'note.chunkIds': 'chunks' } } };
+  const inArray = { scope, ids: { body: { '[].top': 'chunks' } } };
   const params = chunkId => ({ projectId: 'pa', chunkId });
 
   for (const id of ['pc-1', 'missing', { not: 'x' }]) await refused(404, inParams, { as: 'a', params: params(id) });
@@ -140,29 +139,49 @@ test('ids in params, query and body must all belong to the project', async () =>
   for (const body of [
     { id: 'pc-1' },
     { id: ['pa-1', 'pc-1'] },
+    { updates: [{ id: 'pa-1' }, { id: 'pc-1' }] },
+    { note: { chunkIds: ['pa-1', 'pa-2', 'pc-2'] } }
+  ])
+    await refused(404, inObject, { as: 'a', body });
+  await refused(404, inArray, { as: 'a', body: [{ top: 'pa-1' }, { top: 'pc-1' }] });
+  // A shape that was not declared could carry ids past the check
+  for (const body of [
+    '{"id": ',
+    '"text"',
+    [{ id: 'pc-1' }],
     { id: { not: 'x' } },
     { id: 1 },
     { id: 0 },
     { id: false },
     { id: [['pa-1']] },
-    { updates: [{ id: 'pa-1' }, { id: 'pc-1' }] },
+    { id: ['pa-1', null] },
+    { id: ['pa-1', { id: 'pc-1' }] },
+    { updates: [[{ id: 'pc-1' }]] },
+    { updates: { 0: { id: 'pc-1' } } },
     { updates: { id: 'pc-1' } },
-    { note: { chunkIds: ['pa-1', 'pa-2', 'pc-2'] } },
-    [{ top: 'pa-1' }, { top: 'pc-1' }]
+    { updates: ['pc-1'] },
+    { updates: [{ id: 'pa-1' }, null] },
+    { updates: 'pc-1' },
+    { note: [{ chunkIds: ['pc-1'] }] },
+    { note: '{"chunkIds":["pc-1"]}' },
+    { note: { chunkIds: { 0: 'pc-1' } } }
   ])
-    await refused(404, inBody, { as: 'a', body });
-  await refused(400, inBody, { as: 'a', body: '{"id": ' });
+    await refused(400, inObject, { as: 'a', body });
+  for (const body of [{ 0: { top: 'pc-1' } }, [[{ top: 'pc-1' }]], ['pc-1']])
+    await refused(400, inArray, { as: 'a', body });
 
   assert.equal((await call(inParams, { as: 'b', params: params('pa-1') })).status, 200);
   assert.equal((await call(inQuery, { as: 'b', query: '?id=pa-1&id=pa-2' })).status, 200);
   for (const body of [
-    { id: ['pa-1', 'pa-1', 'pa-2'], updates: [{ id: 'pa-1' }, {}, null], note: { chunkIds: ['pa-2'] } },
-    { id: null, updates: 'text' },
-    { id: '' },
+    { id: ['pa-1', 'pa-1', 'pa-2'], updates: [{ id: 'pa-1' }, {}], note: { chunkIds: ['pa-2'] } },
+    { id: null, updates: null, note: null },
+    { id: '', updates: [], note: {} },
+    { id: [], updates: '', note: { chunkIds: null } },
+    {},
     'null',
     ''
   ]) {
-    const { status, json } = await call(inBody, { as: 'b', body });
+    const { status, json } = await call(inObject, { as: 'b', body });
     assert.equal(status, 200, JSON.stringify(body));
     assert.equal(json.body, typeof body === 'string' ? body : JSON.stringify(body), 'the handler reads it again');
   }
@@ -229,6 +248,15 @@ test('a wrong declaration fails when the route is loaded', () => {
   assert.throws(() => withAuth({ scope: 'projects' }, handler), /Unknown scope/);
   assert.throws(() => withAuth({}, handler), /Unknown scope/);
   assert.throws(() => withAuth({ scope: 'user', ids: { query: { id: 'chunks' } } }, handler), /no project/);
+});
+
+test('without the internal secret, every wrapped handler refuses', async () => {
+  delete process.env.INTERNAL_AUTH_SECRET;
+  try {
+    for (const scope of ['public', 'user', 'project', 'owner', 'admin']) await refused(503, { scope }, { as: 'a' });
+  } finally {
+    process.env.INTERNAL_AUTH_SECRET = 'the secret';
+  }
 });
 
 test('without the internal secret, middleware refuses everything', async t => {

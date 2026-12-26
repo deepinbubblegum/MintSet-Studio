@@ -26,8 +26,9 @@ async function askStatus(request, path) {
 }
 
 /**
- * First of two access checks, for every request without exception: there must be no `config.matcher`.
- * The second is withAuth in each API route.
+ * First of two access checks, for every request: there must be no `config.matcher`. Next answers only
+ * /_next/image before this, so next.config.js turns that off.
+ * The second check is withAuth in each API route.
  * @param {import('next/server').NextRequest} request
  */
 export default async function middleware(request) {
@@ -38,7 +39,7 @@ export default async function middleware(request) {
 
   const { pathname, search } = request.nextUrl;
   // The route checks the secret itself; asking it about itself would never end
-  if (pathname === AUTH_CHECK) return NextResponse.next();
+  if (pathname === AUTH_CHECK && request.method === 'POST') return NextResponse.next();
 
   // The app has no server actions
   if (request.headers.has('next-action')) return refuse(403, 'Not allowed');
@@ -49,6 +50,8 @@ export default async function middleware(request) {
   } catch {
     return refuse(404, 'Not found');
   }
+  // Any other method or spelling would answer 405 and show that the route exists
+  if (path === AUTH_CHECK) return refuse(404, 'Not found');
   const isApi = /^\/api(\/|$)/.test(path);
   if (isApi && ['cross-site', 'same-site'].includes(request.headers.get('sec-fetch-site')))
     return refuse(403, 'Not allowed');

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { PASSWORD, root, startApp, startBareNext } from './harness.mjs';
+import { PASSWORD, root, send, startApp, startBareNext } from './harness.mjs';
 
 const apiRoot = path.join(root, 'app/api');
 /** Every handler in app/api as [method, path], with `ids` in place of the dynamic segments */
@@ -88,6 +88,15 @@ describe('an app with accounts', () => {
       assert.equal((await app.send('GET', url)).status, 200, url);
     // Nothing to show there, but no login either
     for (const url of ['/login', '/favicon.ico']) assert.notEqual((await app.send('GET', url)).status, 307, url);
+  });
+
+  test('the image optimizer is off, also for public images', async () => {
+    const url = `/_next/image?url=${encodeURIComponent('/imgs/logo.png')}&w=640&q=75`;
+    for (const headers of [{}, { 'next-action': 'a'.repeat(40) }, { cookie: a.cookie }]) {
+      const { status, headers: answer } = await app.send('GET', url, { headers });
+      assert.equal(status, 404);
+      assert.doesNotMatch(answer['content-type'] ?? '', /image/);
+    }
   });
 
   test('a project opens for its owner and members only, and others cannot tell that it exists', async () => {
@@ -220,6 +229,10 @@ describe('an app with accounts', () => {
         const answer = await app.send('POST', '/api/internal/auth-check', { headers, json: { path: '/' } });
         assert.deepEqual([answer.status, answer.json], [404, { error: 'Not found' }]);
       }
+    // No method and no spelling gives it away
+    for (const method of ['GET', 'HEAD', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'PROPFIND', 'POST'])
+      for (const url of ['/api/internal/auth-check', '/api/internal/auth%2Dcheck', '/api/%69nternal/auth-check'])
+        assert.equal((await admin.send(method, url)).status, 404, `${method} ${url}`);
     // A secret alone opens nothing else
     assert.equal((await app.send('GET', '/api/projects', { headers: { 'x-internal-secret': 'x' } })).status, 401);
   });
@@ -501,9 +514,21 @@ test('started without the launcher, the app refuses everything', async () => {
 
   const next = await startBareNext(port);
   try {
-    const headers = { 'x-internal-secret': '' };
+    const secret = { 'x-internal-secret': '' };
     for (const url of ['/', '/login', '/setup', '/imgs/logo.ico', '/api/projects', '/api/internal/auth-check'])
-      assert.equal((await fetch(next.baseUrl + url, { headers })).status, 503, url);
+      assert.equal((await send(next.baseUrl, 'GET', url, { headers: secret })).status, 503, url);
+    const image = `/_next/image?url=${encodeURIComponent('/imgs/logo.png')}&w=640&q=75`;
+    assert.equal((await send(next.baseUrl, 'GET', image)).status, 404);
+
+    // This header skips middleware when no launcher removes it, so the handlers must refuse by themselves
+    const headers = { ...secret, 'x-prerender-revalidate': previewId };
+    for (const [method, url] of [
+      ['GET', '/api/auth/me'],
+      ['POST', '/api/auth/login'],
+      ['POST', '/api/auth/setup'],
+      ['POST', '/api/internal/auth-check']
+    ])
+      assert.equal((await send(next.baseUrl, method, url, { headers })).status, 503, url);
     assert.match(next.output(), /INTERNAL_AUTH_SECRET is missing/);
   } finally {
     await next.stop();

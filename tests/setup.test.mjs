@@ -111,7 +111,7 @@ test('a refused name or password creates nothing', async () => {
   assert.equal(await hasAccounts(), false);
 });
 
-test('existing data goes to the first admin and loses its stored keys', async () => {
+test('existing data goes to the first admin and loses its stored keys', async t => {
   const model = { modelId: 'm', modelName: 'M', endpoint: 'http://ai.test', apiKey: 'KEY' };
   const kept = { modelId: 'm', modelName: 'M' };
   const note = { projectId: 'old', vsionModel: { ...model, type: 'vision' }, fileList: [{ fileId: 'f' }] };
@@ -131,6 +131,11 @@ test('existing data goes to the first admin and loses its stored keys', async ()
   writeConfig('broken', '{ "huggingfaceToken": ');
   await addProject('odd');
   writeConfig('odd', { huggingfaceToken: 5, minerUToken: null });
+  for (const [id, content] of Object.entries({ number: '5', text: '"HF"', list: '["HF"]', nothing: 'null' })) {
+    await addProject(id);
+    writeConfig(id, content);
+  }
+  const log = t.mock.method(console, 'error', () => {});
   await addProject('ไม่ปกติ');
 
   const { id: userId } = await createFirstAdmin({ username: 'admin', password });
@@ -142,9 +147,13 @@ test('existing data goes to the first admin and loses its stored keys', async ()
     (await db.projectMembers.findMany()).sort((x, y) => (x.projectId < y.projectId ? -1 : 1)),
     [
       { ...row, projectId: 'broken' },
+      { ...row, projectId: 'list' },
       { ...row, projectId: 'no-file' },
+      { ...row, projectId: 'nothing' },
+      { ...row, projectId: 'number' },
       { ...row, projectId: 'odd' },
       { ...row, projectId: 'old', defaultModelConfigId: 'model-1', huggingfaceToken: 'HF', minerUToken: 'MU' },
+      { ...row, projectId: 'text' },
       { ...row, projectId: 'ไม่ปกติ' }
     ]
   );
@@ -162,6 +171,45 @@ test('existing data goes to the first admin and loses its stored keys', async ()
   assert.deepEqual(readConfig('old'), { textSplitMinLength: 7 });
   assert.equal(fs.existsSync(configPath('no-file')), false);
   assert.equal(fs.readFileSync(configPath('broken'), 'utf8'), '{ "huggingfaceToken": ');
+  assert.equal(readConfig('number'), 5);
+  assert.equal(readConfig('odd').huggingfaceToken, 5, 'a value that was not copied stays');
+  assert.equal(log.mock.callCount(), 0);
+});
+
+test('a config file that cannot be read stops the setup instead of losing its tokens', async t => {
+  await addProject('busy');
+  writeConfig('busy', { huggingfaceToken: 'HF' });
+  const { readFile } = fs.promises;
+  let failures = 1;
+  t.mock.method(fs.promises, 'readFile', (...args) =>
+    String(args[0]) === configPath('busy') && failures-- > 0
+      ? Promise.reject(Object.assign(new Error('resource busy'), { code: 'EBUSY' }))
+      : readFile(...args)
+  );
+  await assert.rejects(createFirstAdmin({ username: 'admin', password }), /busy/);
+  assert.equal(await hasAccounts(), false);
+  assert.deepEqual(readConfig('busy'), { huggingfaceToken: 'HF' });
+
+  await createFirstAdmin({ username: 'admin', password });
+  assert.equal((await db.projectMembers.findFirst()).huggingfaceToken, 'HF');
+  assert.deepEqual(readConfig('busy'), {});
+});
+
+test('a token that changed after it was copied stays in the file', async t => {
+  await addProject('changing');
+  writeConfig('changing', { huggingfaceToken: 'OLD', minerUToken: 'MU' });
+  const { readFile } = fs.promises;
+  let first = true;
+  t.mock.method(fs.promises, 'readFile', async (...args) => {
+    const content = await readFile(...args);
+    if (first && String(args[0]) === configPath('changing')) {
+      first = false;
+      writeConfig('changing', { huggingfaceToken: 'NEW', minerUToken: 'MU' });
+    }
+    return content;
+  });
+  await createFirstAdmin({ username: 'admin', password });
+  assert.deepEqual(readConfig('changing'), { huggingfaceToken: 'NEW' });
 });
 
 test('a config file that cannot be cleaned does not undo the setup', async t => {
@@ -202,7 +250,7 @@ test('the check route answers only callers who know the secret', async () => {
   for (const secret of ['', 'undefined']) {
     const headers = { 'x-internal-secret': secret };
     const request = new Request('http://127.0.0.1/', { method: 'POST', headers, body: '{"path":"/"}' });
-    assert.equal((await check(request, {})).status, 404, 'an unset secret never matches');
+    assert.equal((await check(request, {})).status, 503, 'an unset secret never matches');
   }
 });
 

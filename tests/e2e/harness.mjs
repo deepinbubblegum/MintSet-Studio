@@ -124,7 +124,7 @@ export async function send(baseUrl, method, requestPath, { headers = {}, json, b
   const [res] = await once(req, 'response');
   const text = Buffer.concat(await res.toArray()).toString();
   const isJson = res.headers['content-type']?.includes('application/json');
-  return { status: res.statusCode, headers: res.headers, text, json: isJson ? JSON.parse(text) : undefined };
+  return { status: res.statusCode, headers: res.headers, text, json: isJson && text ? JSON.parse(text) : undefined };
 }
 
 /** Waits until the app is ready; rejects with its output when it exits first */
