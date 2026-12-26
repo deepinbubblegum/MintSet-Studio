@@ -12,6 +12,7 @@ import ChatIcon from '@mui/icons-material/Chat';
 import ImageIcon from '@mui/icons-material/Image';
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd';
 import DownloadIcon from '@mui/icons-material/Download';
+import FindReplaceIcon from '@mui/icons-material/FindReplace';
 
 export default function QuestionsPageHeader({
   questionsTotal,
@@ -24,6 +25,7 @@ export default function QuestionsPageHeader({
   onAutoGenerateMultiTurnDatasets,
   onAutoGenerateImageDatasets,
   onExportQuestions,
+  onFindDuplicates,
   activeTab
 }) {
   const { t } = useTranslation();
@@ -79,6 +81,10 @@ export default function QuestionsPageHeader({
         {t('questions.title')} ({questionsTotal})
       </Typography>
       <Box sx={{ display: 'flex', gap: 2 }}>
+        <Button variant="outlined" startIcon={<FindReplaceIcon />} onClick={onFindDuplicates}>
+          {t('questions.duplicates.findButton')}
+        </Button>
+
         <Button variant="outlined" startIcon={<DownloadIcon />} onClick={onExportQuestions}>
           {t('questions.exportQuestions')}
         </Button>

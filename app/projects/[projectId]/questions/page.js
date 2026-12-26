@@ -15,6 +15,7 @@ import ConfirmDialog from './components/ConfirmDialog';
 import TemplateListView from './components/TemplateListView';
 import TemplateFormDialog from './components/template/TemplateFormDialog';
 import ExportQuestionsDialog from './components/ExportQuestionsDialog';
+import DuplicateQuestionsDialog from './components/DuplicateQuestionsDialog';
 import { useQuestionTemplates } from './hooks/useQuestionTemplates';
 import { useQuestionEdit } from './hooks/useQuestionEdit';
 import { useQuestionDelete } from './hooks/useQuestionDelete';
@@ -51,6 +52,7 @@ export default function QuestionsPage() {
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState(null);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
 
   // 使用新的过滤和搜索 Hook
   const {
@@ -310,6 +312,7 @@ export default function QuestionsPage() {
         onAutoGenerateMultiTurnDatasets={handleAutoGenerateMultiTurnDatasets}
         onAutoGenerateImageDatasets={handleAutoGenerateImageDatasets}
         onExportQuestions={handleOpenExportDialog}
+        onFindDuplicates={() => setDuplicateDialogOpen(true)}
       />
 
       <Paper sx={{ mb: 4 }}>
@@ -419,6 +422,16 @@ export default function QuestionsPage() {
         onExport={handleExportQuestions}
         selectedCount={selectedQuestions.length}
         totalCount={questions.total || 0}
+      />
+
+      <DuplicateQuestionsDialog
+        open={duplicateDialogOpen}
+        onClose={() => setDuplicateDialogOpen(false)}
+        projectId={projectId}
+        onDeleted={deletedIds => {
+          setSelectedQuestions(without(deletedIds));
+          getQuestionList();
+        }}
       />
     </Container>
   );
