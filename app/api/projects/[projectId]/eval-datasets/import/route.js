@@ -241,8 +241,6 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     const questionType = formData.get('questionType');
     const tags = formData.get('tags') || '';
 
-    console.log(`[Import] Start processing. Project: ${projectId}, questionType: ${questionType}, tags: ${tags}`);
-
     if (!file) {
       return NextResponse.json({ code: 400, error: 'Please upload a file' }, { status: 400 });
     }
@@ -260,7 +258,6 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     // Get file extension
     const fileName = file.name;
     const fileExt = fileName.split('.').pop().toLowerCase();
-    console.log(`[Import] File name: ${fileName}, extension: ${fileExt}`);
 
     // Validate file type
     if (!['json', 'xls', 'xlsx'].includes(fileExt)) {
@@ -275,7 +272,6 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     let data = [];
 
     // Parse file
-    console.log('[Import] Parsing file...');
     if (fileExt === 'json') {
       const content = new TextDecoder().decode(buffer);
       data = parseJSON(content);
@@ -283,17 +279,13 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       data = parseExcel(Buffer.from(buffer), questionType);
     }
 
-    console.log(`[Import] Parsing completed. Total items: ${data.length}`);
-
     if (!Array.isArray(data) || data.length === 0) {
       return NextResponse.json({ code: 400, error: 'File is empty or has an invalid format' }, { status: 400 });
     }
 
     // Validate data
-    console.log('[Import] Validating data...');
     const errors = validateData(data, questionType);
     if (errors.length > 0) {
-      console.log(`[Import] Validation failed. Error count: ${errors.length}`);
       return NextResponse.json(
         {
           code: 400,
@@ -304,8 +296,6 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
         { status: 400 }
       );
     }
-
-    console.log('[Import] Validation passed. Writing to database...');
 
     // Prepare data
     const now = new Date();
@@ -353,10 +343,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       const batch = evalDatasets.slice(i, i + batchSize);
       await db.evalDatasets.createMany({ data: batch });
       insertedCount += batch.length;
-      console.log(`[Import] Inserted ${insertedCount}/${evalDatasets.length} items`);
     }
-
-    console.log(`[Import] Import completed. Total inserted: ${insertedCount}`);
 
     return NextResponse.json({
       code: 0,

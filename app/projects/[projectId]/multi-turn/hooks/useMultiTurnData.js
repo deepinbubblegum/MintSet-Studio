@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { reportGoneItems, without } from '@/lib/util/gone-items';
 
 /**
  * Multi-turn dataset data hook
@@ -161,11 +162,11 @@ export const useMultiTurnData = projectId => {
         method: 'DELETE'
       });
 
-      if (!response.ok) {
+      if (response.ok) toast.success(t('datasets.deleteSuccess'));
+      else if (reportGoneItems(await response.json().catch(() => null), t).length === 0)
         throw new Error(t('datasets.deleteFailed'));
-      }
 
-      toast.success(t('datasets.deleteSuccess'));
+      setSelectedIds(without([conversationId]));
       fetchConversations();
     } catch (error) {
       console.error('Delete failed:', error);
@@ -184,7 +185,8 @@ export const useMultiTurnData = projectId => {
           const response = await fetch(`/api/projects/${projectId}/dataset-conversations/${id}`, {
             method: 'DELETE'
           });
-          if (!response.ok) {
+          // Somebody else may have deleted it already
+          if (!response.ok && !(await response.json()).missingIds) {
             throw new Error(`Delete conversation ${id} failed`);
           }
           return { id, success: true };
@@ -234,7 +236,7 @@ export const useMultiTurnData = projectId => {
         toast.warning(t('datasets.batchDeletePartialSuccess', { success: successCount, fail: failCount }));
       }
 
-      setSelectedIds([]);
+      setSelectedIds(errors.map(({ id }) => id));
       setIsAllSelected(false);
       fetchConversations();
     } catch (error) {

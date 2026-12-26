@@ -32,7 +32,7 @@ export const POST = withAuth(
       }
 
       // 获取现有的GA对
-      const existingGaPairs = await getGaPairsByFileId(fileId);
+      const existingGaPairs = await getGaPairsByFileId(projectId, fileId);
 
       // 如果是追加模式且已有GA对，或者不是重新生成且已存在GA对
       if (!regenerate && !appendMode && existingGaPairs.length > 0) {
@@ -61,7 +61,7 @@ export const POST = withAuth(
       }
 
       // 调用 LLM 生成 GA 对
-      logger.info(`Generating GA pairs for file: ${file.fileName}`);
+      logger.info(`Generating GA pairs for file: ${fileId}`);
       let generatedGaPairs;
 
       try {
@@ -133,7 +133,7 @@ export const POST = withAuth(
       }
 
       // 获取保存后的所有GA对
-      const allGaPairs = await getGaPairsByFileId(fileId);
+      const allGaPairs = await getGaPairsByFileId(projectId, fileId);
 
       if (appendMode && existingGaPairs.length > 0) {
         // 追加模式：只返回新生成的GA对
@@ -148,7 +148,7 @@ export const POST = withAuth(
         });
       } else {
         // 覆盖模式：返回所有GA对
-        logger.info(`Successfully generated and saved ${allGaPairs.length} GA pairs for file: ${file.fileName}`);
+        logger.info(`Successfully generated and saved ${allGaPairs.length} GA pairs for file: ${fileId}`);
 
         return NextResponse.json({
           success: true,
@@ -179,7 +179,7 @@ export const GET = withAuth(
         return NextResponse.json({ error: 'Project ID and File ID are required' }, { status: 400 });
       }
 
-      const gaPairs = await getGaPairsByFileId(fileId);
+      const gaPairs = await getGaPairsByFileId(projectId, fileId);
 
       return NextResponse.json({
         success: true,

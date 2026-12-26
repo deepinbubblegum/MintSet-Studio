@@ -86,8 +86,11 @@ async function call(options, { as, params = { projectId: 'pa' }, query = '', hea
 async function refused(status, options, request) {
   const result = await call(options, request);
   assert.equal(result.status, status, JSON.stringify(request));
-  assert.deepEqual(Object.keys(result.json), ['error']);
+  const { missingIds, ...rest } = result.json;
+  assert.deepEqual(Object.keys(rest), ['error']);
+  if (status !== 404 || !options.ids) assert.equal(missingIds, undefined);
   assert.deepEqual(calls, [], 'the handler must not run');
+  return missingIds;
 }
 
 test('no session, a made-up one or a disabled account gets 401 everywhere but public', async () => {
@@ -187,6 +190,15 @@ test('ids in params, query and body must all belong to the project', async () =>
   }
 });
 
+test('a refusal names the ids that are not in the project, and only those', async () => {
+  const options = { scope: 'project', ids: { body: { ids: 'chunks' } } };
+  const missing = ids => refused(404, options, { as: 'b', body: { ids } });
+  assert.deepEqual(await missing(['pa-1', 'pc-1', 'gone', 'pa-2', 'gone']), ['pc-1', 'gone']);
+  assert.deepEqual(await missing('gone'), ['gone']);
+  // Whoever has no access to the project learns nothing about the ids
+  assert.equal(await refused(404, options, { as: 'c', body: { ids: ['pa-1', 'gone'] } }), undefined);
+});
+
 test('the body is left alone unless ids are declared in it', async t => {
   const clone = t.mock.method(Request.prototype, 'clone');
   const body = 'not json';
@@ -210,7 +222,10 @@ test('a long list of ids is checked to the end', async () => {
   const row = { projectId: 'pa', fileId: 'f', fileName: 'f', name: 'n', content: '', summary: '', size: 1 };
   await db.chunks.createMany({ data: ids.map(id => ({ ...row, id })) });
   await assertInProject('pa', 'chunks', ids);
-  await assert.rejects(assertInProject('pa', 'chunks', [...ids, 'pc-1']), { status: 404 });
+  await assert.rejects(assertInProject('pa', 'chunks', ['gone', ...ids, 'pc-1']), {
+    status: 404,
+    missingIds: ['gone', 'pc-1']
+  });
 });
 
 test('getProjectAccess', async () => {

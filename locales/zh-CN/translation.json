@@ -256,6 +256,7 @@
     "multiTurnGenerated": "多轮对话数据集生成成功！"
   },
   "common": {
+    "itemsGone": "所选的部分项目已不存在，因此未执行此操作。列表现已更新。",
     "dataSource": "数据源",
     "menu": "菜单",
     "openMenu": "打开导航菜单",

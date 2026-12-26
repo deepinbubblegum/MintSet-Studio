@@ -45,6 +45,7 @@ import GaPairsIndicator from '../../mga/GaPairsIndicator';
 import DomainTreeActionDialog from './DomainTreeActionDialog';
 import i18n from '@/lib/i18n';
 import { toast } from 'sonner';
+import { without } from '@/lib/util/gone-items';
 
 export default function FileList({
   theme,
@@ -275,6 +276,7 @@ export default function FileList({
   const fetchProjectModel = async () => {
     try {
       setLoadingModel(true);
+      setProjectModel(null);
 
       // 首先获取项目信息
       const response = await fetch(`/api/projects/${projectId}`);
@@ -293,29 +295,30 @@ export default function FileList({
       const modelConfigData = await modelResponse.json();
 
       if (modelConfigData.data && Array.isArray(modelConfigData.data)) {
-        // 优先使用项目默认模型
-        let targetModel = null;
-
-        if (projectData.defaultModelConfigId) {
-          targetModel = modelConfigData.data.find(model => model.id === projectData.defaultModelConfigId);
-        }
-
-        // 如果没有默认模型，使用第一个可用的模型
-        if (!targetModel) {
-          targetModel = modelConfigData.data.find(
-            m => m.modelName && m.endpoint && (m.providerId === 'ollama' || m.apiKey)
-          );
-        }
-
-        if (targetModel) {
-          setProjectModel(targetModel);
-        }
+        // The server uses this model and no other
+        setProjectModel(modelConfigData.data.find(model => model.id === projectData.defaultModelConfigId) ?? null);
       }
     } catch (error) {
       console.error(t('gaPairs.fetchProjectModelError'), error);
     } finally {
       setLoadingModel(false);
     }
+  };
+
+  /** The answer of a batch GA request; throws an error with a text for the dialog when it was refused */
+  const readGaAnswer = async response => {
+    const requestFailed = t('gaPairs.requestFailed', { status: response.status });
+    const answer = await response.json().catch(() => ({ error: requestFailed }));
+    if (response.ok) return answer;
+    if (answer.missingIds) {
+      const remaining = without(answer.missingIds)(array);
+      setArray(remaining);
+      if (typeof sendToFileUploader === 'function') sendToFileUploader(remaining);
+      if (typeof onRefresh === 'function') onRefresh();
+      throw new Error(t('common.itemsGone'));
+    }
+    const noModel = answer.error?.includes('No active AI model');
+    throw new Error(noModel ? t('gaPairs.noActiveModel') : answer.error || requestFailed);
   };
 
   // 新增：批量生成GA对的处理函数
@@ -351,16 +354,7 @@ export default function FileList({
           body: JSON.stringify(requestData)
         });
 
-        const responseText = await response.text();
-
-        if (!response.ok) {
-          const errorData = await response
-            .json()
-            .catch(() => ({ error: t('gaPairs.requestFailed', { status: response.status }) }));
-          throw new Error(errorData.error || t('gaPairs.requestFailed', { status: response.status }));
-        }
-
-        const result = JSON.parse(responseText);
+        const result = await readGaAnswer(response);
 
         if (result.success) {
           setGenResult({
@@ -406,21 +400,19 @@ export default function FileList({
     }
 
     // AI 生成模式
-    const modelToUse = projectModel || selectedModelInfo;
-
-    if (!modelToUse || !modelToUse.id) {
+    if (!projectModel) {
       setGenError(t('gaPairs.noDefaultModel'));
       return;
     }
 
     // 检查模型配置是否完整
-    if (!modelToUse.modelName || !modelToUse.endpoint) {
+    if (!projectModel.modelName || !projectModel.endpoint) {
       setGenError('模型配置不完整，请检查模型设置');
       return;
     }
 
     // 检查API密钥（除了ollama模型）
-    if (modelToUse.providerId !== 'ollama' && !modelToUse.apiKey) {
+    if (projectModel.providerId !== 'ollama' && !projectModel.apiKey) {
       setGenError(t('gaPairs.missingApiKey'));
       return;
     }
@@ -437,7 +429,6 @@ export default function FileList({
 
       const requestData = {
         fileIds: stringFileIds,
-        modelConfigId: modelToUse.id,
         language: currentLanguage,
         appendMode: appendMode
       };
@@ -448,16 +439,7 @@ export default function FileList({
         body: JSON.stringify(requestData)
       });
 
-      const responseText = await response.text();
-
-      if (!response.ok) {
-        const errorData = await response
-          .json()
-          .catch(() => ({ error: t('gaPairs.requestFailed', { status: response.status }) }));
-        throw new Error(errorData.error || t('gaPairs.requestFailed', { status: response.status }));
-      }
-
-      const result = JSON.parse(responseText);
+      const result = await readGaAnswer(response);
 
       if (result.success) {
         setGenResult({

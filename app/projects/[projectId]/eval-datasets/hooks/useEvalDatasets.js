@@ -1,12 +1,15 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { reportGoneItems, without } from '@/lib/util/gone-items';
 
 /**
  * Eval datasets list hook
  * @param {string} projectId
  */
 export default function useEvalDatasets(projectId) {
+  const { t } = useTranslation();
   const [data, setData] = useState({ items: [], total: 0, stats: null, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -149,16 +152,14 @@ export default function useEvalDatasets(projectId) {
         body: JSON.stringify({ ids })
       });
 
-      if (!response.ok) {
-        throw new Error('Failed to delete items');
-      }
+      const result = await response.json().catch(() => ({}));
+      const gone = response.ok ? ids : reportGoneItems(result, t);
+      if (gone.length === 0) throw new Error(result.error || 'Failed to delete items');
 
+      setSelectedIds(without(gone));
       await fetchData(true, { forceStats: true });
-      setSelectedIds([]);
-
-      return await response.json();
     },
-    [projectId, fetchData]
+    [projectId, fetchData, t]
   );
 
   const resetFilters = useCallback(() => {

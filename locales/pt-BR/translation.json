@@ -256,6 +256,7 @@
     "multiTurnGenerated": "Conjunto de dados de diálogo de múltiplas rodadas gerado com sucesso!"
   },
   "common": {
+    "itemsGone": "A operação não foi realizada porque alguns dos itens escolhidos não existem mais. A lista já está atualizada.",
     "dataSource": "Fonte de Dados",
     "menu": "Menu",
     "openMenu": "Abrir Menu de Navegação",

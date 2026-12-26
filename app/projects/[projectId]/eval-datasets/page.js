@@ -109,9 +109,11 @@ export default function EvalDatasetsPage() {
   const confirmDelete = async () => {
     try {
       await deleteItems(deleteDialog.ids);
-      setDeleteDialog({ open: false, ids: [] });
     } catch (err) {
       console.error('Delete failed:', err);
+      setToast({ open: true, message: t('datasets.deleteFailed'), severity: 'error' });
+    } finally {
+      setDeleteDialog({ open: false, ids: [] });
     }
   };
 

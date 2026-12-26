@@ -3,8 +3,9 @@
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import axios from 'axios';
+import { reportGoneItems } from '@/lib/util/gone-items';
 
-const useQuestionExport = projectId => {
+const useQuestionExport = (projectId, onGone) => {
   const { t } = useTranslation();
 
   // 导出问题集
@@ -35,7 +36,10 @@ const useQuestionExport = projectId => {
       return true;
     } catch (error) {
       console.error('Export failed:', error);
-      toast.error(error.message || t('questions.exportFailed'));
+      const data = error.response?.data;
+      const gone = reportGoneItems(data, t);
+      if (gone.length > 0) onGone(gone);
+      else toast.error(data?.error || t('questions.exportFailed'));
       return false;
     }
   };

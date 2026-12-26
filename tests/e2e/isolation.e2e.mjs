@@ -323,7 +323,7 @@ const ROWS = {
   [`POST ${P}/batch-generateGA`]: {
     setup: ids => setDefault(ids),
     replies: [GA],
-    request: ids => ({ json: { fileIds: [ids.file], modelConfigId: ids.model, language: 'en', appendMode: true } })
+    request: ids => ({ json: { fileIds: [ids.file], language: 'en', appendMode: true } })
   },
   [`GET ${P}/files/[fileId]/ga-pairs`]: { finds: true, request: ids => ({ params: { fileId: ids.file } }) },
   [`POST ${P}/files/[fileId]/ga-pairs`]: {
@@ -879,7 +879,13 @@ describe('every handler', () => {
 
       const refuse = async (who, project, request, what) => {
         const { status, json, text } = await send(who, method, route, project, request);
-        assert.deepEqual([status, json], [404, { error: 'Not found' }], `${what}: ${JSON.stringify(request)} ${text}`);
+        const { missingIds = [], ...rest } = json;
+        const message = `${what}: ${JSON.stringify(request)} ${text}`;
+        assert.deepEqual([status, rest], [404, { error: 'Not found' }], message);
+        // Only ids that the caller sent, and none to people without access
+        const may = what.startsWith('with an id') || what.startsWith('with a model');
+        assert.ok(may || missingIds.length === 0, message);
+        for (const id of missingIds) assert.ok(JSON.stringify(request).includes(id), message);
       };
       if (inProject) await refuse(c, idsA.project, row.request(idsA), 'in the project of someone else');
       if (row.as === 'admin') await refuse(c, idsC.project, row.request(idsC), 'without the role');
@@ -1299,6 +1305,11 @@ describe('rows that already point to another project', () => {
     await update('imageDatasets', idsA.imageDataset, { questionId: idsA.imageQuestion });
     await update('questions', idsA.imageQuestion, { templateId: idsC.template });
     assert.equal((await own('GET', `image-datasets/${idsA.imageDataset}`)).json.questionTemplate, undefined);
+    await update('questions', idsA.imageQuestion, { templateId: idsA.template });
+    for (const questionId of [idsA.imageQuestion, idsC.imageQuestion]) {
+      await update('imageDatasets', idsA.imageDataset, { imageId: idsC.image, questionId });
+      assert.equal((await own('GET', `image-datasets/${idsA.imageDataset}`)).json.image, null);
+    }
 
     await update('evalDatasets', idsA.evalDataset, { chunkId: idsC.chunk });
     assert.equal((await own('GET', `eval-datasets/${idsA.evalDataset}`)).json.chunks, null);
@@ -1321,6 +1332,43 @@ describe('rows that already point to another project', () => {
     await update('imageDatasets', idsC.imageDataset, { imageId: idsA.image, question: 'q' });
     await update('questions', idsC.imageQuestion, { templateId: idsA.template });
     assert.deepEqual(await count(), before);
+  });
+
+  test('GA pairs of another project on the same file', async () => {
+    await update('gaPairs', idsC.gaPair, { fileId: idsA.file, pairNumber: 9 });
+    const { json } = await own('GET', `files/${idsA.file}/ga-pairs`);
+    assert.deepEqual(
+      json.data.map(({ id }) => id),
+      [idsA.gaPair]
+    );
+  });
+
+  test('a conversation comes without the settings of the project', async () => {
+    const { json } = await own('GET', `dataset-conversations/${idsA.conversation}`);
+    assert.equal(json.project ?? json.data?.project, undefined);
+  });
+
+  test('an export of chosen datasets goes on when one is deleted on the way', async () => {
+    const row = await app.db.datasets.findUnique({ where: { id: idsA.dataset } });
+    const selectedIds = ['one', 'two', 'three', 'four'];
+    for (const id of selectedIds) await app.db.datasets.create({ data: { ...row, id } });
+    const batch = (offset, ids = selectedIds, status) =>
+      own('POST', 'datasets/export', { batchMode: true, batchSize: 1, offset, selectedIds: ids }, status);
+    const seen = [];
+    for (let offset = 0, more = true; more;) {
+      const { json } = await batch(offset);
+      seen.push(json.data.map(({ id }) => id));
+      if (offset === 0) await app.db.datasets.delete({ where: { id: 'two' } });
+      ({ offset, hasMore: more } = json);
+    }
+    assert.deepEqual(seen, [['one'], [], ['three'], ['four']]);
+
+    // A new export names what is gone, and what never was there gives nothing at any offset
+    assert.deepEqual((await batch(0, selectedIds, 404)).json.missingIds, ['two']);
+    assert.deepEqual((await batch(0, [idsC.dataset], 404)).json.missingIds, [idsC.dataset]);
+    await own('POST', 'datasets/export', { offset: 1, selectedIds: [idsC.dataset] }, 404);
+    assert.deepEqual((await batch(1, ['one', idsC.dataset])).json.data, []);
+    await batch(1, ['one', { not: 'x' }], 400);
   });
 
   test('the next and the previous item stay in the project', async () => {
@@ -1364,7 +1412,7 @@ test('GA pairs are made with the default model of the person who asks', async ()
     () => b.send('POST', url(`files/${idsA.file}/ga-pairs`), { json: { appendMode: true, language: 'en' } }),
     () =>
       b.send('POST', url('batch-generateGA'), {
-        json: { fileIds: [idsA.file], modelConfigId: idsB.model, language: 'en', appendMode: true }
+        json: { fileIds: [idsA.file], language: 'en', appendMode: true }
       })
   ];
   app.ai.reply = () => GA;
@@ -1429,7 +1477,7 @@ test('a request without the id that it needs changes nothing', async () => {
     ['POST', 'dataset-conversations', { model: model() }],
     ['PUT', `dataset-conversations/${idsA.conversation}`, { messages: 'x' }],
     ['POST', 'batch-add-manual-ga', { gaPair: PAIR }],
-    ['POST', 'batch-generateGA', { fileIds: [idsA.file] }],
+    ['POST', 'batch-generateGA', { language: 'en' }],
     ['PATCH', `files/${idsA.file}/ga-pairs`, { isActive: false }],
     ...[undefined, [], evalDataset, [{ not: '' }]].map(ids => ['DELETE', 'eval-datasets', { ids }]),
     ['POST', 'eval-datasets', [{ question: 'New', correctAnswer: 'New', chunkId: chunk }]],

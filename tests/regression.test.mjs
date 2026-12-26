@@ -14,6 +14,8 @@ const { db } = await import('@/lib/db/index');
 const { batchSaveTags, deleteTag, updateTag } = await import('@/lib/db/tags');
 const { getDatasetsIds } = await import('@/lib/db/datasets');
 const { getQuestionsByTag } = await import('@/lib/db/questions');
+const { getActiveGaPairsByFileId, getGaPairsByFileId, saveGaPairs } = await import('@/lib/db/ga-pairs');
+const { without } = await import('@/lib/util/gone-items');
 const { hasFileWithSameName } = await import('@/lib/db/upload-files');
 const { getProjectPath } = await import('@/lib/db/base');
 const { formatDataBatch } = await import('@/lib/util/datasetFormat');
@@ -55,6 +57,26 @@ beforeEach(async () => {
 after(async () => {
   await db.$disconnect();
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('GA pairs of a file stay when new ones cannot be saved, and other projects do not see them', async () => {
+  await db.uploadFiles.create({
+    data: { id: 'ga', projectId, fileName: 'f', size: 1, md5: '', fileExt: '.md', path: '' }
+  });
+  const pair = title => ({ genre: { title, description: '' }, audience: { title, description: '' } });
+  const titles = async () => (await getGaPairsByFileId(projectId, 'ga')).map(({ genreTitle }) => genreTitle);
+  await saveGaPairs(projectId, 'ga', [pair('old')]);
+  await assert.rejects(saveGaPairs(projectId, 'ga', [pair('new'), pair(undefined)]));
+  assert.deepEqual(await titles(), ['old']);
+  assert.deepEqual(await getGaPairsByFileId('other', 'ga'), []);
+  assert.deepEqual(await getActiveGaPairsByFileId('other', 'ga'), []);
+  assert.equal((await getActiveGaPairsByFileId(projectId, 'ga')).length, 1);
+  await saveGaPairs(projectId, 'ga', [pair('new')]);
+  assert.deepEqual(await titles(), ['new']);
+});
+
+test('only the ids that are gone leave a selection', () => {
+  assert.deepEqual(without(['b', 'x'])(['a', 'b', 'c']), ['a', 'c']);
 });
 
 test('project paths cannot leave the data directory', async () => {

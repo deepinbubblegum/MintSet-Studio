@@ -33,6 +33,8 @@ const NOT_PROJECT_IDS = {
   'GET projects/migrate query.taskId': 'a running migration, for administrators only',
   'POST projects/open-directory body.projectId': 'a folder name for administrators, checked by getProjectPath',
   'POST projects/delete-directory body.projectId': 'a folder name for administrators, checked by getProjectPath',
+  'POST projects/[projectId]/datasets/export body.selectedIds':
+    'checked by the handler with assertInProject, at the start of an export only',
   'GET projects/[projectId]/files query.getAllIds': 'a flag',
   'GET projects/[projectId]/dataset-conversations query.getAllIds': 'a flag',
   'POST projects/[projectId]/dataset-conversations body.model.modelId': "the provider's name for a model",

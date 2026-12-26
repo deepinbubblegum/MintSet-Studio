@@ -6,12 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useAtomValue } from 'jotai';
 import { selectedModelInfoAtom } from '@/lib/store';
+import { reportGoneItems } from '@/lib/util/gone-items';
 
 /**
  * 数据集评估相关的自定义 Hook
  * 封装单个评估和批量评估的逻辑
  */
-const useDatasetEvaluation = (projectId, onEvaluationComplete) => {
+const useDatasetEvaluation = (projectId, onEvaluationComplete, onGone) => {
   const router = useRouter();
   const { t, i18n } = useTranslation();
   const model = useAtomValue(selectedModelInfoAtom);
@@ -69,7 +70,9 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete) => {
           await onEvaluationComplete();
         }
       } else {
-        toast.error(result.message || t('datasets.evaluateFailed', '评估失败'));
+        const gone = reportGoneItems(result, t);
+        if (gone.length > 0) onGone(gone);
+        else toast.error(result.message || result.error || t('datasets.evaluateFailed', '评估失败'));
       }
     } catch (error) {
       console.error('评估失败:', error);
@@ -113,7 +116,7 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete) => {
         // 跳转到任务页面查看进度
         router.push(`/projects/${projectId}/tasks`);
       } else {
-        toast.error(result.message || t('datasets.batchEvaluateStartFailed', '启动批量评估失败'));
+        toast.error(result.message || result.error || t('datasets.batchEvaluateStartFailed', '启动批量评估失败'));
       }
     } catch (error) {
       console.error('批量评估失败:', error);

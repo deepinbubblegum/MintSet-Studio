@@ -27,28 +27,19 @@ export const POST = withAuth(
         return NextResponse.json({ error: 'GA pair with genreTitle and audienceTitle is required' }, { status: 400 });
       }
 
-      console.log('开始处理批量手动添加GA对请求');
-      console.log('项目ID:', projectId);
-      console.log('请求的文件IDs:', fileIds);
-      console.log('GA对:', gaPair);
-
       // 使用 getUploadFileInfoById 逐个验证文件
       const validFiles = [];
       const invalidFileIds = [];
 
       for (const fileId of fileIds) {
         try {
-          console.log(`正在验证文件: ${fileId}`);
           const fileInfo = await getUploadFileInfoById(fileId);
 
           if (fileInfo && fileInfo.projectId === projectId) {
-            console.log(`文件验证成功: ${fileInfo.fileName}`);
             validFiles.push(fileInfo);
           } else if (fileInfo) {
-            console.log(`文件属于其他项目: ${fileInfo.projectId} != ${projectId}`);
             invalidFileIds.push(fileId);
           } else {
-            console.log(`文件不存在: ${fileId}`);
             invalidFileIds.push(fileId);
           }
         } catch (error) {
@@ -56,8 +47,6 @@ export const POST = withAuth(
           invalidFileIds.push(fileId);
         }
       }
-
-      console.log(`文件验证完成: 有效${validFiles.length}个, 无效${invalidFileIds.length}个`);
 
       if (validFiles.length === 0) {
         return NextResponse.json(
@@ -75,16 +64,12 @@ export const POST = withAuth(
       }
 
       // 批量手动添加 GA 对
-      console.log('开始批量手动添加GA对...');
-      console.log('追加模式:', appendMode);
       const results = [];
 
       for (const file of validFiles) {
         try {
-          console.log(`处理文件: ${file.fileName}`);
-
           // 检查是否已存在 GA 对
-          const existingPairs = await getGaPairsByFileId(file.id);
+          const existingPairs = await getGaPairsByFileId(projectId, file.id);
 
           let pairNumber = 1;
           if (appendMode && existingPairs && existingPairs.length > 0) {
@@ -92,7 +77,6 @@ export const POST = withAuth(
             pairNumber = existingPairs.length + 1;
           } else if (!appendMode && existingPairs && existingPairs.length > 0) {
             // 非追加模式：如果已存在 GA 对则跳过
-            console.log(`文件 ${file.fileName} 已存在GA对，跳过`);
             results.push({
               fileId: file.id,
               fileName: file.fileName,
@@ -139,10 +123,8 @@ export const POST = withAuth(
             skipped: false,
             message: 'GA pair added successfully'
           });
-
-          console.log(`成功为文件 ${file.fileName} 添加GA对`);
         } catch (error) {
-          console.error(`为文件 ${file.fileName} 添加GA对失败:`, error);
+          console.error(`Failed to add a GA pair to file ${file.id}:`, String(error));
           results.push({
             fileId: file.id,
             fileName: file.fileName,
@@ -157,8 +139,6 @@ export const POST = withAuth(
       // 统计结果
       const successCount = results.filter(r => r.success).length;
       const failureCount = results.filter(r => !r.success).length;
-
-      console.log(`批量手动添加完成: 成功${successCount}个, 失败${failureCount}个`);
 
       return NextResponse.json({
         success: true,

@@ -8,6 +8,7 @@ import { useAtomValue } from 'jotai';
 import { selectedModelInfoAtom } from '@/lib/store';
 import { useGenerateDataset } from '@/hooks/useGenerateDataset';
 import { toast } from 'sonner';
+import { reportGoneItems } from '@/lib/util/gone-items';
 
 // 导入子组件
 import TagTreeItem from './TagTreeItem';
@@ -256,7 +257,9 @@ const DistillTreeView = forwardRef(function DistillTreeView(
       } catch (error) {
         console.error('删除标签失败:', error);
         console.error('错误详情:', error.response ? error.response.data : '无响应数据');
-        alert(`删除标签失败: ${error.message}`);
+        const { missingIds } = error.response?.data ?? {};
+        alert(missingIds ? t('common.itemsGone') : `删除标签失败: ${error.message}`);
+        if (missingIds) window.location.reload();
       }
     };
 
@@ -282,7 +285,9 @@ const DistillTreeView = forwardRef(function DistillTreeView(
     if (!questionToDelete) return;
 
     try {
-      await axios.delete(`/api/projects/${projectId}/questions/${questionToDelete}`);
+      await axios.delete(`/api/projects/${projectId}/questions/${questionToDelete}`).catch(error => {
+        if (reportGoneItems(error.response?.data, t).length === 0) throw error;
+      });
       // 更新问题列表
       setTagQuestions(prev => {
         const newQuestions = { ...prev };
@@ -295,6 +300,7 @@ const DistillTreeView = forwardRef(function DistillTreeView(
       closeDeleteQuestionConfirm();
     } catch (error) {
       console.error('删除问题失败:', error);
+      toast.error(t('questions.deleteFailed'));
     }
   };
 

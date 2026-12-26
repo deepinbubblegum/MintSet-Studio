@@ -8,7 +8,7 @@ import { getUploadFileInfoById } from '@/lib/db/upload-files'; // 导入单个�
  * 批量生成多个文件的 GA 对
  */
 export const POST = withAuth(
-  { scope: 'project', ids: { body: { fileIds: 'uploadFiles', modelConfigId: 'modelConfig' } } },
+  { scope: 'project', ids: { body: { fileIds: 'uploadFiles' } } },
   async (request, { params, user }) => {
     try {
       const { projectId } = params;
@@ -18,19 +18,11 @@ export const POST = withAuth(
         return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
       }
 
-      const { fileIds, modelConfigId, language = '中文', appendMode = false } = body;
+      const { fileIds, language = '中文', appendMode = false } = body;
 
       if (!fileIds || !Array.isArray(fileIds) || fileIds.length === 0) {
         return NextResponse.json({ error: 'File IDs array is required' }, { status: 400 });
       }
-
-      if (!modelConfigId) {
-        return NextResponse.json({ error: 'Model configuration ID is required' }, { status: 400 });
-      }
-
-      console.log('开始处理批量生成GA对请求');
-      console.log('项目ID:', projectId);
-      console.log('请求的文件IDs:', fileIds);
 
       // 使用 getUploadFileInfoById 逐个验证文件
       const validFiles = [];
@@ -38,17 +30,13 @@ export const POST = withAuth(
 
       for (const fileId of fileIds) {
         try {
-          console.log(`正在验证文件: ${fileId}`);
           const fileInfo = await getUploadFileInfoById(fileId);
 
           if (fileInfo && fileInfo.projectId === projectId) {
-            console.log(`文件验证成功: ${fileInfo.fileName}`);
             validFiles.push(fileInfo);
           } else if (fileInfo) {
-            console.log(`文件属于其他项目: ${fileInfo.projectId} != ${projectId}`);
             invalidFileIds.push(fileId);
           } else {
-            console.log(`文件不存在: ${fileId}`);
             invalidFileIds.push(fileId);
           }
         } catch (error) {
@@ -56,8 +44,6 @@ export const POST = withAuth(
           invalidFileIds.push(fileId);
         }
       }
-
-      console.log(`文件验证完成: 有效${validFiles.length}个, 无效${invalidFileIds.length}个`);
 
       if (validFiles.length === 0) {
         return NextResponse.json(
@@ -82,8 +68,6 @@ export const POST = withAuth(
       }
 
       // 批量生成 GA 对
-      console.log('开始批量生成GA对...');
-      console.log('追加模式:', appendMode);
       const results = await batchGenerateGaPairs(
         projectId,
         validFiles,
@@ -95,8 +79,6 @@ export const POST = withAuth(
       // 统计结果
       const successCount = results.filter(r => r.success).length;
       const failureCount = results.filter(r => !r.success).length;
-
-      console.log(`批量生成完成: 成功${successCount}个, 失败${failureCount}个`);
 
       return NextResponse.json({
         success: true,

@@ -23,6 +23,7 @@ import { useQuestionGeneration } from './hooks/useQuestionGeneration';
 import useQuestionExport from './hooks/useQuestionExport';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { without } from '@/lib/util/gone-items';
 import { useAtomValue } from 'jotai/index';
 import { selectedModelInfoAtom } from '@/lib/store';
 
@@ -134,7 +135,12 @@ export default function QuestionsPage({ params }) {
       getQuestionList();
     });
 
-  const { exportQuestions } = useQuestionExport(projectId);
+  const { exportQuestions } = useQuestionExport(projectId, gone => {
+    setSelectedQuestions(without(gone));
+    // An empty selection exports everything, so show it before another try
+    handleCloseExportDialog();
+    getQuestionList();
+  });
 
   // 获取所有数据
   useEffect(() => {

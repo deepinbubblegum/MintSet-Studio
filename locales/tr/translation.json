@@ -266,6 +266,7 @@
     "searchTargetTag": "Etiket"
   },
   "common": {
+    "itemsGone": "Seçilen öğelerden bazıları artık mevcut olmadığı için işlem yapılmadı. Liste artık güncel.",
     "dataSource": "Veri Kaynağı",
     "menu": "Menü",
     "openMenu": "Navigasyon menüsünü aç",

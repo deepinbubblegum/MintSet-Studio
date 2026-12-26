@@ -61,6 +61,11 @@ export default function TagEditDialog({ open, tag, projectId, onClose, onSuccess
       }
     } catch (err) {
       console.error('更新标签失败:', err);
+      if (err.response?.data?.missingIds) {
+        alert(t('common.itemsGone'));
+        window.location.reload();
+        return;
+      }
       setError(err.response?.data?.error || t('distill.tagUpdateFailed'));
       toast.error(err.response?.data?.error || t('distill.tagUpdateFailed'));
     } finally {

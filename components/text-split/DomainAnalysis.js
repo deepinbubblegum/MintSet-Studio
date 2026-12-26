@@ -38,6 +38,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { reportGoneItems } from '@/lib/util/gone-items';
 
 import 'github-markdown-css/github-markdown-light.css';
 
@@ -309,6 +310,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
 
       if (!response.ok) {
         const errorData = await response.json();
+        if (reportGoneItems(errorData, t).length > 0) return await getTags();
         throw new Error(errorData.error || t('domain.errors.saveFailed'));
       }
       getTags();
@@ -347,10 +349,13 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
   const handleConfirmDelete = async () => {
     if (!currentNode) return;
 
-    const res = await axios.delete(`/api/projects/${projectId}/tags?id=${currentNode.id}`);
-    if (res.status === 200) {
-      toast.success('删除成功');
+    try {
+      await axios.delete(`/api/projects/${projectId}/tags?id=${currentNode.id}`);
+      toast.success(t('common.deleteSuccess'));
       getTags();
+    } catch (error) {
+      if (reportGoneItems(error.response?.data, t).length > 0) getTags();
+      else toast.error(error.response?.data?.error || t('common.failed'));
     }
 
     setDeleteDialogOpen(false);

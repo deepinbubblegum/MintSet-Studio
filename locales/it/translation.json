@@ -305,6 +305,7 @@
     }
   },
   "common": {
+    "itemsGone": "L'operazione non è stata eseguita perché alcuni degli elementi scelti non esistono più. L'elenco ora è aggiornato.",
     "dataSource": "Origine dati",
     "all": "Tutto",
     "jumpTo": "Andare",

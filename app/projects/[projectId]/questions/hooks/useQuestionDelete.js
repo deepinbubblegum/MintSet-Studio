@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { goneToast, without } from '@/lib/util/gone-items';
 
 export function useQuestionDelete(projectId, onDeleteSuccess) {
   const { t } = useTranslation();
@@ -15,6 +16,14 @@ export function useQuestionDelete(projectId, onDeleteSuccess) {
     content: '',
     confirmAction: null
   });
+
+  const handleDeleteError = (error, setSelectedQuestions, message) => {
+    const { error: reason, missingIds = [] } = error.response?.data ?? {};
+    if (missingIds.length === 0) return reason || message;
+    setSelectedQuestions(without(missingIds));
+    onDeleteSuccess?.();
+    return goneToast(t);
+  };
 
   // 执行单个问题删除
   const executeDeleteQuestion = async (questionId, selectedQuestions, setSelectedQuestions) => {
@@ -29,9 +38,7 @@ export function useQuestionDelete(projectId, onDeleteSuccess) {
         }
         return t('common.deleteSuccess');
       },
-      error: error => {
-        return error.response?.data?.message || '删除失败';
-      }
+      error: error => handleDeleteError(error, setSelectedQuestions, t('questions.deleteFailed'))
     });
   };
 
@@ -67,9 +74,7 @@ export function useQuestionDelete(projectId, onDeleteSuccess) {
           setSelectedQuestions([]);
           return `成功删除 ${selectedQuestions.length} 个问题`;
         },
-        error: error => {
-          return error.response?.data?.message || '批量删除问题失败';
-        }
+        error: error => handleDeleteError(error, setSelectedQuestions, t('questions.batchDeleteFailed'))
       }
     );
   };

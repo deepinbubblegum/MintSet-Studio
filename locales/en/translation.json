@@ -259,6 +259,7 @@
     "deleteConfirm": "Are you sure you want to delete this question? This action cannot be undone."
   },
   "common": {
+    "itemsGone": "This was not done, because some of the chosen items no longer exist. The list is now up to date.",
     "dataSource": "Data Source",
     "menu": "Menu",
     "openMenu": "Open navigation menu",

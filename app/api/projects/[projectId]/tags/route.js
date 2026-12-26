@@ -38,7 +38,6 @@ export const PUT = withAuth(
       // 获取请求体
       const { tags } = await request.json();
       if (tags.id === undefined || tags.id === null || tags.id === '') {
-        console.log('createTag', tags);
         let res = await createTag(projectId, tags.label, tags.parentId);
         return NextResponse.json({ tags: res });
       } else {
@@ -90,9 +89,7 @@ export const DELETE = withAuth({ scope: 'project', ids: { query: { id: 'tags' } 
       return NextResponse.json({ error: '标签 ID 是必需的' }, { status: 400 });
     }
 
-    console.log(`正在删除标签: ${id}`);
     const result = await deleteTag(id);
-    console.log(`删除标签成功: ${id}`);
 
     return NextResponse.json({ success: true, message: '删除标签成功', data: result });
   } catch (error) {

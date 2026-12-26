@@ -10,8 +10,6 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
     // 获取项目的所有数据集
     const datasets = await getImageDatasetsTagsByProject(projectId);
 
-    console.log('datasets', datasets);
-
     // 提取所有标签
     const tagsSet = new Set();
     datasets.forEach(dataset => {

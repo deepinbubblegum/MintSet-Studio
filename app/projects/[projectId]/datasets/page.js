@@ -20,6 +20,7 @@ import { processInParallel } from '@/lib/util/async';
 import axios from 'axios';
 import { useDebounce } from '@/hooks/useDebounce';
 import { toast } from 'sonner';
+import { reportGoneItems, without } from '@/lib/util/gone-items';
 
 // 主页面组件
 export default function DatasetsPage({ params }) {
@@ -253,7 +254,6 @@ export default function DatasetsPage({ params }) {
       if (!dataset) return;
       await handleDelete(dataset);
     }
-    setselectedIds([]);
     // 刷新数据
     getDatasetsList();
     // 关闭确认框
@@ -263,12 +263,17 @@ export default function DatasetsPage({ params }) {
   // 批量删除数据集
   const handleBatchDelete = async () => {
     try {
+      const failed = [];
       await processInParallel(
         selectedIds,
         async datasetId => {
-          await fetch(`/api/projects/${projectId}/datasets?id=${datasetId}`, {
+          const response = await fetch(`/api/projects/${projectId}/datasets?id=${datasetId}`, {
             method: 'DELETE'
-          });
+          }).catch(() => null);
+          if (response?.ok) return;
+          // Somebody else may have deleted it already
+          const { missingIds } = (await response?.json().catch(() => null)) ?? {};
+          if (!missingIds) failed.push(datasetId);
         },
         3,
         (cur, total) => {
@@ -280,10 +285,12 @@ export default function DatasetsPage({ params }) {
         }
       );
 
-      toast.success(t('common.deleteSuccess'));
+      setselectedIds(failed);
+      if (failed.length > 0) toast.error(t('datasets.deleteFailed'));
+      else toast.success(t('common.deleteSuccess'));
     } catch (error) {
       console.error('批量删除失败:', error);
-      toast.error(error.message || t('common.deleteFailed'));
+      toast.error(t('datasets.deleteFailed'));
     }
   };
 
@@ -293,21 +300,32 @@ export default function DatasetsPage({ params }) {
       const response = await fetch(`/api/projects/${projectId}/datasets?id=${dataset.id}`, {
         method: 'DELETE'
       });
-      if (!response.ok) throw new Error(t('datasets.deleteFailed'));
-
-      toast.success(t('datasets.deleteSuccess'));
+      if (response.ok) toast.success(t('datasets.deleteSuccess'));
+      else if (reportGoneItems(await response.json().catch(() => null), t).length === 0)
+        throw new Error(t('datasets.deleteFailed'));
+      setselectedIds(without([dataset.id]));
     } catch (error) {
       toast.error(error.message || t('datasets.deleteFailed'));
     }
   };
 
+  const dropGoneItems = gone => {
+    setselectedIds(without(gone));
+    getDatasetsList();
+  };
+
   // 使用自定义 Hook 处理数据集导出逻辑
-  const { exportDatasets, exportDatasetsStreaming } = useDatasetExport(projectId);
+  const { exportDatasets, exportDatasetsStreaming } = useDatasetExport(projectId, gone => {
+    // An empty selection exports everything, so show it before another try
+    handleCloseExportDialog();
+    dropGoneItems(gone);
+  });
 
   // 使用自定义 Hook 处理数据集评估逻辑
   const { evaluatingIds, batchEvaluating, handleEvaluateDataset, handleBatchEvaluate } = useDatasetEvaluation(
     projectId,
-    getDatasetsList
+    getDatasetsList,
+    dropGoneItems
   );
 
   // 处理导出数据集 - 智能选择导出方式

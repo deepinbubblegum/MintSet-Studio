@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { reportGoneItems } from '@/lib/util/gone-items';
 import { imageDatasetStyles } from './styles/imageDatasetStyles';
 import { useImageDatasets } from './hooks/useImageDatasets';
 import { useImageDatasetFilters } from './hooks/useImageDatasetFilters';
@@ -70,7 +71,8 @@ export default function ImageDatasetsPage() {
         fetchDatasets();
       } catch (error) {
         console.error('Failed to delete dataset:', error);
-        toast.error(t('imageDatasets.deleteFailed', '删除失败'));
+        if (reportGoneItems(error.response?.data, t).length > 0) fetchDatasets();
+        else toast.error(t('imageDatasets.deleteFailed', '删除失败'));
       }
     }
   };

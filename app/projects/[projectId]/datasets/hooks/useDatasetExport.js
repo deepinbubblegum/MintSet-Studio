@@ -4,9 +4,19 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import axios from 'axios';
 import { formatDataBatch } from '@/lib/util/datasetFormat';
+import { reportGoneItems } from '@/lib/util/gone-items';
 
-const useDatasetExport = projectId => {
+const useDatasetExport = (projectId, onGone) => {
   const { t } = useTranslation();
+
+  const handleExportError = error => {
+    console.error('Export failed:', error);
+    const data = error.response?.data;
+    const gone = reportGoneItems(data, t);
+    if (gone.length > 0) onGone(gone);
+    else toast.error(data?.error || t('datasets.exportFailed'));
+    return false;
+  };
 
   // 优化的流式导出 - 使用 WritableStream 避免内存溢出
   const exportDatasetsStreaming = async (exportOptions, onProgress) => {
@@ -138,8 +148,10 @@ const useDatasetExport = projectId => {
         // 转换当前批次数据
         const formattedBatch = formatDataBatch(batchResult.data, exportOptions);
 
-        // 写入当前批次
-        if (fileFormat === 'json') {
+        // 写入当前批次；其数据可能已全部被删除
+        if (formattedBatch.length === 0) {
+          // Nothing to write, not even a separator
+        } else if (fileFormat === 'json') {
           // 保持与原逻辑一致：JSON 导出为“格式化后的 JSON 数组”（2空格缩进）
           // 每条记录单独 stringify + 缩进，并在数组级别拼接，避免一次性 stringify 全量数据导致内存暴涨
           const batchContent = formattedBatch
@@ -187,7 +199,7 @@ const useDatasetExport = projectId => {
         hasMore = batchResult.hasMore;
         offset = batchResult.offset;
         totalProcessed += batchResult.data.length;
-        isFirstBatch = false;
+        if (formattedBatch.length > 0) isFirstBatch = false;
 
         // 通知进度更新
         if (onProgress) {
@@ -226,9 +238,7 @@ const useDatasetExport = projectId => {
       toast.success(t('datasets.exportSuccess'));
       return true;
     } catch (error) {
-      console.error('Streaming export failed:', error);
-      toast.error(error.message || t('datasets.exportFailed'));
-      return false;
+      return handleExportError(error);
     }
   };
 
@@ -382,8 +392,7 @@ const useDatasetExport = projectId => {
       toast.success(t('datasets.exportSuccess'));
       return true;
     } catch (error) {
-      toast.error(error.message);
-      return false;
+      return handleExportError(error);
     }
   };
 
