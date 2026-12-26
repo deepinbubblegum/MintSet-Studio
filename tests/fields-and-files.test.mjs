@@ -19,6 +19,7 @@ after(async () => {
 
 const { pickFields } = await import('@/lib/util/pick-fields');
 const { projectFile } = await import('@/lib/util/project-file');
+const { redactText } = await import('@/lib/util/redact');
 const { db } = await import('@/lib/db/index');
 const { deleteProject } = await import('@/lib/db/projects');
 
@@ -28,6 +29,16 @@ test('pickFields keeps the listed fields that the body itself has', () => {
   assert.deepEqual(pickFields(Object.create({ name: 'inherited' }), ['name']), {});
   assert.deepEqual(pickFields({}, ['toString', 'constructor']), {});
   for (const other of [null, undefined, 'text', 1, []]) assert.deepEqual(pickFields(other, ['name']), {});
+});
+
+test('redactText finds a key in an error inside an error', () => {
+  const key = `sk-"$&\\+/='1`;
+  let text = `Bad key ${key}`;
+  for (let i = 0; i < 3; i++) {
+    assert.doesNotMatch(redactText(text, key), /sk-/, text);
+    text = JSON.stringify({ error: text });
+  }
+  assert.equal(redactText(encodeURIComponent(key), key), '***');
 });
 
 test('projectFile accepts plain names only', async () => {
