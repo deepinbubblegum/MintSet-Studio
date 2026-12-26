@@ -368,6 +368,26 @@ test('whoever is removed and invited again has no key, and the old tasks stay st
   assert.equal(app.ai.requests.length, requests);
 });
 
+test('what failed for the owner is a task of the member who starts it again, with the key of that member', async () => {
+  const project = await makeShared();
+  await seed(project);
+  const note = file(project, 'pdf', 'vision', { visionModelConfigId: project.models.a[1] });
+  app.ai.reply = () => ({ status: 401, text: '{"error":{"message":"no"}}' });
+  const first = await startTask('a', project, 'file-processing', note);
+  const failed = await ended(first);
+  assert.deepEqual([failed.status, failed.userId], [2, people.a.user.id]);
+
+  app.ai.requests.length = 0;
+  app.ai.reply = () => '# Page';
+  const again = { ...note, visionModelConfigId: project.models.b[1] };
+  const second = await ended(await startTask('b', project, 'file-processing', again));
+  assert.notEqual(second.id, first);
+  assert.deepEqual([second.status, second.userId], [1, people.b.user.id], second.detail);
+  assert.ok(app.ai.requests.length > 0);
+  assert.equal(asked('KEY-b').length, app.ai.requests.length);
+  assert.deepEqual(await rowOf(first), failed);
+});
+
 test('a closed account that is opened again has to log in, finds its keys, and its tasks stay stopped', async () => {
   const project = await makeShared();
   await seed(project);

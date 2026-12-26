@@ -23,7 +23,7 @@ import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { routes } from '../routes.mjs';
 import { MODEL_NOT_READY } from '../../constant/model.js';
-import { PASSWORD, startAi, startApp } from './harness.mjs';
+import { PASSWORD, root, startAi, startApp } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
 const AdmZip = require('adm-zip');
@@ -55,6 +55,18 @@ const SAVES_MODELS = [
 ];
 const FORGED = 'forged-id';
 const FORGED_PROJECT = 'forged-project';
+
+/** The files that Next hands out to everybody, to notice new ones */
+const publicFiles = () =>
+  fs
+    .readdirSync(path.join(root, 'public'), { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(({ parentPath, name }) => [
+      path.join(parentPath, name),
+      fs.readFileSync(path.join(parentPath, name), 'base64')
+    ])
+    .sort();
+const publicAtFirst = publicFiles();
 
 let app;
 /** Where requests say that the model is. Nobody may ask it for anything */
@@ -1311,6 +1323,40 @@ describe('files stay in the folder of their project', () => {
         [name, upload('pdf-convert', `${name}.pdf`, PDF)]
       ])
     ]);
+  });
+
+  test('encoded names are names like any other, and lead nowhere', async () => {
+    const start = await snapshot();
+    for (const name of ['..%2Fx', '%2e%2e%2fx', '..%5Cx']) {
+      await refused(
+        [
+          [
+            name,
+            () =>
+              people.b.send('POST', url('split'), {
+                json: { fileNames: [{ fileName: `${name}.md`, fileId: idsA.file }], domainTreeAction: 'keep' }
+              })
+          ]
+        ],
+        500
+      );
+      const headers = { 'x-file-name': encodeURIComponent(`${name}.md`) };
+      const uploaded = await people.b.send('POST', url('files'), { headers, body: name });
+      assert.equal(uploaded.status, 200, uploaded.text);
+      // A name that begins with a dot is a hidden file, which an import leaves out
+      const form = { file: ['a.zip', zipOf(`a${name}.png`)] };
+      const imported = await send(people.b, 'POST', `${P}/images/zip-import`, idsA.project, { form });
+      assert.equal(imported.status, 200, imported.text);
+      const found = Object.keys(changes(start, await snapshot())).filter(key => key.startsWith('file '));
+      for (const file of [`files/${name}.md`, `images/a${name}.png`])
+        assert.ok(found.includes(`file ${idsA.project}/${file}`), `${file}: ${found}`);
+      assert.ok(
+        found.every(key => key.startsWith(`file ${idsA.project}/`)),
+        String(found)
+      );
+    }
+    for (const folder of ['', 'local-db'])
+      assert.ok(!fs.readdirSync(path.join(app.dataDir, folder)).some(file => /^x\./.test(file)));
   });
 
   test('folders for administrators', async () => {
@@ -2615,4 +2661,11 @@ test('tasks that were stored with ids of another project do not reach it after a
     logs.map(({ projectId }) => projectId),
     Array(count).fill(idsC.project)
   );
+});
+
+// The last test, after every upload, conversion and export above
+test('nothing was written where everybody can read it', () => {
+  assert.ok(publicAtFirst.length > 0);
+  assert.deepEqual(publicFiles(), publicAtFirst);
+  assert.equal(fs.existsSync(path.join(app.dataDir, 'public')), false);
 });

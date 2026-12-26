@@ -58,6 +58,7 @@ function clientImportPathsTo(isForbidden) {
 }
 
 test('browser code never reaches the database layer', () => {
+  assert.ok(filesStartingWith('use client').length > 100);
   assert.deepEqual(
     clientImportPathsTo(f => f.startsWith('lib/db/')),
     []
