@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -22,6 +22,7 @@ import Navbar from '@/components/Navbar/index';
 import useCurrentUser from '@/hooks/useCurrentUser';
 import { sendJson } from '@/lib/auth/client';
 import { isValidPassword, normalizeUsername } from '@/lib/auth/validation';
+import { newestOnly } from '@/lib/util/newest-only';
 
 /** For administrators. The middleware answers 404 to everybody else, before any of this is sent. */
 export default function UsersPage() {
@@ -31,17 +32,27 @@ export default function UsersPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   // { action: 'create'|'password'|'disable', user }
   const [dialog, setDialog] = useState(null);
+  // The ids of the accounts that are being enabled
+  const [enabling, setEnabling] = useState([]);
 
-  const loadUsers = async () => {
-    setLoadFailed(false);
-    const { status, data } = await sendJson('GET', '/api/users');
-    if (status === 200) setUsers(data);
-    else setLoadFailed(true);
-  };
+  const loadUsers = useMemo(
+    () =>
+      newestOnly(
+        () => {
+          setLoadFailed(false);
+          return sendJson('GET', '/api/users');
+        },
+        ({ status, data }) => {
+          if (status === 200) setUsers(data);
+          else setLoadFailed(true);
+        }
+      ),
+    []
+  );
 
   useEffect(() => {
     loadUsers();
-  }, []);
+  }, [loadUsers]);
 
   const done = async message => {
     toast.success(message, { duration: 4000 });
@@ -83,7 +94,10 @@ export default function UsersPage() {
   };
 
   const enable = async user => {
+    if (enabling.includes(user.id)) return;
+    setEnabling(ids => [...ids, user.id]);
     const problem = await setDisabled(user, false);
+    setEnabling(ids => ids.filter(id => id !== user.id));
     if (problem) toast.error(problem, { duration: 4000 });
   };
 
@@ -177,6 +191,7 @@ export default function UsersPage() {
             size="small"
             color={user.disabled ? 'primary' : 'error'}
             aria-label={`${t(user.disabled ? 'users.enable' : 'users.disable')}: ${user.username}`}
+            aria-disabled={enabling.includes(user.id)}
             onClick={() => (user.disabled ? enable(user) : setDialog({ action: 'disable', user }))}
           >
             {t(user.disabled ? 'users.enable' : 'users.disable')}

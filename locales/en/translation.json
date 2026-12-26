@@ -263,6 +263,8 @@
     "deleteConfirm": "Are you sure you want to delete this question? This action cannot be undone."
   },
   "common": {
+    "pageNotFound": "Page not found",
+    "pageNotFoundText": "This page does not exist, or you do not have access to it.",
     "itemsGone": "This was not done, because some of the chosen items no longer exist. The list is now up to date.",
     "dataSource": "Data Source",
     "menu": "Menu",
@@ -1939,7 +1941,10 @@
     "referenceAnswer": "Reference answer",
     "noReferenceAnswer": "No reference answer",
     "viewOnly": "Only the person who started this test can continue it. You can see the votes so far ({{done}} of {{total}} questions).",
-    "stoppedHint": "This test was stopped before the end. Somebody pressed stop, or one of its models was deleted. The votes given before that are kept."
+    "stoppedHint": "This test was stopped before the end. The votes given before that are kept.",
+    "answerFailed": "This model did not answer.",
+    "answersIncomplete": "You can vote once both answers are here. Ask both models again, or stop the test.",
+    "askAgain": "Ask again"
   },
   "auth": {
     "username": "Username",

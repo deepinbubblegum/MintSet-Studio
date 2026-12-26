@@ -260,6 +260,8 @@
     "multiTurnGenerated": "多轮对话数据集生成成功！"
   },
   "common": {
+    "pageNotFound": "找不到页面",
+    "pageNotFoundText": "此页面不存在，或您没有访问权限。",
     "itemsGone": "所选的部分项目已不存在，因此未执行此操作。列表现已更新。",
     "dataSource": "数据源",
     "menu": "菜单",
@@ -1895,7 +1897,10 @@
     "referenceAnswer": "参考答案",
     "noReferenceAnswer": "暂无参考答案",
     "viewOnly": "只有发起此盲测的人才能继续。您可以查看目前的评判结果（已完成 {{done}} / {{total}} 题）。",
-    "stoppedHint": "此盲测在完成前已停止：有人点击了中断，或所用的模型被删除。此前的评判结果均已保留。"
+    "stoppedHint": "此盲测在完成前已停止。此前的评判结果均已保留。",
+    "answerFailed": "此模型未能给出回答。",
+    "answersIncomplete": "两个回答都生成后才能评判。请让两个模型重新回答，或中断此盲测。",
+    "askAgain": "重新回答"
   },
   "auth": {
     "username": "用户名",
@@ -1960,7 +1965,7 @@
     "enable": "启用",
     "disableTitle": "停用账号 {{username}}？",
     "disableText": "{{username}} 将立即在所有设备上退出登录，其在所有项目中正在运行的任务都会停止。其项目、API 密钥和令牌会保留。您之后可以重新启用该账号，但已停止的任务不会自动继续。",
-    "disableSelfText": "这是您自己的账号。您将立即在所有设备上退出登录，在所有项目中正在运行的任务都会停止。您的项目、API 密钥和令牌会保留。只有其他管理员才能重新启用该账号。",
+    "disableSelfText": "这是您自己的账号。您将立即在所有设备上退出登录，您在所有项目中正在运行的任务都会停止。您的项目、API 密钥和令牌会保留。只有其他管理员才能重新启用该账号。",
     "disabledDone": "已停用账号 {{username}}",
     "enabledDone": "已启用账号 {{username}}",
     "lastAdmin": "这是最后一位有效的管理员，无法停用。请先添加或启用另一位管理员。",

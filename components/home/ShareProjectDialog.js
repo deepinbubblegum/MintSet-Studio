@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -20,8 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import FormDialog from '@/components/auth/FormDialog';
 import { sendJson } from '@/lib/auth/client';
-
-const byName = (a, b) => (a.username < b.username ? -1 : 1);
+import { newestOnly } from '@/lib/util/newest-only';
 
 /** Where the owner of a project adds people to it and removes them. Mount it to open it. */
 export default function ShareProjectDialog({ project, onClose }) {
@@ -35,12 +34,20 @@ export default function ShareProjectDialog({ project, onClose }) {
   const wasRemoved = useRef(false);
   const url = `/api/projects/${project.id}/members`;
 
-  const loadMembers = useCallback(async () => {
-    setLoadFailed(false);
-    const { status, data } = await sendJson('GET', url);
-    if (status === 200) setMembers(data);
-    else setLoadFailed(true);
-  }, [url]);
+  const loadMembers = useMemo(
+    () =>
+      newestOnly(
+        () => {
+          setLoadFailed(false);
+          return sendJson('GET', url);
+        },
+        ({ status, data }) => {
+          if (status === 200) setMembers(data);
+          else setLoadFailed(true);
+        }
+      ),
+    [url]
+  );
 
   useEffect(() => {
     loadMembers();
@@ -66,7 +73,7 @@ export default function ShareProjectDialog({ project, onClose }) {
     if (status === 409) return setError(t('sharing.alreadyHasAccess'));
     if (status !== 201) return setError(t('auth.requestFailed'));
     form.reset();
-    setMembers(current => current && [...current, data].sort(byName));
+    loadMembers();
     toast.success(t('sharing.added', data), { duration: 4000 });
   };
 

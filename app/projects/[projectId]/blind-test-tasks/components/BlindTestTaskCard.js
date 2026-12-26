@@ -24,6 +24,7 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { winnerOf } from '@/lib/util/blind-test';
 import { alpha, useTheme } from '@mui/material/styles';
 
 const STATUS_MAP = {
@@ -86,7 +87,7 @@ export default function BlindTestTaskCard({ task, onView, onDelete, onInterrupt,
   const modelAPercent = totalScore > 0 ? (modelAScore / totalScore) * 100 : 50;
   const modelBPercent = totalScore > 0 ? (modelBScore / totalScore) * 100 : 50;
 
-  const winner = isCompleted ? (modelAScore > modelBScore ? 'A' : modelBScore > modelAScore ? 'B' : 'Tie') : null;
+  const winner = winnerOf(task.status, modelAScore, modelBScore);
 
   return (
     <Card
@@ -161,7 +162,7 @@ export default function BlindTestTaskCard({ task, onView, onDelete, onInterrupt,
                     {task.modelInfo?.modelA?.providerName}
                   </Typography>
                 </Box>
-                {isCompleted && winner === 'A' && <EmojiEventsIcon color="primary" />}
+                {winner === 'A' && <EmojiEventsIcon color="primary" />}
               </Box>
 
               {/* Center Status/Score */}
@@ -259,7 +260,7 @@ export default function BlindTestTaskCard({ task, onView, onDelete, onInterrupt,
                     {task.modelInfo?.modelB?.providerName}
                   </Typography>
                 </Box>
-                {isCompleted && winner === 'B' && <EmojiEventsIcon color="secondary" />}
+                {winner === 'B' && <EmojiEventsIcon color="secondary" />}
               </Box>
             </Box>
           </Grid>

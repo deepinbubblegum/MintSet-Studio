@@ -140,7 +140,7 @@ export default function BlindTestDetailPage() {
               {t('blindTest.stoppedHint')}
             </Alert>
           )}
-          <ResultSummary stats={stats} modelInfo={task.modelInfo || '{}'} />
+          <ResultSummary status={task.status} stats={stats} modelInfo={task.modelInfo || '{}'} />
           <ResultDetailList task={task} />
         </Box>
         {interruptConfirmation}
@@ -150,7 +150,10 @@ export default function BlindTestDetailPage() {
 
   // 盲测进行中页面
   return (
-    <Container maxWidth="xl" sx={{ py: 3, height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column' }}>
+    <Container
+      maxWidth="xl"
+      sx={{ py: 3, height: { md: 'calc(100vh - 64px)' }, display: 'flex', flexDirection: 'column' }}
+    >
       <BlindTestHeader title={t('blindTest.inProgress', '盲测进行中')} onBack={handleBack} actions={interruptButton} />
 
       {error && (

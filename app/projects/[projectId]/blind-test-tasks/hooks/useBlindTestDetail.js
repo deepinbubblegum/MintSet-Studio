@@ -85,8 +85,8 @@ export default function useBlindTestDetail(projectId, taskId) {
       setAnswersLoading(true);
       setError('');
       setCurrentQuestion(null);
-      setLeftAnswer({ fullContent: '', content: '', thinking: '', isThinking: false, duration: 0, error: null });
-      setRightAnswer({ fullContent: '', content: '', thinking: '', isThinking: false, duration: 0, error: null });
+      setLeftAnswer({ fullContent: '', content: '', thinking: '', isThinking: false, duration: 0, failed: false });
+      setRightAnswer({ fullContent: '', content: '', thinking: '', isThinking: false, duration: 0, failed: false });
 
       // 1. 先获取题目信息
       const questionRes = await fetch(`/api/projects/${projectId}/blind-test-tasks/${taskId}/question`, {
@@ -154,7 +154,7 @@ export default function useBlindTestDetail(projectId, taskId) {
           const modelDuration = Date.now() - modelStartTime;
           setAnswer(prev => ({
             ...prev,
-            error: err.message,
+            failed: true,
             duration: modelDuration
           }));
           setStreaming(false);

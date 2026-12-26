@@ -260,6 +260,8 @@
     "multiTurnGenerated": "Conjunto de dados de diálogo de múltiplas rodadas gerado com sucesso!"
   },
   "common": {
+    "pageNotFound": "Página não encontrada",
+    "pageNotFoundText": "Esta página não existe ou você não tem acesso a ela.",
     "itemsGone": "A operação não foi realizada porque alguns dos itens escolhidos não existem mais. A lista já está atualizada.",
     "dataSource": "Fonte de Dados",
     "menu": "Menu",
@@ -1872,7 +1874,10 @@
     "referenceAnswer": "Resposta de referência",
     "noReferenceAnswer": "Sem resposta de referência",
     "viewOnly": "Só quem iniciou este teste pode continuá-lo. Você pode ver os votos até agora ({{done}} de {{total}} perguntas).",
-    "stoppedHint": "Este teste foi interrompido antes do fim: alguém o interrompeu ou um dos modelos foi excluído. Os votos anteriores foram mantidos."
+    "stoppedHint": "Este teste foi interrompido antes do fim. Os votos anteriores foram mantidos.",
+    "answerFailed": "Este modelo não respondeu.",
+    "answersIncomplete": "Você só pode votar quando houver as duas respostas. Pergunte de novo aos dois modelos ou interrompa o teste.",
+    "askAgain": "Perguntar de novo"
   },
   "auth": {
     "username": "Nome de usuário",
@@ -1936,7 +1941,7 @@
     "disable": "Desativar",
     "enable": "Ativar",
     "disableTitle": "Desativar a conta {{username}}?",
-    "disableText": "{{username}} será desconectado de todos os dispositivos, e todas as suas tarefas em andamento serão interrompidas em todos os projetos. Os projetos, as chaves de API e os tokens serão mantidos. Você pode ativar a conta novamente depois, mas as tarefas interrompidas não continuam sozinhas.",
+    "disableText": "{{username}} será desconectado de todos os dispositivos, e todas as tarefas dessa pessoa em andamento serão interrompidas em todos os projetos. Os projetos, as chaves de API e os tokens serão mantidos. Você pode ativar a conta novamente depois, mas as tarefas interrompidas não continuam sozinhas.",
     "disableSelfText": "Esta é a sua própria conta. Você será desconectado imediatamente, e todas as suas tarefas em andamento serão interrompidas em todos os projetos. Seus projetos, chaves de API e tokens serão mantidos. Só outro administrador poderá ativar a conta novamente.",
     "disabledDone": "Conta {{username}} desativada",
     "enabledDone": "Conta {{username}} ativada",

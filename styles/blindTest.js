@@ -37,14 +37,16 @@ export const blindTestStyles = theme => ({
   answersContainer: {
     display: 'flex',
     gap: 3,
-    flex: 1,
+    // On a phone the page scrolls, so that the vote bar cannot squeeze the answers
+    flex: { xs: 'none', md: 1 },
+    height: { xs: '50vh', md: 'auto' },
     minHeight: 0, // 关键：允许 flex 子项收缩
     mt: 2
   },
 
   // 单个回答卡片
   answerPaper: {
-    width: 'calc(50% - 12px)',
+    width: '50%',
     display: 'flex',
     flexDirection: 'column',
     height: '100%',
@@ -65,7 +67,7 @@ export const blindTestStyles = theme => ({
   answerContent: {
     flex: 1,
     overflow: 'auto',
-    p: 3,
+    p: { xs: 1.5, md: 3 },
     // 增加滚动条美化
     '&::-webkit-scrollbar': {
       width: '8px'
@@ -95,7 +97,7 @@ export const blindTestStyles = theme => ({
     borderRadius: 4,
     mx: 'auto',
     width: 'fit-content',
-    minWidth: 800,
+    minWidth: { md: 800 },
     mt: 'auto',
     bgcolor: alpha(theme.palette.background.paper, 0.8),
     backdropFilter: 'blur(20px)',
@@ -104,11 +106,12 @@ export const blindTestStyles = theme => ({
   },
   voteButtons: {
     display: 'flex',
+    flexWrap: { xs: 'wrap', md: 'nowrap' },
     justifyContent: 'center',
-    gap: 2
+    gap: { xs: 1, md: 2 }
   },
   voteBtn: {
-    flex: 1,
+    flex: { xs: '1 1 40%', md: 1 },
     py: 1.2,
     borderRadius: 3,
     fontWeight: 600,

@@ -114,13 +114,16 @@ describe('an app with accounts', () => {
         const { status, json } = await person.send(method, url);
         assert.deepEqual([status, json], [404, { error: 'Not found' }], `${method} ${url}`);
       }
-      for (const id of [project, 'missing']) {
+      const pages = [];
+      for (const id of [project, 'x'.repeat(project.length)]) {
         const page = await person.send('GET', `/projects/${id}/tasks`);
         assert.equal(page.status, 404);
         assert.equal(page.headers.location, undefined);
         assert.match(page.headers['content-type'], /html/);
         assert.doesNotMatch(page.text, /Private name/);
+        pages.push(page.text.replaceAll(id, 'ID'));
       }
+      assert.equal(pages[0], pages[1]);
     }
     assert.ok(await app.db.projects.findUnique({ where: { id: project } }));
   });

@@ -2,9 +2,9 @@ import { Box, Paper, Typography, Card, CardContent, Chip, Grid, Avatar } from '@
 import { useTheme, alpha } from '@mui/material/styles';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import { useTranslation } from 'react-i18next';
-import { blindTestStyles } from '@/styles/blindTest';
+import { winnerOf } from '@/lib/util/blind-test';
 
-export default function ResultSummary({ stats, modelInfo }) {
+export default function ResultSummary({ status, stats, modelInfo }) {
   const { t } = useTranslation();
   const theme = useTheme();
 
@@ -14,7 +14,7 @@ export default function ResultSummary({ stats, modelInfo }) {
   const modelAPercent = totalScore > 0 ? (stats.modelAScore / totalScore) * 100 : 50;
   const modelBPercent = totalScore > 0 ? (stats.modelBScore / totalScore) * 100 : 50;
 
-  const winner = stats.modelAScore > stats.modelBScore ? 'A' : stats.modelBScore > stats.modelAScore ? 'B' : 'tie';
+  const winner = winnerOf(status, stats.modelAScore, stats.modelBScore);
 
   return (
     <Paper
@@ -65,7 +65,7 @@ export default function ResultSummary({ stats, modelInfo }) {
                   boxShadow: 2
                 }}
               >
-                WINNER
+                {t('blindTest.winner')}
               </Box>
             )}
             <CardContent sx={{ textAlign: 'center', p: 3 }}>
@@ -160,7 +160,7 @@ export default function ResultSummary({ stats, modelInfo }) {
                   boxShadow: 2
                 }}
               >
-                WINNER
+                {t('blindTest.winner')}
               </Box>
             )}
             <CardContent sx={{ textAlign: 'center', p: 3 }}>

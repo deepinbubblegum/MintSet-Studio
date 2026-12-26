@@ -310,6 +310,8 @@
     }
   },
   "common": {
+    "pageNotFound": "Pagina non trovata",
+    "pageNotFoundText": "Questa pagina non esiste oppure non hai accesso.",
     "itemsGone": "L'operazione non è stata eseguita perché alcuni degli elementi scelti non esistono più. L'elenco ora è aggiornato.",
     "dataSource": "Origine dati",
     "all": "Tutto",
@@ -1537,7 +1539,10 @@
     "referenceAnswer": "Risposta di riferimento",
     "noReferenceAnswer": "Nessuna risposta di riferimento",
     "viewOnly": "Solo chi ha avviato questo test può continuarlo. Puoi vedere i voti espressi finora ({{done}} domande su {{total}}).",
-    "stoppedHint": "Questo test è stato interrotto prima della fine: qualcuno lo ha fermato oppure uno dei modelli è stato eliminato. I voti precedenti sono conservati."
+    "stoppedHint": "Questo test è stato interrotto prima della fine. I voti precedenti sono conservati.",
+    "answerFailed": "Questo modello non ha risposto.",
+    "answersIncomplete": "Puoi votare solo quando ci sono entrambe le risposte. Chiedi di nuovo a entrambi i modelli oppure ferma il test.",
+    "askAgain": "Chiedi di nuovo"
   },
   "sharing": {
     "menu": "Menu del progetto {{name}}",

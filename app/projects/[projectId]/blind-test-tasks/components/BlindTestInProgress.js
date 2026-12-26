@@ -31,8 +31,20 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import 'github-markdown-css/github-markdown-light.css';
 import { blindTestStyles } from '@/styles/blindTest';
+import { hasAnswer } from '@/lib/util/blind-test';
 
-function AnswerBox({ title, modelLabel, answer, streaming, showThinking, setShowThinking, scrollRef, styles, theme }) {
+function AnswerBox({
+  title,
+  modelLabel,
+  answer,
+  failed,
+  streaming,
+  showThinking,
+  setShowThinking,
+  scrollRef,
+  styles,
+  theme
+}) {
   const { t } = useTranslation();
   const isLeft = modelLabel === 'A';
   const avatarColor = isLeft ? 'primary.main' : 'secondary.main';
@@ -85,10 +97,10 @@ function AnswerBox({ title, modelLabel, answer, streaming, showThinking, setShow
         )}
       </Box>
 
-      {answer?.error ? (
+      {failed ? (
         <Box sx={{ p: 2 }}>
           <Alert severity="error" variant="outlined">
-            {answer.error}
+            {t('blindTest.answerFailed')}
           </Alert>
         </Box>
       ) : (
@@ -222,7 +234,9 @@ export default function BlindTestInProgress({
     }
   }, [rightAnswer?.content, rightAnswer?.thinking, streamingB]);
 
-  const cannotVote = voting || streamingA || streamingB || answersLoading;
+  const isBusy = voting || streamingA || streamingB || answersLoading;
+  const isIncomplete = !isBusy && !(hasAnswer(leftAnswer) && hasAnswer(rightAnswer));
+  const cannotVote = isBusy || isIncomplete;
   const progress = task ? (task.completedCount / task.totalCount) * 100 : 0;
 
   if (answersLoading && !currentQuestion) {
@@ -262,7 +276,7 @@ export default function BlindTestInProgress({
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, height: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, height: { md: '100%' } }}>
       {/* 顶部进度和问题 */}
       <Paper
         elevation={0}
@@ -302,11 +316,12 @@ export default function BlindTestInProgress({
       </Paper>
 
       {/* 回答区域 */}
-      <Box sx={{ ...styles.answersContainer, gap: 3 }}>
+      <Box sx={{ ...styles.answersContainer, gap: { xs: 1, md: 3 } }}>
         <AnswerBox
           title={t('blindTest.answerA', '回答 A')}
           modelLabel="A"
           answer={leftAnswer}
+          failed={leftAnswer?.failed || (isIncomplete && !hasAnswer(leftAnswer))}
           streaming={streamingA}
           showThinking={showThinkingLeft}
           setShowThinking={setShowThinkingLeft}
@@ -318,6 +333,7 @@ export default function BlindTestInProgress({
           title={t('blindTest.answerB', '回答 B')}
           modelLabel="B"
           answer={rightAnswer}
+          failed={rightAnswer?.failed || (isIncomplete && !hasAnswer(rightAnswer))}
           streaming={streamingB}
           showThinking={showThinkingRight}
           setShowThinking={setShowThinkingRight}
@@ -326,6 +342,20 @@ export default function BlindTestInProgress({
           theme={theme}
         />
       </Box>
+
+      {isIncomplete && (
+        <Alert
+          severity="warning"
+          sx={{ flexWrap: 'wrap' }}
+          action={
+            <Button color="inherit" size="small" startIcon={<RefreshIcon />} onClick={onReload}>
+              {t('blindTest.askAgain')}
+            </Button>
+          }
+        >
+          {t('blindTest.answersIncomplete')}
+        </Alert>
+      )}
 
       {/* 底部投票区域 */}
       <Paper
@@ -338,7 +368,6 @@ export default function BlindTestInProgress({
           bgcolor: alpha(theme.palette.background.paper, 0.9),
           backdropFilter: 'blur(20px)',
           width: 'fit-content',
-          minWidth: 800,
           mx: 'auto'
         }}
       >

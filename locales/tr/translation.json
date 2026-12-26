@@ -270,6 +270,8 @@
     "searchTargetTag": "Etiket"
   },
   "common": {
+    "pageNotFound": "Sayfa bulunamadı",
+    "pageNotFoundText": "Bu sayfa yok veya sayfaya erişiminiz yok.",
     "itemsGone": "Seçilen öğelerden bazıları artık mevcut olmadığı için işlem yapılmadı. Liste artık güncel.",
     "dataSource": "Veri Kaynağı",
     "menu": "Menü",
@@ -1948,7 +1950,10 @@
     "referenceAnswer": "Referans yanıt",
     "noReferenceAnswer": "Referans yanıt yok",
     "viewOnly": "Bu teste yalnızca onu başlatan kişi devam edebilir. Şu ana kadarki oyları görebilirsiniz ({{done}} / {{total}} soru).",
-    "stoppedHint": "Bu test bitmeden durduruldu: biri testi durdurdu veya kullanılan modellerden biri silindi. Önceki oylar korunur."
+    "stoppedHint": "Bu test bitmeden durduruldu. Önceki oylar korunur.",
+    "answerFailed": "Bu model yanıt veremedi.",
+    "answersIncomplete": "Oy vermek için iki yanıt da gerekir. İki modele de yeniden sorun veya testi durdurun.",
+    "askAgain": "Yeniden sor"
   },
   "auth": {
     "username": "Kullanıcı adı",

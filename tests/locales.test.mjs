@@ -59,3 +59,13 @@ test('every language has every text about keys and models', () => {
       assert.ok(models[key] && texts.models[key]?.trim(), `${language} ${key}`);
   }
 });
+
+test('every language has the texts of a blind test and of the "not found" page', () => {
+  for (const language of languages) {
+    const { blindTest, common, projects } = read(language);
+    for (const key of ['winner', 'viewOnly', 'stoppedHint', 'answerFailed', 'answersIncomplete', 'askAgain'])
+      assert.ok(blindTest[key]?.trim(), `${language} ${key}`);
+    for (const key of ['pageNotFound', 'pageNotFoundText']) assert.ok(common[key]?.trim(), `${language} ${key}`);
+    assert.ok(projects.backToHome?.trim(), language);
+  }
+});
