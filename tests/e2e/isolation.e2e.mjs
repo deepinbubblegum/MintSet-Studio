@@ -326,6 +326,16 @@ const ROWS = {
     finds: true,
     request: ids => ({ json: { format: 'json', selectedIds: [ids.question] } })
   },
+  [`GET ${P}/questions/duplicates`]: {
+    finds: true,
+    setup: async ids => {
+      const { id, createAt, updateAt, ...question } = await app.db.questions.findUnique({
+        where: { id: ids.question }
+      });
+      await app.db.questions.create({ data: question });
+    },
+    request: () => ({ query: { includeImages: true } })
+  },
   [`GET ${P}/questions/templates`]: { finds: true, request: () => ({}) },
   [`POST ${P}/questions/templates`]: {
     request: () => ({ json: { question: 'New', sourceType: 'text', answerType: 'text', autoGenerate: true } })

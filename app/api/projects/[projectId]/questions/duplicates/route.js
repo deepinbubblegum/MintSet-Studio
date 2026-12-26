@@ -9,7 +9,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, context) => {
   try {
     const { projectId } = await context.params;
     const { searchParams } = new URL(request.url);
-    const threshold = parseThreshold(searchParams.get('threshold'), 0.75);
+    const threshold = parseThreshold(searchParams.get('threshold'));
     const includeImages = searchParams.get('includeImages') === 'true';
 
     const where = {
@@ -26,7 +26,9 @@ export const GET = withAuth({ scope: 'project' }, async (request, context) => {
         question: true,
         label: true,
         answered: true,
+        chunkId: true,
         imageId: true,
+        templateId: true,
         createAt: true,
         chunk: {
           select: {
@@ -38,7 +40,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, context) => {
     });
 
     const questions = rows.map(withOwnChunk);
-    const result = findDuplicateGroups(questions, { threshold });
+    const result = await findDuplicateGroups(questions, { threshold });
     return NextResponse.json(result);
   } catch (error) {
     console.error('Failed to find duplicate questions:', String(error));
