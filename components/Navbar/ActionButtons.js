@@ -12,6 +12,7 @@ import LanguageSwitcher from '../LanguageSwitcher';
 import UpdateChecker from '../UpdateChecker';
 import TaskIcon from '../TaskIcon';
 import ModelSelect from '../ModelSelect';
+import AccountMenu from '../auth/AccountMenu';
 import * as styles from './styles';
 
 /**
@@ -107,6 +108,8 @@ export default function ActionButtons({
       <Box sx={{ display: { xs: 'none', xl: 'flex' } }}>
         <UpdateChecker />
       </Box>
+
+      <AccountMenu theme={theme} />
     </Box>
   );
 }

@@ -40,4 +40,20 @@ async function verifyPassword(password, hash) {
   return false;
 }
 
-module.exports = { hashPassword, verifyPassword };
+/**
+ * Sets a new password and ends every session of the account.
+ * @param {import('@prisma/client').PrismaClient} db
+ * @param {string} userId
+ * @param {string} [password] a random one by default
+ * @returns {Promise<string>} the new password
+ */
+async function resetPassword(db, userId, password = randomBytes(12).toString('base64url')) {
+  const passwordHash = await hashPassword(password);
+  await db.$transaction([
+    db.users.update({ where: { id: userId }, data: { passwordHash } }),
+    db.sessions.deleteMany({ where: { userId } })
+  ]);
+  return password;
+}
+
+module.exports = { hashPassword, resetPassword, verifyPassword };

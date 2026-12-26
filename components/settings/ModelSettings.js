@@ -237,7 +237,7 @@ export default function ModelSettings({ projectId }) {
 
       return res.data;
     } catch (err) {
-      if (err.response && err.response.status === 401) {
+      if (err.response && err.response.status === 403) {
         toast.error('API Key Invalid');
       } else {
         toast.error('Get Model List Error');

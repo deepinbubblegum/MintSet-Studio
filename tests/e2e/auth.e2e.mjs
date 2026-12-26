@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import { loginTarget } from '@/lib/auth/client';
+import { safeRedirect } from '@/lib/auth/validation';
 import { PASSWORD, root, send, startApp, startBareNext } from './harness.mjs';
 
 const apiRoot = path.join(root, 'app/api');
@@ -86,8 +88,9 @@ describe('an app with accounts', () => {
     const [chunk] = fs.readdirSync(path.join(root, '.next/static/chunks')).filter(file => file.endsWith('.js'));
     for (const url of ['/imgs/logo.ico', `/_next/static/chunks/${chunk}`])
       assert.equal((await app.send('GET', url)).status, 200, url);
+    assert.equal((await app.send('GET', '/login')).status, 200);
     // Nothing to show there, but no login either
-    for (const url of ['/login', '/favicon.ico']) assert.notEqual((await app.send('GET', url)).status, 307, url);
+    assert.notEqual((await app.send('GET', '/favicon.ico')).status, 307);
   });
 
   test('the image optimizer is off, also for public images', async () => {
@@ -415,6 +418,27 @@ describe('an app with accounts', () => {
     assert.equal(await app.db.sessions.count({ where: { userId: old.user.id } }), 0);
   });
 
+  test('a session that ends while editing leads to the login and back to the same page', async () => {
+    const person = await app.login('user-a');
+    const page = `/projects/${project}/settings?tab=1`;
+    const save = client => client.send('PUT', `/api/projects/${project}`, { json: { name: 'Edited' } });
+    assert.equal((await person.send('GET', page)).status, 200);
+    await app.db.sessions.deleteMany({ where: { userId: a.user.id } });
+
+    const refused = await save(person);
+    assert.equal(refused.status, 401);
+    assert.equal((await app.db.projects.findUnique({ where: { id: project } })).name, 'Private name');
+    const target = loginTarget({ status: refused.status, url: '/api/projects' }, new URL(page, app.baseUrl));
+    const login = await app.send('GET', target);
+    assert.equal(login.status, 200);
+    assert.match(login.headers['content-type'], /html/);
+
+    a = await app.login('user-a');
+    const back = safeRedirect(new URL(target, app.baseUrl).searchParams.get('redirect'));
+    assert.equal(back, page);
+    assert.equal((await a.send('GET', back)).status, 200);
+  });
+
   test('the setup is closed', async () => {
     assert.equal((await app.send('GET', '/setup')).headers.location, '/');
     const json = { token: 'x'.repeat(64), username: 'intruder', password: PASSWORD };
@@ -445,7 +469,7 @@ test('first start: the setup token from the log creates one admin, who owns what
     const [, token] = app.output().match(/setup token: ([0-9a-f]{64})/);
     for (const url of ['/', '/login', '/projects/old', '/monitoring?x=1'])
       assert.equal((await app.send('GET', url)).headers.location, '/setup', url);
-    assert.equal((await app.send('GET', '/setup')).headers.location, undefined);
+    assert.equal((await app.send('GET', '/setup')).status, 200);
     assert.equal((await app.send('GET', '/api/projects')).status, 401);
 
     // TRUST_PROXY is off, so claiming another address does not give more attempts

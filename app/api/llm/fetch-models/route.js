@@ -62,7 +62,8 @@ export async function POST(request) {
     // Handle known error shapes
     if (error.response) {
       if (error.response.status === 401) {
-        return NextResponse.json({ error: 'Invalid API key' }, { status: 401 });
+        // Not 401, which means that the session ended
+        return NextResponse.json({ error: 'Invalid API key' }, { status: 403 });
       }
       return NextResponse.json(
         { error: `Failed to fetch model list: ${error.response.statusText}` },

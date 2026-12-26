@@ -1,8 +1,69 @@
-const { Menu, dialog, shell, app } = require('electron');
+const { Menu, clipboard, dialog, shell, app } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { getAppVersion } = require('../util');
+const { resetPassword } = require('./password.cjs');
+const { startedServer } = require('./server');
+
+/**
+ * Gives an admin a random new password, for people who cannot log in any more.
+ * @param {BrowserWindow} mainWindow
+ */
+async function resetAdminPassword(mainWindow) {
+  const title = 'Reset Admin Password';
+  if (!startedServer()) {
+    await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title,
+      message: 'This app has not started the server that this window shows.',
+      detail: 'Reset the password where it was started: npm run reset-password -- <username>'
+    });
+    return;
+  }
+
+  // Not at the top: the database address is only known after startup
+  const { PrismaClient } = require('@prisma/client');
+  const db = new PrismaClient();
+  try {
+    const admins = await db.users.findMany({
+      where: { role: 'admin', disabled: false },
+      orderBy: { username: 'asc' }
+    });
+    if (admins.length === 0) {
+      await dialog.showMessageBox(mainWindow, { type: 'info', title, message: 'There is no admin account yet.' });
+      return;
+    }
+    // shortcut: one button per admin, use a window with a list once people have more than a handful
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      title,
+      message: 'Which admin needs a new password?',
+      detail: 'That account gets a random password and is logged out everywhere.',
+      buttons: ['Cancel', ...admins.map(admin => admin.username)],
+      defaultId: 0,
+      cancelId: 0
+    });
+    const admin = admins[response - 1];
+    if (!admin) return;
+
+    const password = await resetPassword(db, admin.id);
+    const shown = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title,
+      message: `"${admin.username}" has a new password`,
+      detail: `${password}\n\nIt is not shown again. Log in with it, then change it in the account menu.`,
+      buttons: ['OK', 'Copy Password'],
+      cancelId: 0
+    });
+    if (shown.response === 1) clipboard.writeText(password);
+  } catch (error) {
+    global.appLog(`Failed to reset the admin password: ${error.message}`, 'error');
+    dialog.showErrorBox('Failed to reset the admin password', error.message);
+  } finally {
+    await db.$disconnect();
+  }
+}
 
 /**
  * 创建应用菜单
@@ -94,6 +155,7 @@ function createMenu(mainWindow, clearCache) {
             shell.openPath(dataDir);
           }
         },
+        { label: 'Reset Admin Password', click: () => resetAdminPassword(mainWindow) },
         {
           label: 'Clear Cache',
           click: async () => {
@@ -132,5 +194,6 @@ function createMenu(mainWindow, clearCache) {
 }
 
 module.exports = {
-  createMenu
+  createMenu,
+  resetAdminPassword
 };

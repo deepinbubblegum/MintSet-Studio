@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
 const require = createRequire(import.meta.url);
@@ -25,8 +28,10 @@ afterEach(() => {
 
 // electron/modules/server.js only needs `dialog`, and the package may have no binary here
 const electronPath = require.resolve('electron');
-require.cache[electronPath] = { id: electronPath, filename: electronPath, loaded: true, exports: {} };
-const { checkPort } = require('../electron/modules/server.js');
+const dialogs = [];
+const dialog = { showErrorBox: (title, text) => dialogs.push(`${title}: ${text}`) };
+require.cache[electronPath] = { id: electronPath, filename: electronPath, loaded: true, exports: { dialog } };
+const { attachToServer, checkPort, startNextServer, startedServer } = require('../electron/modules/server.js');
 
 const track = item => {
   open.push(item);
@@ -291,6 +296,88 @@ test('the setup token is printed only while there is no account', async t => {
   assert.match(output(log), new RegExp(process.env.SETUP_TOKEN));
   assert.ok(!output(log).includes(process.env.INTERNAL_AUTH_SECRET));
   assert.equal(seen.calls.length, 1);
+});
+
+/** An Electron app whose files go to a throwaway folder. */
+function electronApp(t) {
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-electron-'));
+  // startNextServer replaces both for good
+  const { log, error } = console;
+  t.after(() => {
+    Object.assign(console, { log, error });
+    fs.rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  });
+  const app = { quits: 0, getPath: () => userData, quit: () => app.quits++ };
+  app.logs = () =>
+    fs.readdirSync(path.join(userData, 'logs')).map(f => fs.readFileSync(path.join(userData, 'logs', f), 'utf8'));
+  return app;
+}
+
+/** Another program on a port of its own; `answer` handles its requests. */
+async function otherProgram(answer) {
+  const server = track(http.createServer(answer));
+  server.listen(0);
+  await once(server, 'listening');
+  return server.address().port;
+}
+const easyDataset = (req, res) => {
+  const isMe = req.method === 'GET' && req.url === '/api/auth/me';
+  res.writeHead(isMe ? 401 : 404, { 'content-type': 'application/json' });
+  res.end(JSON.stringify({ error: isMe ? 'Not logged in' : 'Not found' }));
+};
+
+test('Electron attaches to a running Easy Dataset, and to nothing else', async t => {
+  t.mock.method(console, 'log', () => {});
+  const app = electronApp(t);
+  const port = await otherProgram(easyDataset);
+  assert.equal(await startNextServer(port, app), `http://localhost:${port}`);
+  assert.equal(startedServer(), false);
+  assert.deepEqual([dialogs, app.quits], [[], 0]);
+
+  for (const answer of [
+    (req, res) => res.end('hello'),
+    (req, res) => res.writeHead(401).end(),
+    (req, res) => res.writeHead(401).end('{"error":"Unauthorized"}'),
+    (req, res) => res.writeHead(401).end('null'),
+    (req, res) => res.writeHead(302, { location: `http://localhost:${port}/api/auth/me` }).end(),
+    (req, res) => res.destroy()
+  ]) {
+    const other = await otherProgram(answer);
+    assert.equal(await startNextServer(other, app), '');
+    assert.match(dialogs.pop(), new RegExp(`Port ${other} `));
+  }
+  assert.equal(app.quits, 6);
+
+  // One that accepts and never answers
+  assert.equal(await attachToServer(await otherProgram(() => {}), app, 100), '');
+  assert.equal(dialogs.splice(0).length, 1);
+});
+
+test('Electron hands the setup token to the window and keeps it out of the log', async t => {
+  t.mock.method(console, 'log', () => {});
+  const app = electronApp(t);
+  fakeNext(readyApp(), { '/api/internal/auth-check': setup });
+  // The server that startNextServer opens is only reachable through this
+  t.mock.method(
+    http,
+    'createServer',
+    (
+      createServer =>
+      (...args) =>
+        track(createServer(...args))
+    )(http.createServer)
+  );
+  let port = await freePort();
+  assert.equal(await startNextServer(port, app), `http://localhost:${port}/setup#token=${process.env.SETUP_TOKEN}`);
+  assert.equal(startedServer(), true);
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const logs = app.logs().join();
+  assert.match(logs, /启动 Next\.js/);
+  assert.ok(!logs.includes(process.env.SETUP_TOKEN));
+
+  fakeNext(readyApp());
+  port = await freePort();
+  assert.equal(await startNextServer(port, app), `http://localhost:${port}`);
 });
 
 test('ADMIN_USERNAME and ADMIN_PASSWORD create the first admin, and are ignored once an account exists', async t => {

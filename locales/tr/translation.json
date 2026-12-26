@@ -1928,5 +1928,32 @@
     "detailResults": "Detaylı Sonuçlar",
     "left": "Sol",
     "right": "Sağ"
+  },
+  "auth": {
+    "username": "Kullanıcı adı",
+    "password": "Şifre",
+    "logIn": "Giriş yap",
+    "wrongLogin": "Kullanıcı adı veya şifre hatalı",
+    "tooManyAttempts": "Çok fazla deneme yapıldı. 1-5 dakika bekleyip tekrar deneyin.",
+    "requestFailed": "Bir hata oluştu. Lütfen tekrar deneyin.",
+    "setupTitle": "Yönetici hesabı oluştur",
+    "setupDescription": "Henüz hesap yok. Buradaki mevcut tüm projeler yönetici hesabına ait olacak.",
+    "setupToken": "Kurulum kodu",
+    "setupTokenHelp": "Kod, uygulama başlarken gösterilen günlükte yer alır. Masaüstü uygulaması kodu kendisi doldurur: alan boşsa uygulamayı kapatıp yeniden açın.",
+    "usernameRule": "3-32 karakter: a-z, 0-9, \".\", \"_\" veya \"-\"; harf ya da rakamla başlamalı",
+    "passwordRule": "8-128 karakter",
+    "confirmPassword": "Şifreyi onayla",
+    "passwordMismatch": "İki şifre aynı değil",
+    "createAdmin": "Hesap oluştur",
+    "wrongSetupToken": "Kurulum kodu hatalı. Uygulama her açılışta yeni bir kod oluşturur.",
+    "alreadySetUp": "Zaten bir yönetici hesabı var. Giriş yapmak için sayfayı yenileyin.",
+    "account": "Hesap",
+    "changePassword": "Şifreyi değiştir",
+    "currentPassword": "Mevcut şifre",
+    "newPassword": "Yeni şifre",
+    "wrongCurrentPassword": "Mevcut şifre hatalı",
+    "passwordChanged": "Şifre değiştirildi. Diğer cihazlardaki oturumlar kapatıldı.",
+    "logOut": "Çıkış yap",
+    "logOutFailed": "Çıkış yapılamadı. Lütfen tekrar deneyin."
   }
 }

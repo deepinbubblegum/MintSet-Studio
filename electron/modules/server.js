@@ -58,6 +58,36 @@ async function checkPort(port) {
   return false; // 端口未被占用
 }
 
+let started = false;
+
+/** Whether this app started the server that its window shows; otherwise that server has another database. */
+const startedServer = () => started;
+
+/**
+ * Finds the Easy Dataset that already runs on the port, such as the dev server of `npm run electron-dev`.
+ * When something else answers there, shows an error and closes the app.
+ * @param {number} port
+ * @param {Object} app Electron app 对象
+ * @param {number} [timeout] milliseconds; a dev server may have to compile its answer first
+ * @returns {Promise<string>} its address, or "" when there is none
+ */
+async function attachToServer(port, app, timeout = 30000) {
+  const url = `http://localhost:${port}`;
+  try {
+    const response = await fetch(`${url}/api/auth/me`, { redirect: 'manual', signal: AbortSignal.timeout(timeout) });
+    // Only Easy Dataset answers a visitor without a session in these words
+    if (response.status === 401 && (await response.json()).error === 'Not logged in') return url;
+  } catch {
+    // No answer, or no JSON
+  }
+  dialog.showErrorBox(
+    'Easy Dataset could not start',
+    `Port ${port} does not lead to Easy Dataset. Another program, or an older version of Easy Dataset, may be using it. Close that program, then open Easy Dataset again.`
+  );
+  app.quit();
+  return '';
+}
+
 /**
  * 启动 Next.js 服务
  * @param {number} port 端口号
@@ -99,19 +129,23 @@ async function startNextServer(port, app) {
   const isPortBusy = await checkPort(port);
   if (isPortBusy) {
     console.log(`端口 ${port} 已被占用，尝试直接连接...`);
-    return `http://localhost:${port}`;
+    return attachToServer(port, app);
   }
 
   console.log(`启动 Next.js 服务，端口: ${port}`);
 
   try {
-    const server = await startServer({ dev: false, port });
+    let setupToken;
+    // console.log goes to the log file, where the token must not be
+    const server = await startServer({ dev: false, port, onSetupToken: token => (setupToken = token) });
+    started = true;
 
     // 记录请求日志
     server.prependListener('request', req => console.log(`[Request] ${req.method} ${req.url}`));
 
     console.log('服务已启动，正在打开应用...');
-    return `http://localhost:${port}`;
+    // Browsers do not send the part after "#"
+    return `http://localhost:${port}${setupToken ? `/setup#token=${setupToken}` : ''}`;
   } catch (error) {
     console.error('启动服务失败:', error);
     dialog.showErrorBox('启动失败', `无法启动 Next.js 服务: ${error.message}`);
@@ -121,6 +155,8 @@ async function startNextServer(port, app) {
 }
 
 module.exports = {
+  attachToServer,
   checkPort,
-  startNextServer
+  startNextServer,
+  startedServer
 };

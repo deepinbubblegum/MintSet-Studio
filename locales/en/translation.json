@@ -1919,5 +1919,32 @@
     "detailResults": "Detailed Results",
     "left": "Left",
     "right": "Right"
+  },
+  "auth": {
+    "username": "Username",
+    "password": "Password",
+    "logIn": "Log in",
+    "wrongLogin": "Wrong username or password",
+    "tooManyAttempts": "Too many attempts. Wait 1 to 5 minutes, then try again.",
+    "requestFailed": "Something went wrong. Please try again.",
+    "setupTitle": "Create the admin account",
+    "setupDescription": "There is no account yet. The admin account will own every project that is already here.",
+    "setupToken": "Setup token",
+    "setupTokenHelp": "It is in the log that the app prints when it starts. The desktop app fills it in for you: if the box is empty, close the app and open it again.",
+    "usernameRule": "3 to 32 characters: a-z, 0-9, \".\", \"_\" or \"-\", starting with a letter or number",
+    "passwordRule": "8 to 128 characters",
+    "confirmPassword": "Confirm password",
+    "passwordMismatch": "The two passwords are not the same",
+    "createAdmin": "Create account",
+    "wrongSetupToken": "Wrong setup token. The app makes a new one each time it starts.",
+    "alreadySetUp": "An admin account already exists. Reload the page to log in.",
+    "account": "Account",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "wrongCurrentPassword": "The current password is wrong",
+    "passwordChanged": "Password changed. Other devices are logged out.",
+    "logOut": "Log out",
+    "logOutFailed": "Could not log out. Please try again."
   }
 }

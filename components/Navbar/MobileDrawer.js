@@ -35,6 +35,7 @@ import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import UpdateChecker from '../UpdateChecker';
+import AccountMenu from '../auth/AccountMenu';
 import * as styles from './styles';
 
 /**
@@ -354,6 +355,7 @@ export default function MobileDrawer({
 
         {/* Utilities Section */}
         <Box sx={styles.getDrawerUtilitiesStyles(theme)}>
+          <AccountMenu theme={theme} inDrawer />
           <ListItem disablePadding sx={{ mb: 0.5 }}>
             <ListItemButton
               component="a"

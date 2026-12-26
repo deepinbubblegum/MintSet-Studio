@@ -1873,5 +1873,32 @@
     "detailResults": "详细结果",
     "left": "左",
     "right": "右"
+  },
+  "auth": {
+    "username": "用户名",
+    "password": "密码",
+    "logIn": "登录",
+    "wrongLogin": "用户名或密码错误",
+    "tooManyAttempts": "尝试次数过多，请等待 1 到 5 分钟后重试",
+    "requestFailed": "出错了，请重试",
+    "setupTitle": "创建管理员账号",
+    "setupDescription": "目前还没有账号。现有的所有项目都将归该管理员所有。",
+    "setupToken": "设置码",
+    "setupTokenHelp": "设置码显示在应用启动时的日志中。桌面应用会自动填写：如果此处为空，请关闭应用后重新打开。",
+    "usernameRule": "3 到 32 个字符，只能使用 a-z、0-9、“.”、“_”和“-”，并以字母或数字开头",
+    "passwordRule": "8 到 128 个字符",
+    "confirmPassword": "确认密码",
+    "passwordMismatch": "两次输入的密码不一致",
+    "createAdmin": "创建账号",
+    "wrongSetupToken": "设置码错误。应用每次启动都会生成新的设置码。",
+    "alreadySetUp": "管理员账号已存在，请刷新页面后登录",
+    "account": "账号",
+    "changePassword": "修改密码",
+    "currentPassword": "当前密码",
+    "newPassword": "新密码",
+    "wrongCurrentPassword": "当前密码错误",
+    "passwordChanged": "密码已修改，其他设备已退出登录",
+    "logOut": "退出登录",
+    "logOutFailed": "退出登录失败，请重试"
   }
 }

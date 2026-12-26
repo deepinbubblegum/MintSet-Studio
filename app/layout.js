@@ -1,6 +1,7 @@
 import './globals.css';
 import ThemeRegistry from '@/components/ThemeRegistry';
 import I18nProvider from '@/components/I18nProvider';
+import SessionGuard from '@/components/auth/SessionGuard';
 import { Toaster } from 'sonner';
 import { Provider } from 'jotai';
 
@@ -17,6 +18,7 @@ export default function RootLayout({ children }) {
     <html lang="zh" suppressHydrationWarning>
       <body suppressHydrationWarning>
         <Provider>
+          <SessionGuard />
           <ThemeRegistry>
             <I18nProvider>
               {children}

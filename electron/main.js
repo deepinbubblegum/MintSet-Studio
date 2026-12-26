@@ -2,7 +2,7 @@ const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const { setupLogging, setupIpcLogging } = require('./modules/logger');
 const { createWindow, loadAppUrl, openDevTools, getMainWindow } = require('./modules/window-manager');
 const { createMenu } = require('./modules/menu');
-const { startNextServer } = require('./modules/server');
+const { attachToServer, startNextServer } = require('./modules/server');
 const { setupAutoUpdater } = require('./modules/updater');
 const { initializeDatabase } = require('./modules/database');
 const { clearCache } = require('./modules/cache');
@@ -34,7 +34,7 @@ app.whenReady().then(async () => {
 
     // 在开发环境中加载 localhost URL
     if (isDev) {
-      loadAppUrl(`http://localhost:${port}`);
+      loadAppUrl(await attachToServer(port, app));
       openDevTools();
     } else {
       // 在生产环境中启动 Next.js 服务

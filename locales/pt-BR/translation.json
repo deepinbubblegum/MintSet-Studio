@@ -1850,5 +1850,32 @@
     "detailResults": "Resultados Detalhados",
     "left": "Esquerda",
     "right": "Direita"
+  },
+  "auth": {
+    "username": "Nome de usuário",
+    "password": "Senha",
+    "logIn": "Entrar",
+    "wrongLogin": "Nome de usuário ou senha incorretos",
+    "tooManyAttempts": "Muitas tentativas. Aguarde de 1 a 5 minutos e tente novamente.",
+    "requestFailed": "Algo deu errado. Tente novamente.",
+    "setupTitle": "Criar a conta de administrador",
+    "setupDescription": "Ainda não há nenhuma conta. O administrador será o dono de todos os projetos que já existem aqui.",
+    "setupToken": "Código de configuração",
+    "setupTokenHelp": "Ele aparece no log exibido quando o aplicativo inicia. O aplicativo para desktop preenche este campo: se estiver vazio, feche e abra o aplicativo novamente.",
+    "usernameRule": "De 3 a 32 caracteres: a-z, 0-9, \".\", \"_\" ou \"-\", começando com letra ou número",
+    "passwordRule": "De 8 a 128 caracteres",
+    "confirmPassword": "Confirmar senha",
+    "passwordMismatch": "As duas senhas não são iguais",
+    "createAdmin": "Criar conta",
+    "wrongSetupToken": "Código de configuração incorreto. O aplicativo cria um novo a cada inicialização.",
+    "alreadySetUp": "Já existe uma conta de administrador. Recarregue a página para entrar.",
+    "account": "Conta",
+    "changePassword": "Alterar senha",
+    "currentPassword": "Senha atual",
+    "newPassword": "Nova senha",
+    "wrongCurrentPassword": "A senha atual está incorreta",
+    "passwordChanged": "Senha alterada. Os outros dispositivos foram desconectados.",
+    "logOut": "Sair",
+    "logOutFailed": "Não foi possível sair. Tente novamente."
   }
 }

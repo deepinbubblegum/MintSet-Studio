@@ -83,8 +83,10 @@ function createWindow(isDev, port) {
  * @param {string} appUrl 应用URL
  */
 function loadAppUrl(appUrl) {
-  if (mainWindow) {
-    mainWindow.loadURL(appUrl);
+  // No address: the app could not start, and is closing
+  if (mainWindow && appUrl) {
+    // Not the error's message, which repeats the address: that may hold the setup token
+    mainWindow.loadURL(appUrl).catch(error => console.error('Could not open the app:', error.code));
   }
 }
 

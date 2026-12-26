@@ -87,10 +87,10 @@ async function listen(server, port, hostname) {
 }
 
 /**
- * Runs once the app answers: creates the first admin from the environment or prints the setup
+ * Runs once the app answers: creates the first admin from the environment or hands out the setup
  * token, but only while no account exists. Throws when the environment's admin is refused.
  */
-async function openAccounts(port) {
+async function openAccounts(port, onSetupToken) {
   const post = (path, body) =>
     fetch(`http://127.0.0.1:${port}${path}`, {
       method: 'POST',
@@ -105,13 +105,17 @@ async function openAccounts(port) {
 
   const { ADMIN_USERNAME: username, ADMIN_PASSWORD: password, SETUP_TOKEN: token } = process.env;
   if (!username && !password) {
-    console.log(`There is no account yet. Open the app and enter this setup token: ${token}`);
+    onSetupToken(token);
     return;
   }
   const created = await post('/api/auth/setup', { token, username, password });
   if (created.ok) return;
   const { error } = await created.json().catch(() => ({}));
   throw new Error(`ADMIN_USERNAME and ADMIN_PASSWORD were refused: ${error ?? created.status}`);
+}
+
+function printSetupToken(token) {
+  console.log(`There is no account yet. Open the app and enter this setup token: ${token}`);
 }
 
 // The stack only: other fields of an error may hold request headers
@@ -121,10 +125,17 @@ function logFailure(req, error) {
 
 /**
  * Starts the app. Resolves once it is listening and ready, rejects if that or the first admin's creation fails.
- * @param {{ dev: boolean, port: number, hostname?: string, dir?: string }} options All interfaces without `hostname`
+ * @param {{ dev: boolean, port: number, hostname?: string, dir?: string, onSetupToken?: (token: string) => void }} options
+ *   All interfaces without `hostname`. `onSetupToken` is called while no account exists; it prints by default
  * @returns {Promise<http.Server>}
  */
-async function startServer({ dev, port, hostname, dir = path.join(__dirname, '../..') }) {
+async function startServer({
+  dev,
+  port,
+  hostname,
+  dir = path.join(__dirname, '../..'),
+  onSetupToken = printSetupToken
+}) {
   const server = http.createServer();
   let app;
   let handle;
@@ -178,7 +189,7 @@ async function startServer({ dev, port, hostname, dir = path.join(__dirname, '..
     // Not a public method: a Next upgrade may rename it
     if (typeof app.upgradeHandler !== 'function') throw new Error('This Next version has no upgradeHandler');
     settle.resolve();
-    await openAccounts(port);
+    await openAccounts(port, onSetupToken);
   } catch (error) {
     settle.reject(error);
     closeServer(server);

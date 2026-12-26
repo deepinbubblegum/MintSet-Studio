@@ -1483,5 +1483,32 @@
         "invalidJson": "Formato JSON non valido"
       }
     }
+  },
+  "auth": {
+    "username": "Nome utente",
+    "password": "Password",
+    "logIn": "Accedi",
+    "wrongLogin": "Nome utente o password errati",
+    "tooManyAttempts": "Troppi tentativi. Attendi da 1 a 5 minuti, poi riprova.",
+    "requestFailed": "Qualcosa è andato storto. Riprova.",
+    "setupTitle": "Crea l'account amministratore",
+    "setupDescription": "Non esiste ancora nessun account. L'amministratore diventerà proprietario di tutti i progetti già presenti.",
+    "setupToken": "Codice di configurazione",
+    "setupTokenHelp": "Si trova nel log che l'app mostra all'avvio. L'app desktop lo inserisce da sola: se il campo è vuoto, chiudi e riapri l'app.",
+    "usernameRule": "Da 3 a 32 caratteri: a-z, 0-9, \".\", \"_\" o \"-\", con una lettera o un numero all'inizio",
+    "passwordRule": "Da 8 a 128 caratteri",
+    "confirmPassword": "Conferma password",
+    "passwordMismatch": "Le due password non coincidono",
+    "createAdmin": "Crea account",
+    "wrongSetupToken": "Codice di configurazione errato. L'app ne crea uno nuovo a ogni avvio.",
+    "alreadySetUp": "Esiste già un account amministratore. Ricarica la pagina per accedere.",
+    "account": "Account",
+    "changePassword": "Cambia password",
+    "currentPassword": "Password attuale",
+    "newPassword": "Nuova password",
+    "wrongCurrentPassword": "La password attuale è errata",
+    "passwordChanged": "Password cambiata. Gli altri dispositivi sono stati disconnessi.",
+    "logOut": "Esci",
+    "logOutFailed": "Disconnessione non riuscita. Riprova."
   }
 }
