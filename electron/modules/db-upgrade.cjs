@@ -135,7 +135,11 @@ async function upgradeDatabase({ dbPath, sqlPath, backupDir, log = console.log }
       const missing = pending.filter(({ adds }) => adds && !upgraded.has(adds)).map(({ adds }) => adds);
       if (missing.length > 0) throw new Error(`Still missing: ${missing.join(', ')}`);
     } catch (error) {
-      throw new Error(`Database upgrade failed: ${error.message}\nBackup: ${backupPath}`, { cause: error });
+      throw new Error(
+        `Database upgrade failed: ${error.message}\nBackup: ${backupPath}\n` +
+          `To restore a backup, first move every ${dbPath}* file to another folder, then copy the backup to ${dbPath}`,
+        { cause: error }
+      );
     }
     log(`Database upgraded with ${pending.length} statements`);
     return { backupPath, applied: pending.length };

@@ -137,6 +137,31 @@ for (const mode of ['delete', 'wal'])
     assert.equal(upgraded.Projects[0].ownerId, null);
   });
 
+test('a journal left by a killed app is applied before the backup', async () => {
+  const { folder, dbPath, options } = setUp(oldTemplate);
+  const live = path.join(folder, 'live.sqlite');
+  fs.renameSync(dbPath, live);
+  const writer = new DatabaseSync(live);
+  writer.exec(`PRAGMA journal_mode = delete; PRAGMA cache_size = 1;
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500)
+    INSERT INTO Projects (id, name, description, updateAt) SELECT 'p' || i, 'n', hex(zeroblob(200)), 0 FROM n`);
+  const before = readAll(writer);
+  // The small cache writes unfinished work into the database file; only the journal can undo it
+  writer.exec("BEGIN; UPDATE Projects SET name = 'unfinished'");
+  fs.copyFileSync(live, dbPath);
+  fs.copyFileSync(live, path.join(folder, 'without-journal.sqlite'));
+  fs.copyFileSync(`${live}-journal`, `${dbPath}-journal`);
+  writer.close();
+  assert.match(fs.readFileSync(path.join(folder, 'without-journal.sqlite'), 'latin1'), /unfinished/);
+
+  const { backupPath } = await upgradeDatabase(options);
+
+  assert.deepEqual(dump(backupPath), before);
+  assertKeepsRows(dump(dbPath), before);
+  for (const file of [backupPath, dbPath])
+    assert.deepEqual({ ...query(file, 'PRAGMA integrity_check')[0] }, { integrity_check: 'ok' });
+});
+
 test('current database is left alone', async () => {
   const fresh = setUp(currentTemplate);
   const bytes = fs.readFileSync(fresh.dbPath);
