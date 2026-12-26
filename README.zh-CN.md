@@ -164,6 +164,17 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
 
 4. 打开浏览器并访问 `http://localhost:1717`，[首次启动](#首次启动)时需要填写终端中显示的设置码
 
+**更新**：先停止应用，然后逐步执行，确认没有报错后再进行下一步。每次更新请使用新的文件夹名。
+
+1. `mkdir ../easy-dataset-2026-12-26`
+2. `cp -r prisma ../easy-dataset-2026-12-26`
+3. `cp -r local-db ../easy-dataset-2026-12-26`
+4. `git stash`：暂存对程序文件的修改，您的数据不受影响。
+5. `git pull`
+6. `npm install`
+7. `npm run build`
+8. `npm run start`
+
 ### 使用 Docker Compose
 
 `docker-compose.yml` 使用当前目录中的代码构建应用。
@@ -193,18 +204,29 @@ docker logs easy-dataset
 
 **更新（包括从现成的镜像更新）**
 
-只运行 `docker compose up -d` 会继续使用之前构建的镜像，因此需要加上 `--build`。请先停止应用并复制两个数据文件夹（在 Windows 上请使用 Git Bash）：
+请逐步执行，确认没有报错后再进行下一步。这些命令适用于 PowerShell 以及 Linux 和 macOS 的 shell。每次更新请使用新的文件夹名，例如当天的日期。如果 `docker ps` 显示的容器名不是 `easy-dataset`，请使用实际的名称。
 
-```bash
-docker compose down
-mkdir ../easy-dataset-backup
-cp -r prisma local-db ../easy-dataset-backup/
-git checkout -- prisma
-git pull
-docker compose up -d --build
-```
+1. 停止应用：`docker stop easy-dataset`
+2. 新建文件夹，用于保存数据副本：`mkdir ../easy-dataset-2026-12-26`
+3. 复制数据库：`docker cp easy-dataset:/app/prisma ../easy-dataset-2026-12-26`
+4. 复制文件：`docker cp easy-dataset:/app/local-db ../easy-dataset-2026-12-26`
+5. 查看哪些文件夹保存在容器之外：`docker inspect -f "{{range .Mounts}}{{.Destination}} {{end}}" easy-dataset`。结果必须同时包含 `/app/prisma` 和 `/app/local-db`。如果缺少其中一个，该数据会随容器一起丢失：请先按照[数据只在容器中](#数据只在容器中)处理，再继续。
+6. 暂存对程序文件的修改，否则下一步会失败：`git stash`。您的数据不受影响。
+7. 获取新版本：`git pull`
+8. 如果您修改过 `docker-compose.yml`，请重新进行这些修改；`git stash show -p` 会显示修改内容。请保留 `build: .` 和 `environment` 部分，不要恢复 `image:`。
+9. 仅当容器是用 `docker run` 启动时：`docker rename easy-dataset easy-dataset-old`。确认一切正常后再删除它。
+10. 构建并启动：`docker compose up -d --build`。不加 `--build` 会继续使用之前构建的镜像。
+11. 在浏览器的无痕窗口中打开 `http://localhost:1717`，页面必须要求填写设置码或登录。如果直接显示项目，说明运行的是旧版本：请运行 `docker compose stop` 并检查第 8 步。
 
-`git checkout -- prisma` 会撤销旧镜像对该文件夹中程序文件的修改，您的数据不受影响。如果容器是用 `docker run` 启动的，请用 `docker rm -f easy-dataset` 代替 `docker compose down`。如果您修改过 `docker-compose.yml`，请将 `image: ...` 换成 `build: .`，并加入 `environment` 部分。
+#### 数据只在容器中
+
+请使用第 3、4 步的副本。如果缺少 `/app/prisma`，请先移走旧的数据库文件（如果有），再复制：
+
+- `mkdir ../easy-dataset-replaced-2026-12-26`
+- `mv prisma/db.sqlite* ../easy-dataset-replaced-2026-12-26`
+- `cp ../easy-dataset-2026-12-26/prisma/db.sqlite* prisma`
+
+如果缺少 `/app/local-db`：`cp -r ../easy-dataset-2026-12-26/local-db/* local-db`
 
 ### 使用本地 Dockerfile 构建
 
@@ -252,17 +274,28 @@ docker run -d \
 - **NPM**：设置码显示在终端中。
 - **桌面客户端**：设置码已自动填写。
 
-每次启动都会生成新的设置码，请使用日志中的最后一个。如需跳过设置页面，可在启动时提供 `ADMIN_USERNAME` 和 `ADMIN_PASSWORD`（在 PowerShell 中请先用 `$env:` 设置）：
+每次启动都会生成新的设置码，请使用日志中的最后一个。
+
+如需跳过设置页面，可在启动时指定第一位管理员。请将 `<pass>` 换成 8 到 128 个字符的密码；应用会拒绝 `<pass>` 本身：
 
 ```bash
-ADMIN_USERNAME=admin ADMIN_PASSWORD='choose your own' docker compose up -d
+# Linux、macOS、Git Bash
+ADMIN_USERNAME=admin ADMIN_PASSWORD='<pass>' docker compose up -d
 ```
 
-这两个变量只在还没有账号时有效。之后请不带这两个变量再运行一次 `docker compose up -d`，避免密码留在容器配置中。请勿将密码写入 `.env`，该文件由 git 跟踪。
+```powershell
+# PowerShell；最后一行会从当前窗口中移除这些值
+$env:ADMIN_USERNAME = 'admin'
+$env:ADMIN_PASSWORD = '<pass>'
+docker compose up -d
+Remove-Item Env:ADMIN_USERNAME, Env:ADMIN_PASSWORD
+```
+
+这两个变量只在还没有账号时有效。能够登录后，请不带这两个变量再运行一次 `docker compose up -d`，避免密码留在容器配置中。请勿将密码写入 `.env`，该文件由 git 跟踪。
 
 ### 账号、共享与密钥
 
-- **账号**：管理员在账号菜单 > 管理用户中添加、停用账号或设置新密码，但看不到其他人的项目。
+- **账号**：管理员在账号菜单 > 管理用户中添加、停用账号或设置新密码。应用不会向管理员显示其他人的项目，但管理员可以为他人设置密码并以其身份登录。能够使用这台电脑的人可以读取整个数据库。
 - **共享**：项目所有者打开项目卡片上的菜单，点击“共享”并输入准确的用户名。成员可以修改项目中的所有内容，但只有所有者可以共享或删除项目。
 - **密钥**：每个人在每个项目的设置中填写自己的 API 密钥和令牌。AI 任务始终使用启动者自己的密钥。已保存的密钥不会再次显示。
 
@@ -290,31 +323,47 @@ npm run reset-password -- <用户名>
 
 自动备份只包含数据库，不包含 `local-db` 中的文件，并且只在升级前生成。如需完整备份，请在应用停止后复制 `prisma` 和 `local-db` 两个文件夹。应用不会删除备份；备份中含有 API 密钥，请像数据库一样妥善保管。
 
-在 Docker 中恢复备份时，请将第三行换成实际的文件名：
+#### 恢复备份
 
-```bash
-docker compose stop
-rm -f prisma/db.sqlite-wal prisma/db.sqlite-shm
-cp -f prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite
-docker compose start
-```
+请逐步执行，确认没有报错后再进行下一步。这些命令适用于 PowerShell 以及 Linux 和 macOS 的 shell。每次请使用新的文件夹名。如果 Linux 拒绝执行 `mv` 或 `cp`，请在前面加上 `sudo`。
+
+1. 停止应用。Docker：`docker stop easy-dataset`。NPM：Ctrl+C。
+2. `mkdir ../easy-dataset-replaced-2026-12-26`
+3. `mv prisma/db.sqlite* ../easy-dataset-replaced-2026-12-26`。请勿遗留任何一个这样的文件：旧的 `db.sqlite-journal` 或 `db.sqlite-wal` 会损坏恢复的数据库。这样也能保留当前数据，以防选错备份。
+4. `cp prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite`，请换成实际的备份文件名
+5. 启动应用。Docker：`docker start easy-dataset`。NPM：先运行 `npm run build`，再运行 `npm run start`。
+
+如需恢复更新前制作的副本，请在第 4 步使用 `cp ../easy-dataset-2026-12-26/prisma/db.sqlite* prisma`。
+
+**桌面客户端**：通过 More > Open Data Directory 打开数据文件夹，然后关闭应用。将所有以 `db.sqlite` 开头的文件移到新的文件夹。从数据文件夹旁边的 `db-backups` 中将备份复制到数据文件夹，重命名为 `db.sqlite`，再打开应用。
 
 恢复没有账号的旧备份后，会再次进入设置页面。首次设置时，Hugging Face 和 MinerU 令牌已从 `local-db` 中移出，因此请同时恢复该文件夹的副本，或重新填写令牌。
 
 ### 环境变量
 
-| 变量                               | 说明                                                                                                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                             | `npm run start` 和 `npm run dev` 的端口，默认 1717；`npm run electron-dev` 需要 1717。使用 Docker Compose 时，请修改 `ports` 中的第一个数字       |
-| `ADMIN_USERNAME`、`ADMIN_PASSWORD` | 第一位管理员，参见[首次启动](#首次启动)                                                                                                           |
-| `TRUST_PROXY`                      | 仅当应用只能通过反向代理访问，且代理会添加 `X-Forwarded-For`（地址不含端口）和 `X-Forwarded-Proto` 时设为 `1`。否则请不要设置，以免访问者伪造地址 |
-| `COOKIE_SECURE`                    | 设为 `true` 或 `false`，决定登录是否只能通过 HTTPS 使用。不设置时由应用根据连接判断                                                               |
+| 变量                               | 说明                                                                                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                             | `npm run start` 和 `npm run dev` 的端口，默认 1717；`npm run electron-dev` 需要 1717。使用 Docker Compose 时，请修改 `ports` 中的第一个数字 |
+| `ADMIN_USERNAME`、`ADMIN_PASSWORD` | 第一位管理员，参见[首次启动](#首次启动)                                                                                                     |
+| `TRUST_PROXY`                      | 仅当任何人都只能通过您的反向代理访问应用时才设为 `1`，参见[从其他电脑访问](#从其他电脑访问)。否则访问者可以伪造地址                         |
+| `COOKIE_SECURE`                    | 设为 `true` 或 `false`，决定登录是否只能通过 HTTPS 使用。不设置时由应用根据连接判断                                                         |
 
 可以在 shell 中设置，也可以在 `docker-compose.yml` 中写入值，例如 `- TRUST_PROXY=1`。
 
 ### 从其他电脑访问
 
-同一网络中的其他人可以访问 `http://<您电脑的地址>:1717`。使用 HTTP 时，同一网络中的人可能截获密码和登录信息，因此请只在信任的网络中使用，并且不要设置 `COOKIE_SECURE`。请勿将端口直接开放到互联网，应在前面使用支持 HTTPS 的反向代理。
+同一网络中的其他人可以访问 `http://<您电脑的地址>:1717`。使用 HTTP 时，同一网络中的人可能截获密码和登录信息，因此请只在信任的网络中使用，并且不要设置 `COOKIE_SECURE`。
+
+请勿将 1717 端口开放到互联网。请在同一台电脑上使用支持 HTTPS 的反向代理，并修改 `docker-compose.yml` 中的两行，使任何人都无法绕过代理：
+
+```yml
+ports:
+  - '127.0.0.1:1717:1717'
+environment:
+  - TRUST_PROXY=1
+```
+
+代理必须将访问者的地址（不含端口）添加到 `X-Forwarded-For`，并设置 `X-Forwarded-Proto`。如果不设置 `TRUST_PROXY=1`，所有访问者会被视为同一个地址，一个人多次输错密码就可能让所有人无法登录，而且登录 cookie 不会限定为 HTTPS。通过 NPM 启动时，应用会监听所有地址：请在防火墙中阻止 1717 端口。
 
 ## 文档
 

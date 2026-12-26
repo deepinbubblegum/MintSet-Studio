@@ -166,6 +166,8 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
 
 ### Resmi Docker İmajını Kullanma
 
+> **Uyarı:** Hazır imajda (`ghcr.io/conardli/easy-dataset`) henüz oturum açma yoktur; uygulamaya erişebilen herkes onu kullanabilir.
+
 1. Depoyu klonlayın:
 
 ```bash

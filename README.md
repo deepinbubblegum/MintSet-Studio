@@ -164,6 +164,17 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
 
 4. Open your browser and visit `http://localhost:1717`. The [first start](#first-start) asks for the setup token that the terminal shows
 
+**Updating**: stop the app, then do one step at a time, and go on only when it shows no error. Use a new folder name for every update.
+
+1. `mkdir ../easy-dataset-2026-12-26`
+2. `cp -r prisma ../easy-dataset-2026-12-26`
+3. `cp -r local-db ../easy-dataset-2026-12-26`
+4. `git stash` sets aside changes to the program's files. Your data stays.
+5. `git pull`
+6. `npm install`
+7. `npm run build`
+8. `npm run start`
+
 ### Using Docker Compose
 
 `docker-compose.yml` builds the app from the code in this folder.
@@ -193,18 +204,29 @@ docker logs easy-dataset
 
 **Updating, also from the ready-made image**
 
-`docker compose up -d` alone keeps using an image that was built before, so add `--build`. Stop the app and copy both data folders first (on Windows, use Git Bash):
+Do one step at a time, and go on only when it shows no error. The commands work in PowerShell and in Linux and macOS shells. Use a new folder name for every update, for example with today's date. If `docker ps` shows another container name than `easy-dataset`, use that one.
 
-```bash
-docker compose down
-mkdir ../easy-dataset-backup
-cp -r prisma local-db ../easy-dataset-backup/
-git checkout -- prisma
-git pull
-docker compose up -d --build
-```
+1. Stop the app: `docker stop easy-dataset`
+2. Make a folder for a copy of your data: `mkdir ../easy-dataset-2026-12-26`
+3. Copy the database: `docker cp easy-dataset:/app/prisma ../easy-dataset-2026-12-26`
+4. Copy the files: `docker cp easy-dataset:/app/local-db ../easy-dataset-2026-12-26`
+5. See which folders are outside the container: `docker inspect -f "{{range .Mounts}}{{.Destination}} {{end}}" easy-dataset`. This must show both `/app/prisma` and `/app/local-db`. If one is missing, that data would be lost with the container: follow [Data Only in the Container](#data-only-in-the-container) before you go on.
+6. Set aside changes to the program's files, which would stop the next step: `git stash`. Your data stays.
+7. Get the new version: `git pull`
+8. If you had changed `docker-compose.yml`, make those changes again; `git stash show -p` shows them. Keep `build: .` and the `environment` part, and do not bring back `image:`.
+9. Only if you started the container with `docker run`: `docker rename easy-dataset easy-dataset-old`. Delete it once everything works.
+10. Build and start: `docker compose up -d --build`. Without `--build`, the image built before stays in use.
+11. Open `http://localhost:1717` in a private window. It must ask for a setup token or a login. If it shows projects instead, the old version is running: run `docker compose stop` and check step 8.
 
-`git checkout -- prisma` undoes changes that older images made to the program files there; your data stays. If you started the container with `docker run`, remove it with `docker rm -f easy-dataset` instead of `docker compose down`. If you changed `docker-compose.yml`, take over the line `build: .` in place of `image: ...`, and the `environment` part.
+#### Data Only in the Container
+
+Take the data from the copy of steps 3 and 4. If `/app/prisma` was missing, first move old database files out of the way, if there are any, then copy:
+
+- `mkdir ../easy-dataset-replaced-2026-12-26`
+- `mv prisma/db.sqlite* ../easy-dataset-replaced-2026-12-26`
+- `cp ../easy-dataset-2026-12-26/prisma/db.sqlite* prisma`
+
+If `/app/local-db` was missing: `cp -r ../easy-dataset-2026-12-26/local-db/* local-db`
 
 ### Building with a Local Dockerfile
 
@@ -252,17 +274,28 @@ While there is no account, every page leads to the setup page. Enter the setup t
 - **NPM**: the terminal shows the token.
 - **Desktop client**: the token is already filled in.
 
-The token changes at every start, so use the last one in the log. To skip the setup page, start with `ADMIN_USERNAME` and `ADMIN_PASSWORD` (in PowerShell, set them with `$env:` first):
+The token changes at every start, so use the last one in the log.
+
+To skip the setup page, give the first admin when you start the app. Replace `<pass>` with a password of 8 to 128 characters; the app refuses `<pass>` itself:
 
 ```bash
-ADMIN_USERNAME=admin ADMIN_PASSWORD='choose your own' docker compose up -d
+# Linux, macOS, Git Bash
+ADMIN_USERNAME=admin ADMIN_PASSWORD='<pass>' docker compose up -d
 ```
 
-Both only count while there is no account. Afterwards, run `docker compose up -d` once more without them, so that the password does not stay in the container's settings. Do not write it to `.env`: git tracks that file.
+```powershell
+# PowerShell; the last line removes the values from this window
+$env:ADMIN_USERNAME = 'admin'
+$env:ADMIN_PASSWORD = '<pass>'
+docker compose up -d
+Remove-Item Env:ADMIN_USERNAME, Env:ADMIN_PASSWORD
+```
+
+Both only count while there is no account. Once you can log in, run `docker compose up -d` again without them, so that the password does not stay in the container's settings. Do not write it to `.env`: git tracks that file.
 
 ### Accounts, Sharing and Keys
 
-- **Accounts**: admins add and disable accounts and set new passwords under account menu > Manage users. They do not see the projects of other people.
+- **Accounts**: admins add and disable accounts and set new passwords under account menu > Manage users. The app does not show them other people's projects, but they can set someone's password and log in as that person. Whoever has access to the computer can read the whole database.
 - **Sharing**: the owner of a project opens the menu on its card, clicks Share and enters the exact username. Members can change everything in the project, but only the owner can share or delete it.
 - **Keys**: everyone enters their own API keys and tokens in the settings of each project. AI work always uses the key of the person who starts it. Saved keys are never shown again.
 
@@ -290,31 +323,47 @@ The first admin becomes the owner of all projects that are already there, with t
 
 The automatic backup holds only the database, not the files in `local-db`, and is made only before an upgrade. Copy both `prisma` and `local-db` for a complete backup, while the app is stopped. Backups are never deleted by the app and contain API keys, so protect them like the database.
 
-To restore a backup in Docker, use its name in the third line:
+#### Restoring a Backup
 
-```bash
-docker compose stop
-rm -f prisma/db.sqlite-wal prisma/db.sqlite-shm
-cp -f prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite
-docker compose start
-```
+Do one step at a time, and go on only when it shows no error. The commands work in PowerShell and in Linux and macOS shells. Use a new folder name each time. If Linux refuses `mv` or `cp`, put `sudo` in front.
+
+1. Stop the app. Docker: `docker stop easy-dataset`. NPM: Ctrl+C.
+2. `mkdir ../easy-dataset-replaced-2026-12-26`
+3. `mv prisma/db.sqlite* ../easy-dataset-replaced-2026-12-26`. Leave none of these files behind: an old `db.sqlite-journal` or `db.sqlite-wal` damages the restored database. This also keeps your current data, in case you choose the wrong backup.
+4. `cp prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite`, with the name of your backup
+5. Start the app. Docker: `docker start easy-dataset`. NPM: `npm run build`, then `npm run start`.
+
+To go back to the copy that you made before an update, use `cp ../easy-dataset-2026-12-26/prisma/db.sqlite* prisma` in step 4.
+
+**Desktop client**: open the data folder with More > Open Data Directory and close the app. Move every file whose name starts with `db.sqlite` to a new folder. Copy the backup from `db-backups`, next to the data folder, into the data folder, rename it to `db.sqlite` and open the app.
 
 A backup from before the accounts leads to the setup page again. The first setup moved the Hugging Face and MinerU tokens out of `local-db`, so also restore your copy of that folder, or enter them again.
 
 ### Environment Variables
 
-| Variable                           | Meaning                                                                                                                                                                                               |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                             | Port of `npm run start` and `npm run dev`, 1717 by default; `npm run electron-dev` needs 1717. With Docker Compose, change the first number under `ports` instead                                     |
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The first admin, see [First Start](#first-start)                                                                                                                                                      |
-| `TRUST_PROXY`                      | `1` when the app is only reachable through a reverse proxy that adds `X-Forwarded-For` (addresses without a port) and `X-Forwarded-Proto`. Otherwise leave it out, or visitors can fake their address |
-| `COOKIE_SECURE`                    | `true` or `false` sets whether the login only works over HTTPS. Without it, the app decides by the connection                                                                                         |
+| Variable                           | Meaning                                                                                                                                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                             | Port of `npm run start` and `npm run dev`, 1717 by default; `npm run electron-dev` needs 1717. With Docker Compose, change the first number under `ports` instead                           |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The first admin, see [First Start](#first-start)                                                                                                                                            |
+| `TRUST_PROXY`                      | `1` only when nobody can reach the app without going through your reverse proxy, see [Access from Other Computers](#access-from-other-computers). Otherwise visitors can fake their address |
+| `COOKIE_SECURE`                    | `true` or `false` sets whether the login only works over HTTPS. Without it, the app decides by the connection                                                                               |
 
 Set them in the shell, or write a value in `docker-compose.yml`, such as `- TRUST_PROXY=1`.
 
 ### Access from Other Computers
 
-Others in your network open `http://<address of your computer>:1717`. Over plain HTTP, people on the same network can intercept passwords and logins, so use it only in a network you trust and leave `COOKIE_SECURE` unset. Do not open the port to the internet: put a reverse proxy with HTTPS in front of it.
+Others in your network open `http://<address of your computer>:1717`. Over plain HTTP, people on the same network can intercept passwords and logins, so use it only in a network you trust and leave `COOKIE_SECURE` unset.
+
+Do not open port 1717 to the internet. Put a reverse proxy with HTTPS on the same computer, and change two lines in `docker-compose.yml`, so that nobody can go around it:
+
+```yml
+ports:
+  - '127.0.0.1:1717:1717'
+environment:
+  - TRUST_PROXY=1
+```
+
+The proxy must add the visitor's address to `X-Forwarded-For`, without a port, and set `X-Forwarded-Proto`. Without `TRUST_PROXY=1`, all visitors count as one address, so wrong passwords from one person can block the login for everyone, and the login cookie is not limited to HTTPS. Started via NPM, the app listens on all addresses: block port 1717 in the firewall.
 
 ## Documentation
 
