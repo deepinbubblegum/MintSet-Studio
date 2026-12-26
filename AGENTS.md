@@ -1,278 +1,126 @@
-# MintSet Studio Agent 指南
+# MintSet Studio — Agent Guide
 
-## 项目概述
+[English](./AGENTS.md) | [ภาษาไทย](./AGENTS.th.md)
 
-MintSet Studio 是一个专为大型语言模型（LLM）微调数据集创建而设计的应用程序。它提供完整的workflow，从文档处理到数据集导出，支持多种文件格式和AI模型。
+## Project Overview
 
-## 技术栈
+**MintSet Studio** is a web application for creating fine-tuning and evaluation datasets for Large Language Models (LLMs). It provides an end-to-end workflow from document ingestion and text splitting to question/answer generation, human blind testing, automated evaluation, and dataset export.
 
-- **前端**: Next.js 15 (App Router), React 19, Material-UI v5
-- **后端**: Node.js, Prisma ORM, SQLite
-- **AI集成**: OpenAI API, Ollama, 智谱AI, OpenRouter
-- **桌面应用**: Electron
-- **国际化**: i18next
-- **构建工具**: npm/pnpm, Electron Builder
+> MintSet Studio is an independent fork originally based on [ConardLi/easy-dataset](https://github.com/ConardLi/easy-dataset) (AGPL-3.0).
 
-## 核心架构
+## Tech Stack
 
-### 1. 数据流架构
+- **Frontend**: Next.js 15 (App Router), React 19, Material-UI v5, Jotai, Recharts, Framer Motion
+- **Backend**: Node.js (`.nvmrc`: Node 24), Prisma ORM, SQLite (`prisma/db.sqlite`)
+- **AI Integration**: OpenAI-compatible APIs, Ollama, Zhipu AI, OpenRouter, DeepSeek, SiliconFlow, Alibaba Bailian, MiniMax
+- **Internationalization**: i18next (`en`, `th`, `zh-CN`, `tr`, `it`, `pt-BR`)
+- **Deployment**: Docker / Docker Compose, Node.js self-hosting (Electron has been removed)
+- **Package Manager**: `npm` (CI uses `npm ci`); `Dockerfile` currently uses `pnpm`
 
+## Core Architecture
+
+### Data Flow
+
+```text
+Document Upload → Text Splitting → Question Generation → Answer Generation → Evaluation / Blind Test → Dataset Export
 ```
-文档上传 → 文本分割 → 问题生成 → 答案生成 → 数据集导出
-    ↓           ↓          ↓          ↓          ↓
-文件处理    智能分块    LLM生成    LLM生成    格式转换
-```
 
-### 2. 模块结构
+### Directory Structure
 
-```
+```text
+app/              # Next.js App Router pages and API routes (app/api/)
+components/       # Feature-grouped React UI components
+constant/         # Shared constants and defaults
+hooks/            # Shared React hooks
 lib/
-├── api/          # API接口层
-├── db/           # 数据访问层
-├── file/         # 文件处理模块
-├── llm/          # AI模型集成
-├── services/     # 业务逻辑层
-└── util/         # 工具函数
+  ├── api/        # Client API helpers
+  ├── auth/       # Authentication, sessions, access control, setup, rate limiting
+  ├── db/         # Prisma data access layer (one module per model)
+  ├── file/       # Document parsers (PDF, DOCX, EPUB, MD, TXT) and text splitters
+  ├── llm/        # Unified LLMClient, providers, prompt templates, usage logger
+  ├── services/   # Business logic (tasks, questions, datasets, eval, images, GA, multi-turn)
+  └── util/       # Shared utilities (redaction, formatting, CSV, logging)
+locales/          # i18next translation JSON files
+prisma/           # schema.prisma, sql.json, template generator
+scripts/          # Operational scripts (start.cjs, prepare-db.cjs, upgrade-db.cjs, reset-password.cjs)
+server/           # Shared server modules (launcher.cjs, db-upgrade.cjs, password.cjs)
+tests/            # Unit tests (*.test.mjs) and E2E tests (tests/e2e/)
 ```
 
-## 开发指南
-
-### 环境设置
+## Development Commands
 
 ```bash
-# 安装依赖
+# Install dependencies
 npm install
 
-# 数据库初始化
+# Prepare / push database schema (auto-backs up existing DB)
 npm run db:push
 
-# 开发模式
+# Development server (runs prepare-db.cjs + scripts/start.cjs --dev)
 npm run dev
 
-# 构建
+# Production build & start
 npm run build
+npm run start
 
-# 测试（需要 Node 22.15+）
+# Lint
+npm run lint
+
+# Unit tests (requires Node 22.15+; Node 24 recommended via .nvmrc)
 npm test
 
-# 端到端测试：构建应用并在临时数据库上运行（会替换 .next，请先停止正在运行的应用）
+# End-to-end tests (rebuilds .next against a temporary DB; stop running app first)
 npm run test:e2e
+
+# Reset a user's password
+npm run reset-password -- <username>
 ```
 
-运行应用需要 Node 20.12+。首次启动时终端会显示设置码，用于在 `/setup` 创建第一位管理员。
-`npm run dev`、`npm run build` 和 `npm run db:push` 会修改 `DATABASE_URL` 指向的数据库（默认 `prisma/db.sqlite`），修改前自动备份为 `prisma/db-backup-*.sqlite`。
+Running the app requires Node 20.12+. On first startup, the terminal prints a setup token used on `/setup` to create the first administrator account.
 
-### 代码规范
+`npm run dev`, `npm run build`, and `npm run db:push` modify the SQLite database pointed to by `DATABASE_URL` (default: `prisma/db.sqlite`), creating a backup as `prisma/db-backup-*.sqlite` before making schema changes.
 
-- 使用ES6+语法
-- 模块化开发
-- 异步操作使用async/await
-- 错误处理使用try/catch
-- 注释使用JSDoc格式
+## Critical Conventions
 
-### 重要文件路径
+### Authentication & Security
 
-- **主入口**: `app/page.js`
-- **项目路由**: `app/projects/[projectId]/`
-- **API路由**: `app/api/`
-- **LLM核心**: `lib/llm/core/index.js`
-- **任务处理**: `lib/services/tasks/`
+- **Always start via launcher**: Every mode starts through `server/launcher.cjs` (via `scripts/start.cjs`). It generates `INTERNAL_AUTH_SECRET` and the first-run setup token. **Do not** run `next start` directly.
+- **Config changes**: After editing `next.config.js`, restart `npm run dev` manually.
+- **Two-layer access check**:
+  1. `middleware.js` denies all requests by default (checks via `/api/internal/auth-check`).
+  2. Every API handler must be wrapped with `withAuth` (`lib/auth/guard.js`) and declare its scope: `public`, `user`, `project`, `owner`, or `admin`.
+- **Secrets & API keys**: Each member manages their own API keys and tokens, read via `lib/services/model-access.js`. Never return keys to the browser or write them to logs.
 
-## 功能模块详解
+### Database Changes
 
-### 1. 文档处理模块 (`lib/file/`)
+- When modifying the schema, update **both** `prisma/schema.prisma` and `prisma/sql.json`.
+- `prisma/sql.json` may only add tables, columns, and indexes (no destructive statements like `DROP TABLE`).
 
-- **支持的格式**: PDF, Markdown, DOCX, EPUB, TXT
-- **核心功能**:
-  - 智能文本分割
-  - 目录结构提取
-  - 自定义分隔符分块
-  - 多语言支持
+### Code Style
 
-### 2. AI模型集成 (`lib/llm/`)
+- ES6+ syntax, modular files, `async`/`await`, explicit `try`/`catch` error handling, JSDoc comments where helpful.
+- Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, etc.) enforced by Husky + commitlint.
+- Use `npm test` and `npm run lint` before committing.
 
-- **支持的提供商**:
-  - OpenAI (GPT系列)
-  - Ollama (本地模型)
-  - 智谱AI (GLM系列)
-  - OpenRouter (多模型聚合)
-- **功能特性**:
-  - 统一API接口
-  - 流式输出支持
-  - 多语言提示词
-  - 错误重试机制
+## Common Tasks
 
-### 3. 任务系统 (`lib/services/tasks/`)
+- **Add an LLM provider**: Create a provider under `lib/llm/core/providers/`, implement `chat` / `chatStreamAPI`, register it in `lib/llm/core/index.js`, and update UI settings.
+- **Add a file format**: Add a processor under `lib/file/file-process/`, wire up format detection and upload validation, and update UI if needed.
+- **Customize prompts**: Edit/add templates under `lib/llm/prompts/` (remember to support `lib/llm/common/prompt-language.js` and custom prompts).
+- **Add an export format**: Update `components/export/` and format helpers in `lib/util/datasetFormat.js`.
+- **Update translations**: Keep all 6 locales (`locales/*/translation.json`) in sync — verified by `tests/locales.test.mjs`.
 
-- **任务类型**:
-  - 文件处理任务
-  - 问题生成任务
-  - 答案生成任务
-  - 数据清洗任务
-- **状态管理**: 待处理、处理中、完成、失败
-
-### 4. 数据管理 (`lib/db/`)
-
-- **数据模型**:
-  - Project (项目)
-  - Text/Chunk (文本块)
-  - Question (问题)
-  - Dataset (数据集)
-  - Tag (标签)
-
-### 5. 账号与权限 (`lib/auth/`)
-
-- **启动**: 所有模式都通过 `server/launcher.cjs` 启动，它生成内部密钥和设置码，不要直接运行 `next start`；修改 `next.config.js` 后需手动重启 `npm run dev`
-- **两层检查**: `middleware.js` 默认拒绝所有请求；每个 API 处理函数还必须用 `withAuth`（`lib/auth/guard.js`）包装，并声明范围 `public`、`user`、`project`、`owner` 或 `admin`
-- **密钥**: 每个成员使用自己的 API 密钥和令牌，通过 `lib/services/model-access.js` 读取，不返回给浏览器，也不写入日志
-- **数据库变更**: 同时修改 `prisma/schema.prisma` 和 `prisma/sql.json`；后者只能新增表、列和索引
-
-## 常用开发任务
-
-### 添加新的AI模型提供商
-
-1. 在 `lib/llm/core/providers/` 创建新的provider文件
-2. 实现基础接口 (generate, streamGenerate)
-3. 在 `lib/llm/core/index.js` 中注册provider
-4. 更新配置文件和UI界面
-
-### 添加新的文件格式支持
-
-1. 在 `lib/file/file-process/` 创建格式处理器
-2. 实现内容提取和文本转换逻辑
-3. 更新文件类型检测和验证
-4. 添加相应的UI组件
-
-### 自定义提示词模板
-
-1. 在 `lib/llm/prompts/` 创建新的提示词文件
-2. 使用i18n支持多语言
-3. 在设置界面添加配置选项
-4. 测试不同模型的效果
-
-### 添加新的导出格式
-
-1. 在 `components/export/` 创建新的导出组件
-2. 实现数据格式转换逻辑
-3. 更新导出对话框界面
-4. 添加格式验证和错误处理
-
-## 调试技巧
-
-### 1. 数据库调试
+## Docker Deployment
 
 ```bash
-# 打开Prisma Studio
-npm run db:studio
+# Build and start with Docker Compose
+docker compose up -d --build
 
-# 查看数据库文件
-sqlite3 prisma/db.sqlite
+# View setup token in logs
+docker logs mintset-studio
+
+# Reset a user's password inside the container
+docker exec mintset-studio npm run reset-password -- <username>
 ```
 
-### 2. LLM API调试
-
-```javascript
-// 在lib/llm/core/index.js中添加日志
-console.log('LLM Request:', { provider, model, prompt });
-console.log('LLM Response:', response);
-```
-
-### 3. 文件处理调试
-
-```javascript
-// 在lib/file/中添加调试信息
-console.log('File processing:', fileName, fileType);
-console.log('Text chunks:', chunks.length, chunks[0]);
-```
-
-## 性能优化建议
-
-### 1. 文件处理优化
-
-- 大文件分片处理
-- 异步并发处理
-- 内存使用监控
-- 进度条显示
-
-### 2. LLM调用优化
-
-- 请求缓存机制
-- 批量处理请求
-- 重试策略优化
-- 并发数控制
-
-### 3. 前端性能优化
-
-- 组件懒加载
-- 虚拟滚动列表
-- 图片懒加载
-- 代码分割
-
-## 常见问题解决
-
-### 1. 数据库相关问题
-
-- **问题**: 数据库连接失败
-- **解决**: 检查prisma配置，确保数据库文件存在
-
-### 2. LLM API相关问题
-
-- **问题**: API调用超时
-- **解决**: 调整超时时间，检查网络连接，增加重试机制
-
-### 3. 文件处理问题
-
-- **问题**: 大文件处理内存溢出
-- **解决**: 使用流式处理，分块读取，增加内存限制
-
-### 4. Electron打包问题
-
-- **问题**: 打包后应用无法启动
-- **解决**: 检查依赖项配置，确保native模块正确打包
-
-## 部署指南
-
-### Docker部署
-
-```bash
-# 构建镜像
-docker build -t easy-dataset .
-
-# 运行容器
-docker run -d -p 1717:1717 -v ./local-db:/app/local-db -v ./prisma:/app/prisma --name easy-dataset easy-dataset
-
-# 查看设置码
-docker logs easy-dataset
-
-# 重置密码
-docker exec easy-dataset npm run reset-password -- <用户名>
-```
-
-也可以用 `docker compose up -d --build` 从当前代码构建并启动。环境变量、备份与恢复见 `README.zh-CN.md`。
-
-### 桌面应用构建
-
-```bash
-# 构建各平台安装包
-npm run electron-build-mac    # macOS
-npm run electron-build-win    # Windows
-npm run electron-build-linux  # Linux
-```
-
-## 贡献指南
-
-### 提交规范
-
-- 使用conventional commits格式
-- 提交前运行lint检查
-- 更新相关文档
-- 添加测试用例
-
-### 分支策略
-
-- `main`: 主分支，稳定版本
-- `dev`: 开发分支，集成新功能
-- `feature/*`: 功能分支
-- `fix/*`: 修复分支
-
----
+For full environment variables, backup, and restore instructions, see [README.md](./README.md) (or [README.th.md](./README.th.md)).

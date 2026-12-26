@@ -1,174 +1,78 @@
-# Easy DataSet 项目架构设计
+# MintSet Studio — Architecture Overview
 
-## 项目概述
+[English](./ARCHITECTURE.md) | [ภาษาไทย](./ARCHITECTURE.th.md)
 
-Easy DataSet 是一个用于创建大模型微调数据集的应用程序。用户可以上传文本文件，系统会自动分割文本并生成问题，最终生成用于微调的数据集。
+## Overview
 
-## 技术栈
+**MintSet Studio** is a full-stack Next.js 15 application backed by SQLite (via Prisma ORM) for generating, curating, evaluating, and exporting LLM fine-tuning datasets.
 
-- **前端框架**: Next.js 15 (App Router)
-- **UI 框架**: Material-UI (MUI)
-- **数据存储**: fs 文件系统模拟数据库
-- **开发语言**: JavaScript
+## High-Level Architecture
 
-## 目录结构
-
-```
-easy-dataset/
-├── app/                      # Next.js 应用目录
-│   ├── api/                 # API 路由
-│   │   └── projects/       # 项目相关 API
-│   ├── projects/           # 项目相关页面
-│   │   ├── [projectId]/    # 项目详情页面
-│   └── page.js            # 主页
-├── components/             # React 组件
-│   ├── home/              # 主页相关组件
-│   │   ├── HeroSection.js
-│   │   ├── ProjectList.js
-│   ├── Navbar.js          # 导航栏组件
-│   └── CreateProjectDialog.js
-├── lib/                    # 工具库
-│   └── db/                # 数据库模块
-│       ├── base.js        # 基础工具函数
-│       ├── projects.js    # 项目管理
-│       ├── datasets.js    # 数据集管理
-│       └── index.js       # 模块导出
-├── styles/                # 样式文件
-│   └── home.js           # 主页样式
-└── local-db/             # 本地数据库目录
+```mermaid
+flowchart TD
+    Browser["Web Browser (React 19 + MUI v5)"] --> MW["middleware.js (Default-Deny Gate)"]
+    MW --> AuthCheck["/api/internal/auth-check"]
+    MW --> App["Next.js App Router (Pages + API Routes)"]
+    App --> Guard["withAuth (lib/auth/guard.js)"]
+    Guard --> Services["Business Services (lib/services/)"]
+    Services --> FileProc["File Processing & Splitting (lib/file/)"]
+    Services --> LLM["Unified LLMClient (lib/llm/)"]
+    Services --> DB["Data Access Layer (lib/db/)"]
+    DB --> Prisma["Prisma ORM"]
+    Prisma --> SQLite["SQLite (prisma/db.sqlite)"]
+    Services --> LocalDB["Project Files (local-db/)"]
 ```
 
-## 核心模块设计
+## Runtime Bootstrap
 
-### 1. 数据库模块 (`lib/db/`)
+Every run mode (development, production, and Docker) starts through the shared launcher:
 
-#### base.js
+1. `scripts/prepare-db.cjs` checks `DATABASE_URL`, backs up the existing SQLite database if schema changes are pending, and runs `prisma db push`.
+2. `scripts/start.cjs` invokes `server/launcher.cjs`, which:
+   - Generates `INTERNAL_AUTH_SECRET` and a first-run `SETUP_TOKEN` (when no account exists).
+   - Stamps client IP/protocol headers according to `TRUST_PROXY`.
+   - Protects internal routes and handles graceful shutdown signals (`SIGINT`/`SIGTERM`).
+3. In Docker, `docker-entrypoint.sh` verifies write permissions on `/app/prisma` and `/app/local-db`, initializes or upgrades the database via `scripts/upgrade-db.cjs` (`server/db-upgrade.cjs`), and launches `start.cjs`.
 
-- 提供基础的文件操作功能
-- 确保数据库目录存在
-- 读写 JSON 文件的工具函数
+## Core Layers
 
-#### projects.js
+### 1. Security & Multi-User Access (`lib/auth/`, `middleware.js`)
 
-- 项目的 CRUD 操作
-- 项目配置管理
-- 项目目录结构维护
+- **Default-deny middleware**: Rejects unauthenticated requests to protected pages and APIs by delegating session checks to `/api/internal/auth-check`.
+- **Route guards**: API routes wrap handlers with `withAuth(scope, handler)` (`public`, `user`, `project`, `owner`, `admin`).
+- **Password hashing**: Scrypt-based salted hashes in `server/password.cjs`.
+- **Per-member secrets**: Project members store their own LLM API keys and Hugging Face / MinerU tokens, accessed strictly server-side via `lib/services/model-access.js`.
 
-#### datasets.js
+### 2. Document Processing (`lib/file/`)
 
-- 数据集生成和管理
-- 问题列表管理
-- 标签树管理
+- Supports PDF, Markdown, DOCX, EPUB, and TXT.
+- Multiple splitting strategies: Markdown structure, recursive separators, fixed length, and custom delimiters.
+- Stores uploaded files and derived artifacts under `local-db/<projectId>/`.
 
-### 2. 前端组件 (`components/`)
+### 3. LLM Integration (`lib/llm/`)
 
-#### Navbar.js
+- `lib/llm/core/index.js` exposes a unified `LLMClient` supporting both standard and streaming responses, reasoning/CoT extraction, vision input, and abort signals.
+- Usage metrics (provider, model, tokens, latency, status) are logged asynchronously to `LlmUsageLogs`.
+- Prompt templates live in `lib/llm/prompts/` and support project-level overrides (`CustomPrompts`) and language-aware generation (`lib/llm/common/prompt-language.js`).
 
-- 顶部导航栏
-- 项目切换
-- 模型选择
-- 主题切换
+### 4. Background Tasks & Services (`lib/services/`)
 
-#### home/ 目录组件
+- **Tasks (`lib/services/tasks/`)**: File processing, question generation, answer generation, multi-turn generation, and data distillation with cancellation via `lib/services/task-context.js`.
+- **Evaluation (`lib/services/eval/`, `lib/services/evaluation/`)**: Automated LLM-as-a-judge evaluation and scoring rubrics.
+- **Blind Test (`lib/services/blind-test.js`)**: Side-by-side human comparison (Arena-style).
+- **Images (`lib/services/images/`)**: Image QA datasets and PDF-to-image/ZIP imports.
+- **GA Pairs (`lib/services/ga/`)**: Genre–Audience pairs for diverse question generation.
 
-- HeroSection.js: 主页顶部展示区
-- ProjectList.js: 项目列表展示
-- CreateProjectDialog.js: 创建项目的对话框
+### 5. Data Model (`prisma/schema.prisma`)
 
-### 3. 页面路由 (`app/`)
+Main entity groups:
+- **Access**: `Users`, `Sessions`, `Projects`, `ProjectMembers`
+- **Content**: `UploadFiles`, `Chunks`, `Tags`, `GaPairs`, `Images`
+- **Datasets**: `Questions`, `QuestionTemplates`, `Datasets`, `DatasetConversations`, `ImageDatasets`
+- **Evaluation**: `EvalDatasets`, `EvalResults`
+- **Operations**: `ModelConfig`, `LlmProviders`, `LlmModels`, `CustomPrompts`, `Task`, `LlmUsageLogs`
 
-#### 主页 (`page.js`)
+## Internationalization
 
-- 项目列表展示
-- 创建项目入口
-- 数据统计展示
-
-#### 项目详情页 (`projects/[projectId]/`)
-
-- text-split/: 文献处理页面
-- questions/: 问题列表页面
-- datasets/: 数据集页面
-- settings/: 项目设置页面
-
-#### API 路由 (`api/`)
-
-- projects/: 项目管理 API
-- texts/: 文本处理 API
-- questions/: 问题生成 API
-- datasets/: 数据集管理 API
-
-## 数据流设计
-
-### 项目创建流程
-
-1. 用户通过主页或导航栏创建新项目
-2. 填写项目基本信息（名称、描述）
-3. 系统创建项目目录和初始配置文件
-4. 重定向到项目详情页
-
-### 文献处理流程
-
-1. 用户上传 Markdown 文件
-2. 系统保存原始文件到项目目录
-3. 调用文本分割服务，生成片段和目录结构
-4. 展示分割结果和提取的目录
-
-### 问题生成流程
-
-1. 用户选择需要生成问题的文本片段
-2. 系统调用大模型API生成问题
-3. 保存问题到问题列表和标签树
-
-### 数据集生成流程
-
-1. 用户选择需要生成答案的问题
-2. 系统调用大模型API生成答案
-3. 保存数据集结果
-4. 提供导出功能
-
-## 模型配置
-
-支持多种大模型提供商配置：
-
-- Ollama
-- OpenAI
-- 硅基流动
-- 深度求索
-- 智谱AI
-
-每个提供商支持配置：
-
-- API 地址
-- API 密钥
-- 模型名称
-
-## 未来扩展方向
-
-1. 支持更多文件格式（PDF、DOC等）
-2. 增加数据集质量评估功能
-3. 添加数据集版本管理
-4. 实现团队协作功能
-5. 增加更多数据集导出格式
-
-## 国际化处理
-
-### 技术选型
-
-- **国际化库**: i18next + react-i18next
-- **语言检测**: i18next-browser-languagedetector
-- **支持语言**: 英文(en)、简体中文(zh-CN)
-
-### 目录结构
-
-```
-easy-dataset/
-├── locales/              # 国际化资源目录
-│   ├── en/              # 英文翻译
-│   │   └── translation.json
-│   ├── zh-CN/           # 中文翻译
-│   │   └── translation.json
-│   └── pt-BR/           # 中文翻译
-│       └── translation.json
-├── lib/
-│   └── i18n.js          # i18next 配置
-```
+- `locales/` holds 6 translation packs: `en`, `th`, `zh-CN`, `tr`, `it`, `pt-BR`.
+- Completeness across all locales is verified by `tests/locales.test.mjs`.
