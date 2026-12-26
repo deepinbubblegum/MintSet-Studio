@@ -197,6 +197,7 @@ const ROWS = {
 };
 
 const FORGED = 'forged-id';
+const FORGED_PROJECT = 'forged-project';
 const handlers = routes
   .filter(({ route }) => !/^(auth|internal)\//.test(route)) // auth.e2e.mjs has those
   .flatMap(({ route, handlers }) =>
@@ -386,7 +387,7 @@ async function snapshot() {
 /** { key: the changed fields, a whole new row, or null when it is gone } */
 function changes(before, now) {
   const found = {};
-  // The use of the AI is written down some time after the answer; it has a test of its own
+  // The use of the AI is written down some time after the answer: see usedFor
   const isLate = key => key.startsWith('LlmUsageLogs ');
   for (const key of new Set([...Object.keys(before), ...Object.keys(now)])) {
     if (isLate(key)) continue;
@@ -415,8 +416,21 @@ function forge(value) {
   if (Array.isArray(value)) return value.map(forge);
   if (!value || typeof value !== 'object') return value;
   const fields = Object.entries(value).map(([key, inner]) => [key, forge(inner)]);
-  const other = { projectId: idsC.project, ownerId: idsC.user, userId: idsC.user };
+  // The use of a model is written down for the project that its settings name
+  const projectId = 'endpoint' in value ? FORGED_PROJECT : idsC.project;
+  const other = { projectId, ownerId: idsC.user, userId: idsC.user };
   return { id: FORGED, ...other, createAt: 0, ...Object.fromEntries(fields) };
+}
+
+/** The projects that the use of the AI is written down for, once all the requests are */
+async function usedFor(count) {
+  const where = { projectId: { in: [idsA.project, FORGED_PROJECT, 'unknown'] } };
+  let logs = [];
+  for (let i = 0; i < 250 && logs.length < count; i++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    logs = await app.db.llmUsageLogs.findMany({ where });
+  }
+  return logs.map(({ projectId }) => projectId);
 }
 
 async function send(person, method, route, project, { params = {}, query = {}, json, headers, body, form }) {
@@ -496,6 +510,7 @@ describe('every handler', () => {
         const replies = [...(row.replies ?? ['mock answer'])];
         app.ai.reply = () => (replies.length > 1 ? replies.shift() : replies[0]);
         const now = await snapshot();
+        const asked = app.ai.requests.length;
         const request = row.request(ids);
         const answer = await send(person, method, route, idsA.project, { ...request, json: forge(request.json) });
         assert.equal(answer.status, row.status ?? 200, answer.text);
@@ -503,26 +518,16 @@ describe('every handler', () => {
         if (row.saves) assert.deepEqual(changed, row.saves(ids));
         else if (method === 'GET') assert.deepEqual(changed, {});
         else if (method === 'DELETE') assert.notDeepEqual(changed, {});
-        for (const bad of [FORGED, idsC.project, idsC.user, '1970-01-01'])
+        for (const bad of [FORGED, FORGED_PROJECT, idsC.project, idsC.user, '1970-01-01'])
           assert.ok(!JSON.stringify(changed).includes(bad), `${bad} was saved: ${JSON.stringify(changed)}`);
         assert.ok(!answer.text.includes(secretOf(idsC)) && !answer.text.includes('TOKEN-'), answer.text);
+        // Every request but those for a list of models
+        const used = app.ai.requests.slice(asked).filter(({ path }) => !path.endsWith('/models')).length;
+        if (used > 0) assert.deepEqual(await usedFor(used), Array(used).fill(idsA.project));
       }
       app.aiRequests = app.ai.requests.length;
     });
   }
-
-  test('the use of the AI is counted for the project it happened in', async () => {
-    const { b } = people;
-    const { request } = ROWS[`POST ${P}/chunks/[chunkId]/clean`];
-    await send(b, 'POST', `${P}/chunks/[chunkId]/clean`, idsA.project, forge(request(idsB)));
-    for (let i = 0; i < 100 && (await app.db.llmUsageLogs.count()) === 0; i++)
-      await new Promise(resolve => setTimeout(resolve, 20));
-    const logs = await app.db.llmUsageLogs.findMany();
-    assert.deepEqual(
-      logs.map(({ projectId }) => projectId),
-      [idsA.project]
-    );
-  });
 });
 
 describe('projects, models and defaults belong to people', () => {
@@ -581,14 +586,22 @@ describe('projects, models and defaults belong to people', () => {
 
   test('migrated projects belong to the administrator who started it', async () => {
     const { admin } = people;
+    // Another project has the same question, not answered yet
+    const SAME = 'the same question';
+    await app.db.questions.update({ where: { id: idsC.question }, data: { question: SAME } });
+    const question = { question: SAME, label: 'l' };
     const add = (id, uploadedFiles) => {
       const folder = path.join(app.dataDir, 'local-db', id);
       fs.mkdirSync(path.join(folder, 'files'), { recursive: true });
       const write = (name, value) => fs.writeFileSync(path.join(folder, name), JSON.stringify(value));
       write('config.json', { name: id, description: 'd', uploadedFiles });
       write('model-config.json', [{ name: 'm', providerId: 'p', provider: 'p', endpoint: 'e', apiKey: 'k' }]);
-      write('questions.json', []);
-      write('datasets.json', []);
+      write('questions.json', [{ chunkId: 'doc-part-1', questions: [question] }]);
+      const createdAt = '2025-01-01T00:00:00.000Z';
+      const answer = { questionLabel: 'l', answer: 'a', model: 'm', createdAt };
+      write('datasets.json', [{ chunkId: 'doc-part-1', question: SAME, ...answer }]);
+      fs.mkdirSync(path.join(folder, 'chunks'));
+      fs.writeFileSync(path.join(folder, 'chunks', 'doc-part-1.txt'), 'text');
       fs.writeFileSync(path.join(folder, 'files', 'doc.md'), 'x');
     };
     add('old-project', ['doc.md']);
@@ -600,13 +613,21 @@ describe('projects, models and defaults belong to people', () => {
       ({ task } = (await admin.send('GET', `/api/projects/migrate?taskId=${json.taskId}`)).json);
     }
     assert.equal(task.status, 'completed');
-    const include = { ProjectMembers: true, ModelConfig: true, UploadFiles: true };
+    // The folder without a config is skipped, the one with a bad name is reported
+    assert.deepEqual(
+      task.errors.map(({ projectId }) => projectId),
+      ['bad-project']
+    );
+    const include = { ProjectMembers: true, ModelConfig: true, UploadFiles: true, Questions: true, Datasets: true };
     const project = await app.db.projects.findUnique({ where: { id: 'old-project' }, include });
     const { id } = admin.user;
     assert.deepEqual(
       [project.ownerId, project.ProjectMembers[0].userId, project.ModelConfig[0].userId, project.UploadFiles.length],
       [id, id, id, 1]
     );
+    assert.equal(project.Datasets[0].questionId, project.Questions[0].id);
+    assert.equal(project.Questions[0].answered, true);
+    assert.equal((await app.db.questions.findUnique({ where: { id: idsC.question } })).answered, false);
     assert.equal(await app.db.projects.count({ where: { id: 'bad-project' } }), 0);
   });
 });
