@@ -302,6 +302,7 @@ Both only count while there is no account. Once you can log in, run `docker comp
 ### Accounts, Sharing and Keys
 
 - **Accounts**: admins add and disable accounts and set new passwords under account menu > Manage users. The app does not show them other people's projects, but they can set someone's password and log in as that person. Whoever has access to the computer can read the whole database.
+- **Leaked password**: a new password logs the account out everywhere but does not stop its running tasks. If someone else knew the password, also stop the tasks or disable the account.
 - **Sharing**: the owner of a project opens the menu on its card, clicks Share and enters the exact username. Members can change everything in the project, but only the owner can share or delete it.
 - **Keys**: everyone enters their own API keys and tokens in the settings of each project. AI work always uses the key of the person who starts it. Saved keys are never shown again.
 
@@ -360,7 +361,9 @@ Set them in the shell, or write a value in `docker-compose.yml`, such as `- TRUS
 
 Others in your network open `http://<address of your computer>:1717`. Over plain HTTP, people on the same network can intercept passwords and logins, so use it only in a network you trust and leave `COOKIE_SECURE` unset.
 
-Do not open port 1717 to the internet. Put a reverse proxy with HTTPS on the same computer, and change two lines in `docker-compose.yml`, so that nobody can go around it:
+The app runs on Next.js 14, which gets no more security fixes. Keep it on your own computer or in a network you trust.
+
+Do not open port 1717 to the internet. If you need access from outside anyway, put a reverse proxy with HTTPS on the same computer, and change two lines in `docker-compose.yml`, so that nobody can go around it:
 
 ```yml
 ports:

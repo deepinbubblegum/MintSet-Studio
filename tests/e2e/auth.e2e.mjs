@@ -102,6 +102,28 @@ describe('an app with accounts', () => {
     }
   });
 
+  test('an upgrade request is handled like any other, and the server connects nowhere', async () => {
+    let connections = 0;
+    const target = net.createServer(() => connections++).listen(0, '127.0.0.1');
+    await once(target, 'listening');
+    try {
+      for (const url of [
+        `http://127.0.0.1:${target.address().port}/x`,
+        'http://localhost/x',
+        '/',
+        '/_next/webpack-hmr'
+      ])
+        for (const upgrade of ['websocket', 'h2c']) {
+          const { status } = await app.send('GET', url, { headers: { connection: 'Upgrade', upgrade } });
+          assert.ok([307, 308, 404].includes(status), `${url}: ${status}`);
+        }
+    } finally {
+      target.close();
+    }
+    assert.equal(connections, 0);
+    assert.doesNotMatch(app.output(), /Failed to proxy/);
+  });
+
   test('a project opens for its owner and members only, and others cannot tell that it exists', async () => {
     for (const person of [a, b]) {
       assert.equal((await person.send('GET', `/api/projects/${project}`)).json.name, 'Private name');

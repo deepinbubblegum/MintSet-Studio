@@ -157,18 +157,22 @@ async function startServer({
       res.end('Internal Server Error');
     }
   });
-  server.on('upgrade', async (req, socket, head) => {
-    stampRequest(req);
-    // Node leaves an upgraded socket without an error listener
-    socket.on('error', () => {});
-    try {
-      await ready;
-      await app.upgradeHandler(req, socket, head);
-    } catch (error) {
-      logFailure(req, error);
-      socket.destroy();
-    }
-  });
+  // Next's handler can be made to connect to other addresses, without a login (CVE-2026-44578). Without a listener,
+  // Node treats an upgrade like any other request, and only hot reload needs one
+  if (dev)
+    server.on('upgrade', async (req, socket, head) => {
+      // Node leaves an upgraded socket without an error listener
+      socket.on('error', () => {});
+      if (!req.url.startsWith('/_next/webpack-hmr')) return socket.end();
+      stampRequest(req);
+      try {
+        await ready;
+        await app.upgradeHandler(req, socket, head);
+      } catch (error) {
+        logFailure(req, error);
+        socket.destroy();
+      }
+    });
 
   try {
     // Listen first: on a busy port, loading Next would already have cleared the running app's .next
@@ -182,12 +186,12 @@ async function startServer({
     process.env.__NEXT_PRIVATE_ORIGIN = `http://localhost:${port}`;
 
     app = require('next')({ dev, dir, port, hostname });
-    // Next would add its own upgrade listener on the first request and handle each socket twice
+    // Next would add its own upgrade listener on the first request, also in production
     app.didWebSocketSetup = true;
     handle = app.getRequestHandler();
     await app.prepare();
     // Not a public method: a Next upgrade may rename it
-    if (typeof app.upgradeHandler !== 'function') throw new Error('This Next version has no upgradeHandler');
+    if (dev && typeof app.upgradeHandler !== 'function') throw new Error('This Next version has no upgradeHandler');
     settle.resolve();
     await openAccounts(port, onSetupToken);
   } catch (error) {

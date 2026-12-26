@@ -592,6 +592,25 @@ describe('deleting', () => {
     await ai.closed(2);
     assert.equal(ai.requests.length, 2);
   });
+
+  test('a project cancels what people ask for directly, and only there', async () => {
+    const signals = [{ userId: 'a', projectId }, person, { ...person, projectId: 'other' }].map(who =>
+      runForUser(who, currentSignal)
+    );
+    ai.hold();
+    const rejected = assert.rejects(
+      runForUser(person, () => new LLMClient(model).getResponse('x')),
+      TaskStoppedError
+    );
+    await ai.waitFor(1);
+    assert.equal(await deleteProject(projectId), true);
+    assert.deepEqual(
+      signals.map(({ aborted }) => aborted),
+      [true, true, false]
+    );
+    await rejected;
+    await ai.closed(1);
+  });
 });
 
 test('a vote while a blind test is deleted leaves no result behind', async t => {

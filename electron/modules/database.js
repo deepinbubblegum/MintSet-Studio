@@ -9,14 +9,14 @@ const { upgradeDatabase } = require('./db-upgrade.cjs');
  * @returns {Promise<boolean>} 操作是否成功
  */
 async function clearDatabaseCache(app) {
-  // 清理local-db目录，保留db.sqlite文件
+  // 清理local-db目录，保留数据库文件
   const localDbDir = path.join(app.getPath('userData'), 'local-db');
   if (fs.existsSync(localDbDir)) {
     // 读取目录下所有文件
     const files = await fs.promises.readdir(localDbDir);
-    // 删除除了db.sqlite之外的所有文件
+    // 删除其他文件，但保留数据库、应用运行时正在使用的 -journal/-wal/-shm 文件以及备份
     for (const file of files) {
-      if (file !== 'db.sqlite') {
+      if (!file.startsWith('db.sqlite') && !file.startsWith('db-backup-')) {
         const filePath = path.join(localDbDir, file);
         const stat = await fs.promises.stat(filePath);
         if (stat.isFile()) {

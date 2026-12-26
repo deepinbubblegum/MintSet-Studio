@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
 import fs from 'fs/promises';
-import { getProjectPath } from '@/lib/db/base';
+import { getProjectPath, writeJsonFile } from '@/lib/db/base';
 import { getTaskConfig } from '@/lib/db/projects';
 import { processTask } from '@/lib/services/tasks';
 import { modelNames, publicTask } from '@/lib/services/task-view';
@@ -104,7 +104,7 @@ export const PUT = withAuth({ scope: 'project' }, async (request, { projectId, u
     await saveUserTokens({ projectId, userId: user.id, input: tokens });
     // 写入任务配置文件
     if (hasSettings) {
-      await fs.writeFile(path.join(projectPath, 'task-config.json'), JSON.stringify(taskConfig, null, 2), 'utf-8');
+      await writeJsonFile(path.join(projectPath, 'task-config.json'), taskConfig);
     }
 
     return NextResponse.json({ message: 'Task configuration updated successfully' });

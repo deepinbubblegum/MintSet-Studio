@@ -7,10 +7,11 @@ import { after, before, beforeEach, test } from 'node:test';
 
 // A throwaway database, never the real one in prisma/ or local-db/
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-test-'));
-process.env.DATABASE_URL = `file:${path.join(dir, 'test.sqlite').replaceAll('\\', '/')}`;
+// Waits 1 instead of 5 seconds for a lock
+process.env.DATABASE_URL = `file:${path.join(dir, 'test.sqlite').replaceAll('\\', '/')}?socket_timeout=1`;
 execSync('npx prisma db push --skip-generate', { stdio: 'pipe' });
 
-const { db } = await import('@/lib/db/index');
+const { db, oneConnection } = await import('@/lib/db/index');
 const { batchSaveTags, deleteTag, updateTag } = await import('@/lib/db/tags');
 const { getDatasetsIds } = await import('@/lib/db/datasets');
 const { getQuestionsByTag } = await import('@/lib/db/questions');
@@ -212,4 +213,33 @@ test('export format keeps the reasoning inside <think> and sets its language', (
   assert.deepEqual(formatDataBatch([row], { formatType: 'custom', customFields }), [
     { q: 'q', a: 'a', label: 'Data Science', chunk: 'text' }
   ]);
+});
+
+test('the database address gets one connection, unless it names a number itself', () => {
+  for (const [from, to] of [
+    ['file:./db.sqlite', 'file:./db.sqlite?connection_limit=1'],
+    ['file:C:\\Users\\ก ข#1\\db.sqlite', 'file:C:\\Users\\ก ข#1\\db.sqlite?connection_limit=1'],
+    ['file:/a/db.sqlite?socket_timeout=9', 'file:/a/db.sqlite?socket_timeout=9&connection_limit=1'],
+    ['file:/a/db.sqlite?socket_timeout=9&connection_limit=3', 'file:/a/db.sqlite?socket_timeout=9&connection_limit=3'],
+    [undefined, undefined]
+  ])
+    assert.equal(oneConnection(from), to);
+});
+
+test('a write waits for a long transaction instead of failing at the lock of SQLite', async () => {
+  let entered;
+  const inside = new Promise(resolve => (entered = resolve));
+  const long = db.$transaction(async tx => {
+    await tx.projects.update({ where: { id: projectId }, data: { description: 'long' } });
+    entered();
+    // Longer than the socket_timeout above, after which a second connection gives up
+    await new Promise(resolve => setTimeout(resolve, 2500));
+  });
+  await inside;
+  await Promise.all([
+    long,
+    db.projects.update({ where: { id: projectId }, data: { description: 'short' } }),
+    db.$transaction(tx => tx.projects.count())
+  ]);
+  assert.equal((await db.projects.findUnique({ where: { id: projectId } })).description, 'short');
 });

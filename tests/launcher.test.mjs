@@ -38,11 +38,14 @@ const track = item => {
   return item;
 };
 
+const UPGRADE = ['Connection: Upgrade', 'Upgrade: websocket'];
+const HOT_RELOAD = '/_next/webpack-hmr?page=/';
+
 /** Sends raw header lines, so letter case and repetition reach the server as written */
-function send(port, lines) {
+function send(port, lines, url = '/page') {
   const socket = track(net.connect(port, '127.0.0.1'));
   socket.on('error', () => {});
-  socket.write(['GET /page HTTP/1.1', 'Host: x', ...lines, '', ''].join('\r\n'));
+  socket.write([`GET ${url} HTTP/1.1`, 'Host: x', ...lines, '', ''].join('\r\n'));
   return socket;
 }
 
@@ -170,7 +173,7 @@ test('startServer holds and stamps requests and upgrades until Next is ready', a
   while (!finishPrepare) await new Promise(resolve => setTimeout(resolve, 5));
 
   const page = fetch(`http://127.0.0.1:${port}/`, { headers: { 'x-client-ip': '6.6.6.6' } });
-  const socket = send(port, ['Connection: Upgrade', 'Upgrade: websocket', 'X-Client-IP: 6.6.6.6']);
+  const socket = send(port, [...UPGRADE, 'X-Client-IP: 6.6.6.6'], HOT_RELOAD);
   await new Promise(resolve => setTimeout(resolve, 50));
   assert.equal(started, false);
   assert.deepEqual(upgrades, []);
@@ -227,9 +230,53 @@ test('checkPort leaves a free port free', async () => {
   assert.equal(await checkPort(port), false);
 });
 
-test('startServer rejects when Next has no upgrade handler', async () => {
-  fakeNext({ prepare: async () => {}, getRequestHandler: () => () => {} });
-  await assert.rejects(startServer({ dev: false, port: 0 }), /upgradeHandler/);
+test('startServer needs the upgrade handler of Next in development only', async () => {
+  const app = { prepare: async () => {}, getRequestHandler: () => () => {} };
+  fakeNext({ ...app });
+  await assert.rejects(startServer({ dev: true, port: 0 }), /upgradeHandler/);
+  fakeNext({ ...app });
+  track(await startServer({ dev: false, port: 0 }));
+});
+
+for (const dev of [true, false])
+  test(`an upgrade request cannot make the server connect elsewhere, ${dev ? 'in development' : 'in production'}`, async () => {
+    let connections = 0;
+    const target = track(net.createServer(() => connections++));
+    target.listen(0, '127.0.0.1');
+    await once(target, 'listening');
+    const app = {
+      prepare: async () => {},
+      getRequestHandler: () => (req, res) => res.end('like any other request'),
+      // As Next does (CVE-2026-44578)
+      upgradeHandler: (req, socket) => socket.pipe(net.connect(target.address().port, '127.0.0.1')).pipe(socket)
+    };
+    fakeNext(app);
+    const { port } = track(await startServer({ dev, port: 0 })).address();
+    const elsewhere = `http://127.0.0.1:${target.address().port}`;
+    for (const url of [`${elsewhere}/x`, `${elsewhere}${HOT_RELOAD}`, '/page', '/_next/other']) {
+      const socket = send(port, [...UPGRADE, 'Connection: close'], url);
+      const text = Buffer.concat(await socket.toArray()).toString();
+      if (dev) assert.equal(text, '', url);
+      else assert.match(text, /^HTTP\/1\.1 200[^]*like any other request/, url);
+    }
+    assert.equal(connections, 0);
+    assert.equal(app.didWebSocketSetup, true, 'Next would add its own upgrade listener');
+  });
+
+test('clearing the cache leaves the database, its journals and backups alone', async t => {
+  const { clearDatabaseCache } = require('../electron/modules/database.js');
+  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-cache-'));
+  global.appLog = () => {};
+  t.after(() => {
+    delete global.appLog;
+    fs.rmSync(userData, { recursive: true, force: true });
+  });
+  const folder = path.join(userData, 'local-db');
+  fs.mkdirSync(path.join(folder, 'project'), { recursive: true });
+  const kept = ['db-backup-20261226-120000.sqlite', 'db.sqlite', 'db.sqlite-journal', 'db.sqlite-shm', 'db.sqlite-wal'];
+  for (const name of [...kept, 'db.json', 'other.tmp']) fs.writeFileSync(path.join(folder, name), 'x');
+  await clearDatabaseCache({ getPath: () => userData });
+  assert.deepEqual(fs.readdirSync(folder).sort(), [...kept, 'project'].sort());
 });
 
 test('a failing handler ends the request and is logged without headers', async t => {
@@ -248,11 +295,11 @@ test('a failing handler ends the request and is logged without headers', async t
       throw new Error('boom');
     }
   });
-  const { port } = track(await startServer({ dev: false, port: 0 })).address();
+  const { port } = track(await startServer({ dev: true, port: 0 })).address();
   const url = `http://127.0.0.1:${port}`;
   assert.equal((await fetch(url, { headers: { cookie: 'private' } })).status, 500);
   await assert.rejects(fetch(`${url}/started`).then(res => res.text()));
-  const socket = send(port, ['Connection: Upgrade', 'Upgrade: websocket', 'Cookie: private']);
+  const socket = send(port, [...UPGRADE, 'Cookie: private'], HOT_RELOAD);
   await once(socket, 'close');
   const output = log.mock.calls.map(call => call.arguments.join(' ')).join();
   assert.equal(output.match(/Error: boom/g).length, 3);

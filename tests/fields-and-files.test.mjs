@@ -78,6 +78,29 @@ test('projectFile accepts plain names only', async () => {
   for (const id of ['..', '', 'a/b', undefined]) await assert.rejects(projectFile(id, 'files', 'a.md'), /Invalid/);
 });
 
+test('the task settings are replaced as a whole, so that no task reads half a file', async () => {
+  process.env.INTERNAL_AUTH_SECRET = 'the secret';
+  const { createSession } = await import('@/lib/auth/session');
+  const { PUT } = await import('@/app/api/projects/[projectId]/tasks/route');
+  await db.users.create({ data: { id: 'u', username: 'user', passwordHash: 'x' } });
+  await db.projects.create({
+    data: { id: 'settings', name: 'n', description: '', ownerId: 'u', ProjectMembers: { create: { userId: 'u' } } }
+  });
+  const folder = path.join(process.cwd(), 'local-db', 'settings');
+  fs.mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, 'task-config.json');
+  fs.writeFileSync(file, 'old');
+  // A second name for the same file: it changes too when the file is written over
+  fs.linkSync(file, path.join(folder, 'opened'));
+
+  const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+  const request = new Request('http://localhost/x', { method: 'PUT', headers, body: '{"concurrencyLimit":2}' });
+  assert.equal((await PUT(request, { params: { projectId: 'settings' } })).status, 200);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { concurrencyLimit: 2 });
+  assert.equal(fs.readFileSync(path.join(folder, 'opened'), 'utf8'), 'old');
+  assert.equal(await deleteProject('settings'), true);
+});
+
 test('deleting a project removes its own folder and nothing else', async () => {
   const root = path.join(process.cwd(), 'local-db');
   const folders = ['outside', 'local-db/Victim_1/files', 'local-db/own/files'].map(name => path.resolve(name));
