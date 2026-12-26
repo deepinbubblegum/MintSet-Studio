@@ -37,7 +37,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params, user
         };
         insertModelConfigList.push(data);
       });
-      modelConfigList = await createInitModelConfig(insertModelConfigList);
+      modelConfigList = await createInitModelConfig({ projectId, userId: user.id }, insertModelConfigList);
     }
     modelConfigList = sortProvidersByPriority(modelConfigList, item => item.providerId);
     let project = await getProjectFor(projectId, user.id);
@@ -46,6 +46,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params, user
       defaultModelConfigId: project.defaultModelConfigId
     });
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     console.error('Error obtaining model configuration:', String(error));
     return NextResponse.json({ error: 'Failed to obtain model configuration' }, { status: 500 });
   }

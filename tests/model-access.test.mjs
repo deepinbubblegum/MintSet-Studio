@@ -176,6 +176,33 @@ test('tokens follow the same rule, each by itself, for one person', async () => 
   assert.deepEqual(await tokensOf(undefined), { huggingfaceToken: '', minerUToken: '' });
 });
 
+test('whoever was removed while a request was on its way saves nothing', async () => {
+  const { GET } = await import('@/app/api/projects/[projectId]/model-config/route');
+  const { createInitModelConfig } = await import('@/lib/db/model-config');
+  const person = { projectId, userId: 'b' };
+  const models = () => db.modelConfig.count({ where: { userId: 'b' } });
+  await db.modelConfig.create({ data: { ...settings, id: 'mb', userId: 'b', apiKey: 'KEY-B' } });
+  await db.projectMembers.delete({ where: { projectId_userId: person } });
+
+  const gone = { status: 404, message: 'Not found' };
+  await assert.rejects(saveModel({ ...person, input: { ...settings, apiKey: 'KEY-B' } }), gone);
+  await assert.rejects(saveModel({ ...person, input: { id: 'mb', apiKey: 'KEY-2' } }), gone);
+  assert.equal((await rowOf('mb')).apiKey, 'KEY-B');
+  await assert.rejects(saveUserTokens({ ...person, input: { huggingfaceToken: 'HF' } }), gone);
+  await assert.rejects(createInitModelConfig(person, [{ ...settings, userId: 'b' }]), gone);
+  assert.equal(await models(), 1);
+
+  // A member still gets the models to start with, and can save settings without any token
+  await db.projectMembers.create({ data: person });
+  await db.modelConfig.deleteMany({ where: person });
+  const headers = { cookie: `easy_dataset_session=${await createSession('b')}` };
+  const context = { params: { projectId } };
+  const answer = await GET(new Request('http://localhost/x', { headers }), context);
+  assert.equal(answer.status, 200);
+  assert.equal(await models(), (await answer.json()).data.length);
+  await saveUserTokens({ ...person, input: {} });
+});
+
 test('withAuth loads the model that a request names, or refuses the request', async () => {
   const cookie = `easy_dataset_session=${await createSession('a')}`;
   const handler = withAuth({ scope: 'project', model: true }, async (request, { model }) =>
