@@ -167,8 +167,9 @@ export default function FileList({
   // 全选文件（包括所有页面的文件）
   const handleSelectAll = async () => {
     try {
-      // 获取项目中所有文件的ID
-      const response = await fetch(`/api/projects/${projectId}/files?getAllIds=true`);
+      // 获取所有符合搜索条件的文件ID
+      const params = new URLSearchParams({ getAllIds: 'true', fileName: searchTerm.trim() });
+      const response = await fetch(`/api/projects/${projectId}/files?${params}`);
       if (!response.ok) {
         throw new Error('获取文件列表失败');
       }
@@ -217,13 +218,14 @@ export default function FileList({
   };
 
   const handleViewContent = async fileId => {
-    getFileContent(fileId);
-    setViewDialogOpen(true);
+    if (await getFileContent(fileId)) setViewDialogOpen(true);
   };
 
   const handleDownload = async (fileId, fileName) => {
     setPageLoading(true);
     const text = await getFileContent(fileId);
+    setPageLoading(false);
+    if (!text) return;
 
     // Modify the filename if it ends with .pdf
     let downloadName = fileName || 'download.txt';
@@ -243,8 +245,6 @@ export default function FileList({
 
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-
-    setPageLoading(false);
   };
 
   const getFileContent = async fileId => {
@@ -258,6 +258,7 @@ export default function FileList({
       return data;
     } catch (error) {
       console.error(t('textSplit.fetchChunksError'), error);
+      toast.error(t('textSplit.fileContentUnavailable'), { duration: 8000 });
     }
   };
 
@@ -515,11 +516,8 @@ export default function FileList({
   const confirmBatchDelete = () => {
     setBatchDeleteDialogOpen(false);
 
-    // 检查是否还有其他文件
-    const remainingFilesCount = files.total - array.length;
-
-    // 如果删除后没有文件了，直接执行删除（keep 模式）
-    if (remainingFilesCount === 0) {
+    // 如果删除后没有文件了，直接执行删除（keep 模式）。搜索时 files.total 只是搜索结果的数量
+    if (!searchTerm.trim() && files.total === array.length) {
       executeBatchDelete('keep');
       return;
     }
@@ -584,6 +582,8 @@ export default function FileList({
           defaultValue: `成功删除 ${result.deletedCount || array.length} 个文件`
         })
       );
+      if (result.domainTreeError)
+        toast.warning(t('textSplit.domainTreeNotUpdated', { error: result.domainTreeError }), { duration: 8000 });
     } catch (error) {
       console.error('批量删除文件失败:', error);
       toast.error(t('textSplit.batchDeleteFailed', { defaultValue: '批量删除失败' }));
@@ -631,7 +631,7 @@ export default function FileList({
           {files.total > 0 && (
             <Box sx={{ display: 'flex', gap: 1 }}>
               {/* 全选/取消全选按钮 */}
-              {array.length === files.total ? (
+              {array.length === files.total && files.data.every(({ id }) => array.includes(String(id))) ? (
                 <Button
                   variant="outlined"
                   size="small"

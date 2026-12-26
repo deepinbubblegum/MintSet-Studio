@@ -16,6 +16,7 @@ import AutoDistillProgress from '@/components/distill/AutoDistillProgress';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { taskError } from '@/lib/util/task-error';
 
 export default function DistillPage() {
   const { t, i18n } = useTranslation();
@@ -266,7 +267,7 @@ export default function DistillPage() {
       }
     } catch (error) {
       console.error('创建后台蒸馏任务失败:', error);
-      toast.error(error.message || t('distill.backgroundTaskFailed'));
+      toast.error(taskError(t, error));
     }
   };
 
@@ -289,8 +290,7 @@ export default function DistillPage() {
     <Container maxWidth="lg" sx={{ mt: 4, mb: 8 }}>
       <Paper elevation={0} sx={{ p: 3, borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
         <Box
-          sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4, paddingLeft: '32px' }}
-        >
+          sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4, paddingLeft: '32px' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography variant="h5" component="h1" fontWeight="bold">
               {t('distill.title')}
@@ -305,8 +305,7 @@ export default function DistillPage() {
                       : 'https://docs.easy-dataset.com/jin-jie-shi-yong/images-and-media';
                   window.open(helpUrl, '_blank');
                 }}
-                sx={{ color: 'text.secondary' }}
-              >
+                sx={{ color: 'text.secondary' }}>
                 <HelpOutlineIcon fontSize="small" />
               </IconButton>
             </Tooltip>
@@ -319,8 +318,7 @@ export default function DistillPage() {
               onClick={handleOpenAutoDistillDialog}
               disabled={!selectedModel}
               startIcon={<AutoFixHighIcon />}
-              sx={{ px: 3, py: 1 }}
-            >
+              sx={{ px: 3, py: 1 }}>
               {t('distill.autoDistillButton')}
             </Button>
             <Button
@@ -330,8 +328,7 @@ export default function DistillPage() {
               onClick={() => handleOpenTagDialog(null)}
               disabled={!selectedModel}
               startIcon={<AddIcon />}
-              sx={{ px: 3, py: 1 }}
-            >
+              sx={{ px: 3, py: 1 }}>
               {t('distill.generateRootTags')}
             </Button>
           </Box>

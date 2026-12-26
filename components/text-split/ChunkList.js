@@ -10,6 +10,8 @@ import BatchEditChunksDialog from './BatchEditChunkDialog';
 import ChunkBatchDeleteDialog from './ChunkBatchDeleteDialog';
 import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { request } from '@/lib/util/request';
 
 /**
  * Chunk list component
@@ -66,6 +68,24 @@ export default function ChunkList({
     return count;
   }, [advancedFilters]);
 
+  const { t } = useTranslation();
+  // The server searches, because the list holds only the start of each text
+  const { contentKeyword } = advancedFilters;
+  const [matchingIds, setMatchingIds] = useState(new Set());
+  useEffect(() => {
+    if (!contentKeyword) return undefined;
+    let isCurrent = true;
+    request(`/api/projects/${projectId}/split?keyword=${encodeURIComponent(contentKeyword)}`)
+      .then(data => isCurrent && setMatchingIds(new Set(data.chunks.map(({ id }) => id))))
+      .catch(error => {
+        console.error('Failed to search the text blocks:', error);
+        if (isCurrent) toast.error(t('textSplit.fetchChunksFailed'));
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [contentKeyword, chunks, projectId, t]);
+
   const sortedChunks = useMemo(
     () =>
       [...chunks].sort((a, b) => {
@@ -89,14 +109,13 @@ export default function ChunkList({
   const filteredChunks = useMemo(() => {
     return sortedChunks.filter(chunk => {
       if (advancedFilters.contentKeyword) {
-        const keyword = advancedFilters.contentKeyword.toLowerCase();
-        if (!chunk.content?.toLowerCase().includes(keyword)) {
-          return false;
-        }
+        if (!matchingIds.has(chunk.id)) return false;
       }
 
       const size = chunk.size || 0;
-      if (size < advancedFilters.sizeRange[0] || size > advancedFilters.sizeRange[1]) {
+      const [min, max] = advancedFilters.sizeRange;
+      // The end of the slider means no limit: blocks can be longer
+      if (size < min || (max < 10000 && size > max)) {
         return false;
       }
 
@@ -109,7 +128,7 @@ export default function ChunkList({
 
       return true;
     });
-  }, [sortedChunks, advancedFilters]);
+  }, [sortedChunks, advancedFilters, matchingIds]);
 
   // 褰撶瓫閫夋潯浠跺彉鍖栨椂锛屾竻闄や笉鍦ㄧ瓫閫夌粨鏋滀腑鐨勯€変腑椤?
   useEffect(() => {
@@ -123,7 +142,6 @@ export default function ChunkList({
     return filteredChunks.slice(startIndex, startIndex + itemsPerPage);
   }, [filteredChunks, page]);
   const totalPages = useMemo(() => Math.ceil(filteredChunks.length / itemsPerPage), [filteredChunks.length]);
-  const { t } = useTranslation();
 
   const handlePageChange = (event, value) => {
     setPage(value);
@@ -169,7 +187,6 @@ export default function ChunkList({
   const handleEditChunk = async (chunkId, newContent) => {
     if (onEdit) {
       onEdit(chunkId, newContent);
-      onChunksUpdate();
     }
   };
 
@@ -241,6 +258,7 @@ export default function ChunkList({
     } catch (error) {
       console.error('鎵归噺缂栬緫澶辫触:', error);
       // 杩欓噷鍙互娣诲姞閿欒鎻愮ず
+      toast.error(t('batchEdit.editFailed'));
     } finally {
       setBatchEditLoading(false);
     }
@@ -370,8 +388,7 @@ export default function ChunkList({
             textAlign: 'center',
             border: `1px solid ${theme.palette.divider}`,
             borderRadius: 2
-          }}
-        >
+          }}>
           <Typography variant="body1" color="textSecondary">
             {t('textSplit.noChunks')}
           </Typography>

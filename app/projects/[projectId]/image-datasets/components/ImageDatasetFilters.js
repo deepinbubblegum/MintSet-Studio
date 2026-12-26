@@ -18,14 +18,15 @@ export default function ImageDatasetFilters({
       {/* 搜索框 - 完全参考数据集管理的设计 */}
       <Paper
         component="form"
+        // Otherwise Enter loads the page again and the search is lost
+        onSubmit={e => e.preventDefault()}
         sx={{
           p: '2px 4px',
           display: 'flex',
           alignItems: 'center',
           width: 400,
           borderRadius: 2
-        }}
-      >
+        }}>
         <IconButton sx={{ p: '10px' }} aria-label="search">
           <SearchIcon />
         </IconButton>

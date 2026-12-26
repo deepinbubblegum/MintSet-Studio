@@ -19,6 +19,10 @@ function validateTrueFalse(item, index) {
   return errors;
 }
 
+/** Whether a letter names one of the options: with two of them, only A and B do */
+const isOptionLetter = (letter, options) =>
+  /^[A-Z]$/.test(letter) && letter.charCodeAt(0) - 65 < (options?.length ?? 0);
+
 /**
  * Validate single-choice item schema
  */
@@ -42,8 +46,8 @@ function validateSingleChoice(item, index) {
   if (!options || !Array.isArray(options) || options.length < 2) {
     errors.push(`Item ${index + 1}: "options" must be an array with at least 2 items`);
   }
-  if (!item.correctAnswer || !/^[A-Z]$/.test(item.correctAnswer)) {
-    errors.push(`Item ${index + 1}: "correctAnswer" must be a single uppercase letter (A-Z)`);
+  if (!isOptionLetter(item.correctAnswer, options)) {
+    errors.push(`Item ${index + 1}: "correctAnswer" must be the uppercase letter of one of the options`);
   }
   return errors;
 }
@@ -89,7 +93,7 @@ function validateMultipleChoice(item, index) {
   // Validate each answer token
   if (Array.isArray(correctAnswer)) {
     for (const ans of correctAnswer) {
-      if (!/^[A-Z]$/.test(ans)) {
+      if (!isOptionLetter(ans, options)) {
         errors.push(`Item ${index + 1}: "${ans}" is not a valid option letter in "correctAnswer"`);
       }
     }

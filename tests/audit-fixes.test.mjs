@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, test } from 'node:test';
@@ -285,7 +286,7 @@ test('test questions that all failed are reported as failed, with the reason', a
   ai.reply = () => ({ status: 401, text: '{"error":{"message":"bad key"}}' });
   const task = await runTask('eval-generation');
   assert.equal(task.status, 2);
-  assert.match(task.note, /failed: 1.*latest error: .+/s);
+  assert.match(task.note, /failed: 1.*errors: .+/s);
 });
 
 describe('splitting', () => {
@@ -570,7 +571,7 @@ test('an image reaches the AI also when the answer is streamed', async () => {
   let sent;
   ollama.fetch = async (url, init) => {
     sent = JSON.parse(init.body).messages;
-    return new Response('');
+    return new Response('{"message":{"content":"a"}}');
   };
   await ollama.chatStreamAPI([{ role: 'system', content: 's' }, ...messages], {});
   assert.deepEqual(sent, [
@@ -660,7 +661,7 @@ test('the evaluation of datasets only failed when every one did', async () => {
   ai.reply = () => (ai.requests.length > 1 ? refusal : '{"score":4,"evaluation":"ok"}');
   fs.writeFileSync(path.join(project, 'task-config.json'), '{"concurrencyLimit":1}');
   const some = await runTask('dataset-evaluation');
-  assert.deepEqual([some.status, some.note], [1, 'Evaluation completed: 1 succeeded, 1 failed']);
+  assert.deepEqual([some.status, some.note], [1, 'Processed: 2/2, succeeded: 1, failed: 1, errors: no']);
   assert.equal((await runTask('dataset-evaluation')).status, 2);
 });
 
@@ -862,6 +863,12 @@ describe('two tasks for the same work', () => {
       await finished();
     });
 
+  test('data-distillation: does not start while one runs', async () => {
+    const taskType = 'data-distillation';
+    await db.task.create({ data: { projectId, userId: 'u', taskType, status: 0, modelInfo: '{}' } });
+    assert.equal(await start('tasks', { taskType, modelConfigId: 'm', note: { topic: 't' } }), 409);
+  });
+
   test('may run when each is for selected blocks', async () => {
     ai.reply = () => '["q?"]';
     const body = { taskType: 'question-generation', modelConfigId: 'm', note: { chunkIds: ['c1'] } };
@@ -905,6 +912,299 @@ test('the models of OpenAI get the settings that they accept', async t => {
   const chosen = { max_tokens: 77, temperature: 0, top_p: 0.4 };
   assert.deepEqual(await send('gpt-4o'), [chosen, chosen]);
   assert.deepEqual(await send('gpt-4.1-mini'), [chosen, chosen]);
-  const fixed = { max_completion_tokens: 77, temperature: 1 };
-  assert.deepEqual(await send('gpt-5'), [fixed, fixed]);
+  const fixed = { max_completion_tokens: 77 };
+  // The SDK leaves out the temperature, which is 1 then
+  assert.deepEqual(await send('gpt-5'), [fixed, { ...fixed, temperature: 1 }]);
+});
+
+const refuse = () => ({ status: 401, text: '{"error":{"message":"no credit"}}' });
+const setTasks = config => fs.writeFileSync(path.join(project, 'task-config.json'), JSON.stringify(config));
+
+test('a dataset keeps the text of its block when the file is split again or the block is deleted', async () => {
+  await addChunk('c2');
+  const again = await addDataset({});
+  const deleted = await addDataset({ chunkName: 'c2' });
+  const own = await addDataset({ chunkContent: 'its own' });
+  await db.chunks.update({ where: { id: 'c1' }, data: { fileId: 'other', content: 'first text' } });
+  await call('DELETE', 'chunks/[chunkId]', undefined, { params: { chunkId: 'c2' } });
+  const chunk = { projectId, name: 'c1', fileId: 'other', fileName: 'doc.md', content: 'new', summary: '', size: 3 };
+  await replaceChunksOfFile(projectId, 'other', [chunk]);
+  const { data } = await call('POST', 'datasets/export', { batchMode: true, batchSize: 10 });
+  const texts = Object.fromEntries(data.map(row => [row.id, row.chunkContent]));
+  assert.deepEqual(texts, { [again.id]: 'first text', [deleted.id]: 'x'.repeat(600), [own.id]: 'its own' });
+});
+
+test('a dataset that outlives its question keeps the text also when the file is deleted', async () => {
+  const kept = await addDataset({ questionId: 'gone' });
+  await db.chunks.update({ where: { id: 'c1' }, data: { fileId: 'f', content: 'first text' } });
+  await db.uploadFiles.create({
+    data: { id: 'f', projectId, fileName: 'doc.md', fileExt: '.md', path: '', size: 1, md5: '' }
+  });
+  const { delUploadFileInfoById } = await import('@/lib/db/upload-files');
+  await delUploadFileInfoById('f');
+  assert.equal(await db.chunks.count({ where: { id: 'c1' } }), 0);
+  assert.equal((await db.datasets.findUnique({ where: { id: kept.id } })).chunkContent, 'first text');
+});
+
+test('a block whose test questions fail for one type is tried again', async () => {
+  setTasks({ questionGenerationLength: 10, evalQuestionTypeRatios: { short_answer: 1, open_ended: 1 } });
+  let calls = 0;
+  ai.reply = () => (calls++ === 1 ? refuse() : '[{"question":"Q?","correctAnswer":"A"}]');
+  const failed = await runTask('eval-generation');
+  assert.deepEqual([failed.status, await db.evalDatasets.count()], [2, 0]);
+  assert.match(failed.note, /failed: 1, .*, errors: .*no credit/);
+  assert.equal((await runTask('eval-generation')).status, 1);
+  const types = (await db.evalDatasets.findMany()).map(row => row.questionType).sort();
+  assert.deepEqual(types, ['open_ended', 'short_answer']);
+});
+
+test('the note of a task says why something failed', async () => {
+  setTasks({ multiTurnRounds: 2, multiTurnRoleA: 'a', multiTurnRoleB: 'b', multiTurnScenario: 's' });
+  await addQuestion({ id: 'q', answered: true });
+  await addDataset({});
+  ai.reply = refuse;
+  for (const type of ['multi-turn-generation', 'data-cleaning', 'dataset-evaluation'])
+    assert.match((await runTask(type)).note, /^Processed: 1\/1, succeeded: 0, failed: 1.*, errors: .*no credit/, type);
+});
+
+test('a file task with one bad file says which one and why', async () => {
+  for (const [id, fileName] of Object.entries({ good: 'good.md', bad: 'bad.pdf' }))
+    await db.uploadFiles.create({
+      data: { id, projectId, fileName, fileExt: path.extname(fileName), path: '', size: 1, md5: '' }
+    });
+  fs.writeFileSync(path.join(project, 'files/good.md'), `# A\n\n${'text '.repeat(400)}`);
+  fs.writeFileSync(path.join(project, 'files/bad.pdf'), 'not a pdf');
+  const run = ids =>
+    runTask('file-processing', {
+      note: JSON.stringify({ fileList: ids.map(fileId => ({ fileId })), strategy: 'default', domainTreeAction: 'keep' })
+    });
+  const { status, note } = await run(['good', 'bad']);
+  assert.equal(status, 1);
+  assert.match(note, /^Processed: 2\/2, succeeded: 1, failed: 1, errors: .*bad\.pdf/);
+  assert.match((await run(['bad'])).note, /^Processing failed: .*bad\.pdf/);
+  assert.match((await run(['good'])).note, /^\{/);
+});
+
+test('a comment in a code block is no heading, and a block that is never closed hides none', async () => {
+  const { default: splitter } = await import('@/lib/file/split-markdown/index');
+  const headings = text => splitter.extractTableOfContents(text, { flatList: true }).map(({ title }) => title);
+  const code = '# One\n\n```bash\n# no\n#\n```\n## Two\n~~~~\n# no\n~~~\n```\n# no\n~~~~\n```x``` y\n# Three\n';
+  assert.deepEqual(headings(code), ['One', 'Two', 'Three']);
+  assert.deepEqual(headings(code.replaceAll('\n', '\r\n')), ['One', 'Two', 'Three']);
+  assert.deepEqual(headings('# One\n```\n# Two\n'), ['One', 'Two']);
+});
+
+test('an answer that fails while it is streamed is a failure, with its reason', async () => {
+  const config = { endpoint: 'http://ai/v1', model: 'mock', apiKey: 'secret-1' };
+  const ask = async (client, lines) => {
+    client.fetch = async () => new Response(lines.join('\n'));
+    return (await client.chatStreamAPI([{ role: 'user', content: 'q' }], {})).text();
+  };
+  const openai = new OpenAIClient(config);
+  await assert.rejects(ask(openai, ['data: {"error":{"message":"no quota secret-1"}}']), { message: 'no quota ***' });
+  await assert.rejects(ask(new OllamaClient(config), ['{"error":"no model"}']), /no model/);
+  await assert.rejects(ask(openai, ['data: [DONE]']), /empty answer/);
+  // After the first text the answer can only break off
+  const text = 'data: {"choices":[{"delta":{"content":"a"}}]}';
+  await assert.rejects(ask(openai, [text, 'data: {"error":{"message":"late"}}']), /late/);
+
+  ai.reply = refuse;
+  const question = { modelConfigId: 'm', messages: [{ role: 'user', content: 'q' }] };
+  await assert.rejects(call('POST', 'playground/chat/stream', question), /no credit/);
+});
+
+test('deleting files says when the domain tree could not follow', async () => {
+  const add = id =>
+    db.uploadFiles.create({
+      data: { id, projectId, fileName: `${id}.md`, fileExt: '.md', path: '', size: 1, md5: '' }
+    });
+  const body = { domainTreeAction: 'rebuild', modelConfigId: 'm', language: 'en' };
+  for (const [reply, reason] of [
+    [refuse, /no credit/],
+    [() => '[]', /no usable domain tree/]
+  ]) {
+    ai.reply = reply;
+    await add('one');
+    await add('two');
+    const many = await call('POST', 'batch-delete-files', { ...body, fileIds: ['one'] });
+    const single = await call('DELETE', 'files', body, { query: '?fileId=two&domainTreeAction=rebuild' });
+    assert.match(many.domainTreeError, reason);
+    assert.match(single.domainTreeError, reason);
+    assert.equal(await db.uploadFiles.count(), 0);
+  }
+  ai.reply = () => '[{"label":"1 New"}]';
+  await add('one');
+  assert.equal((await call('POST', 'batch-delete-files', { ...body, fileIds: ['one'] })).domainTreeError, undefined);
+});
+
+test('the answers of an image question are still counted after its text changed', async () => {
+  await db.images.create({ data: { id: 'i', projectId, imageName: 'a.png', path: '', size: 1 } });
+  await addQuestion({ id: 'q', imageId: 'i', question: 'old' });
+  await addQuestion({ id: 'r', imageId: 'i', question: 'other' });
+  const row = { projectId, imageId: 'i', imageName: 'a.png', answer: 'a', model: 'm' };
+  await db.imageDatasets.create({ data: { ...row, questionId: 'q', question: 'old' } });
+  // From before the question id was saved
+  await db.imageDatasets.create({ data: { ...row, question: 'other' } });
+  await call('PUT', 'questions', { id: 'q', question: 'new' });
+  const { data } = await call('GET', 'questions', undefined, { query: '?page=1&size=10' });
+  assert.deepEqual(Object.fromEntries(data.map(({ id, datasetCount }) => [id, datasetCount])), { q: 1, r: 1 });
+});
+
+test('a test question is not imported when its answer is none of its options', async () => {
+  const { POST } = await import('@/app/api/projects/[projectId]/eval-datasets/import/route');
+  const upload = async (questionType, correctAnswer) => {
+    const body = new FormData();
+    body.set('questionType', questionType);
+    body.set('file', new File([JSON.stringify([{ question: 'q', options: ['x', 'y'], correctAnswer }])], 'a.json'));
+    const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+    return (await POST(new Request('http://localhost/x', { method: 'POST', headers, body }), { params: { projectId } }))
+      .status;
+  };
+  assert.deepEqual([await upload('single_choice', 'B'), await upload('multiple_choice', ['A', 'B'])], [200, 200]);
+  assert.deepEqual([await upload('single_choice', 'C'), await upload('multiple_choice', ['A', 'C'])], [400, 400]);
+  assert.equal(await db.evalDatasets.count(), 2);
+});
+
+test('the list of blocks holds the start of each text, finds words behind it, and gives all of it on request', async () => {
+  await db.chunks.update({ where: { id: 'c1' }, data: { content: `${'ก'.repeat(500)} ÜBER` } });
+  await addChunk('c2');
+  const get = async query =>
+    (await call('GET', 'split', undefined, { query })).chunks.map(c => [c.id, c.content.length]);
+  assert.deepEqual((await get('')).sort(), [
+    ['c1', 151],
+    ['c2', 151]
+  ]);
+  assert.deepEqual(await get(`?keyword=${encodeURIComponent('über')}`), [['c1', 151]]);
+  assert.deepEqual((await get('?full=1')).sort(), [
+    ['c1', 505],
+    ['c2', 600]
+  ]);
+  await db.uploadFiles.create({
+    data: { id: 'f', projectId, fileName: 'doc.md', fileExt: '.md', path: '', size: 1, md5: '' }
+  });
+  const ofFile = await call('POST', 'chunks', { array: ['f'] });
+  assert.deepEqual(new Set(ofFile.map(({ content }) => content.length)), new Set([151]));
+});
+
+test('MinerU on this computer: the text arrives whole, and only the last ending of the name changes', async () => {
+  const { minerULocalProcessing } = await import('@/lib/file/file-process/pdf/mineru-local');
+  const { runInTask } = await import('@/lib/services/task-context');
+  const text = 'ภาษาไทย'.repeat(20000);
+  const body = Buffer.from(JSON.stringify({ results: { x: { md_content: text } } }));
+  const server = http.createServer(async (request, response) => {
+    for await (const _ of request);
+    // Pieces that end in the middle of a character
+    for (let i = 0; i < body.length; i += 65536) {
+      response.write(body.subarray(i, i + 65536));
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    response.end();
+  });
+  await new Promise(resolve => server.listen(0, resolve));
+  try {
+    const minerULocalUrl = `http://127.0.0.1:${server.address().port}`;
+    fs.writeFileSync(path.join(project, 'task-config.json'), JSON.stringify({ minerULocalUrl }));
+    fs.writeFileSync(path.join(project, 'files', 'a.pdf.pdf'), '%PDF');
+    const task = { projectId, userId: 'u', taskType: 'file-processing', status: 0, language: 'en', modelInfo: '{}' };
+    const { id } = await db.task.create({ data: task });
+    const options = {
+      updateTask: async () => {},
+      task: { id, completedCount: 0 },
+      message: { current: { totalPage: 1 } }
+    };
+    await runInTask(id, () => minerULocalProcessing(projectId, 'a.pdf.pdf', options));
+    assert.equal(fs.readFileSync(path.join(project, 'files', 'a.pdf.md'), 'utf8') === text, true);
+  } finally {
+    server.close();
+  }
+});
+
+test('a chosen file: endings in capitals are read, other types and other encodings are refused', async () => {
+  const { getContent } = await import('@/lib/file/file-process/get-content');
+  const { checkFiles } = await import('@/lib/file/file-process/check-file');
+  const t = key => key;
+  const files = ['a.MD', 'b.Pdf', 'c.exe', 'd'].map(name => new File(['ก'], name));
+  const { valid, unsupported } = checkFiles(files);
+  assert.deepEqual([valid, unsupported], [files.slice(0, 2), files.slice(2)]);
+  const thai874 = Uint8Array.from([0xc0, 0xd2, 0xc9, 0xd2]);
+  assert.equal((await getContent(new File(['ก'], 'a.txt.TXT'), t)).fileName, 'a.txt.md');
+  assert.equal((await getContent(new File([thai874], 'b.PDF'), t)).fileName, 'b.pdf');
+  await assert.rejects(getContent(new File([thai874], 'c.txt'), t), /notUtf8/);
+});
+
+test('the questions of a block are saved for all of its GA pairs or for none', async () => {
+  await db.uploadFiles.create({
+    data: { id: 'f', projectId, fileName: 'doc.md', fileExt: '.md', path: '', size: 1, md5: '' }
+  });
+  const pair = { projectId, fileId: 'f', genreTitle: 'g', genreDesc: '', audienceTitle: 'a', audienceDesc: '' };
+  for (const pairNumber of [1, 2])
+    await db.gaPairs.create({ data: { ...pair, id: `g${pairNumber}`, pairNumber, isActive: true } });
+  let calls = 0;
+  const answer = () => (calls++ % 2 === 0 ? '["Q?"]' : '[{"question":"Q?","label":"l"}]');
+  ai.reply = () => (calls < 2 ? answer() : { status: 401, text: '{"error":{"message":"no credit"}}' });
+  await runTask('question-generation');
+  assert.equal(await db.questions.count(), 0);
+  calls = 0;
+  ai.reply = answer;
+  assert.equal((await runTask('question-generation')).status, 1);
+  const saved = await db.questions.findMany({ orderBy: { gaPairId: 'asc' } });
+  assert.deepEqual(
+    saved.map(({ gaPairId, question, label }) => [gaPairId, question, label]),
+    [
+      ['g1', 'Q?', 'l'],
+      ['g2', 'Q?', 'l']
+    ]
+  );
+});
+
+test('distillation with conversations stops before the first AI call when their settings are missing', async () => {
+  let calls = 0;
+  ai.reply = () => {
+    calls++;
+    return '[]';
+  };
+  const note = { topic: 't', levels: 1, tagsPerLevel: 1, questionsPerTag: 1, estimatedQuestions: 1 };
+  const task = await runTask('data-distillation', { note: JSON.stringify({ ...note, datasetType: 'both' }) });
+  assert.deepEqual([task.status, calls], [2, 0]);
+  assert.match(task.note, /missing multi-turn config/);
+});
+
+test('an image question keeps its answer after its text changed', async () => {
+  const { getImageDetailWithQuestions } = await import('@/lib/services/images');
+  await db.images.create({ data: { id: 'i', projectId, imageName: 'a.png', path: '', size: 1 } });
+  for (const id of ['q', 'r', 's']) await addQuestion({ id, imageId: 'i', imageName: 'a.png', question: id });
+  const row = { projectId, imageId: 'i', imageName: 'a.png', answer: 'a', model: 'm' };
+  await db.imageDatasets.create({ data: { ...row, questionId: 'q', question: 'before' } });
+  // From before the question id was saved
+  await db.imageDatasets.create({ data: { ...row, question: 'r' } });
+  // Belongs to q, although s has this text now
+  await db.imageDatasets.create({ data: { ...row, questionId: 'q', question: 's' } });
+  const { answeredQuestions, unansweredQuestions } = await getImageDetailWithQuestions(projectId, 'i');
+  const ids = list => list.map(({ id }) => id).sort();
+  assert.deepEqual([ids(answeredQuestions), ids(unansweredQuestions)], [['q', 'r'], ['s']]);
+});
+
+test('a tag is found as a whole, however the list of tags was written', async () => {
+  await addDataset({ id: 'a', tags: '["law"]' });
+  await addDataset({ id: 'b', tags: '["lawyer"]' });
+  await call('POST', 'datasets/import', { datasets: [{ question: 'x', answer: 'y', tags: 'law, tax' }] });
+  const { data } = await call('GET', 'datasets', undefined, { query: '?page=1&size=10&customTag=law' });
+  assert.deepEqual(data.map(({ tags }) => tags).sort(), ['["law","tax"]', '["law"]']);
+
+  const found = ['law', 'law,tax', 'tax, law', 'a，law，b', 'a, law ,b'];
+  for (const tags of [...found, 'lawyer', 'tax,lawyer', 'tax law', ''])
+    await db.evalDatasets.create({
+      data: { projectId, question: 'q', questionType: 'open_ended', correctAnswer: 'a', tags }
+    });
+  const { items } = await call('GET', 'eval-datasets', undefined, { query: '?page=1&pageSize=20&tags=law' });
+  assert.deepEqual(items.map(({ tags }) => tags).sort(), found.toSorted());
+});
+
+test('a conversation in which the AI did not answer with text is not saved', async () => {
+  await addQuestion({ id: 'q', answered: true });
+  const config = { multiTurnRounds: 2, multiTurnRoleA: 'a', multiTurnRoleB: 'b', multiTurnScenario: 's' };
+  fs.writeFileSync(path.join(project, 'task-config.json'), JSON.stringify(config));
+  ai.reply = () => '{"content":{"text":"hi"},"question":["a"]}';
+  assert.equal((await runTask('multi-turn-generation')).status, 2);
+  assert.equal(await db.datasetConversations.count(), 0);
 });

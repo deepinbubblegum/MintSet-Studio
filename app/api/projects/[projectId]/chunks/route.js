@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getChunksByFileIds } from '@/lib/db/chunks';
+import { chunkPreview, getChunksByFileIds } from '@/lib/db/chunks';
 import { withAuth } from '@/lib/auth/guard';
 
 // 获取文本块内容
@@ -18,9 +18,9 @@ export const POST = withAuth(
         return NextResponse.json({ error: 'File IDs array is required' }, { status: 400 });
       }
       // 获取文本块内容
-      const chunk = await getChunksByFileIds(array);
+      const chunks = await getChunksByFileIds(array);
 
-      return NextResponse.json(chunk);
+      return NextResponse.json(chunks.map(chunkPreview));
     } catch (error) {
       console.error('Failed to get text block content:', String(error));
       return NextResponse.json({ error: String(error) || 'Failed to get text block content' }, { status: 500 });

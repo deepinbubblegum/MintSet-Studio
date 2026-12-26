@@ -9,7 +9,7 @@ import os from 'os';
 import { getUserTokens } from '@/lib/services/model-access';
 import { redactError } from '@/lib/util/redact';
 import { withAuth } from '@/lib/auth/guard';
-import { uploadFiles, createRepo, checkRepoAccess } from '@huggingface/hub';
+import { uploadFiles, createRepo, datasetInfo } from '@huggingface/hub';
 
 // 上传数据集到 HuggingFace
 export const POST = withAuth({ scope: 'project' }, async (request, { projectId, user }) => {
@@ -56,7 +56,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
     if (formatType === 'custom' && customFields?.includeChunk) {
       const chunkContents = await getChunkContentsByNames(projectId, [...new Set(questions.map(q => q.chunkName))]);
       questions.forEach(q => {
-        q.chunkContent = chunkContents[q.chunkName];
+        q.chunkContent ||= chunkContents[q.chunkName];
       });
     }
     const formattedData = formatDataBatch(questions, {
@@ -89,21 +89,18 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
     fs.writeFileSync(readmePath, readmeContent);
 
     // 使用 Hugging Face REST API 上传数据集
-    const visibility = isPrivate ? 'private' : 'public';
-
     try {
       // 准备仓库配置
       const repo = { type: 'dataset', name: datasetName };
 
       // 检查仓库是否存在
-      let repoExists = true;
+      let existing;
       try {
-        await checkRepoAccess({ repo, accessToken: token });
+        existing = await datasetInfo({ name: datasetName, accessToken: token });
         console.log(`Repository ${datasetName} exists, continuing to upload files`);
       } catch (error) {
         // If error code is 404, the repository does not exist
         if (error.statusCode === 404) {
-          repoExists = false;
           console.log(`Repository ${datasetName} does not exist, preparing to create`);
         } else {
           // Other errors (e.g., permission errors)
@@ -111,8 +108,13 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
         }
       }
 
+      if (existing && isPrivate && !existing.private) {
+        throw new Error(
+          `${datasetName} already exists and is public. Make it private on Hugging Face, or choose another name`
+        );
+      }
       // If the repository does not exist, create a new one
-      if (!repoExists) {
+      if (!existing) {
         try {
           await createRepo({
             repo,
@@ -158,7 +160,8 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
 function convertToCSV(data) {
   if (!data || data.length === 0) return '';
 
-  const headers = Object.keys(data[0]);
+  // A row leaves out the fields it has no value for
+  const headers = [...new Set(data.flatMap(item => Object.keys(item)))];
   const headerRow = headers.join(',');
 
   const rows = data.map(item => {

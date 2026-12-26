@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getUploadFileInfoById, delUploadFileInfoById } from '@/lib/db/upload-files';
 import { getProject } from '@/lib/db/projects';
-import { getProjectChunks, getProjectTocByName } from '@/lib/file/text-splitter';
+import { getProjectTocByName } from '@/lib/file/text-splitter';
 import { batchSaveTags } from '@/lib/db/tags';
+import { getChunkByProjectId } from '@/lib/db/chunks';
+import { publicReason } from '@/lib/services/tasks/public-reason';
 import { handleDomainTree } from '@/lib/util/domain-tree';
 import path from 'path';
 import { promises as fs } from 'fs';
@@ -133,13 +135,15 @@ export const POST = withAuth(
         });
       }
 
+      // The files are gone all the same
+      let domainTreeError;
       // 处理领域树更新
       try {
         // 获取项目的所有文件
-        const { chunks, toc } = await getProjectChunks(projectId);
+        const chunks = await getChunkByProjectId(projectId);
 
         // 如果不存在文本块，说明项目已经没有文件了
-        if (!chunks || chunks.length === 0) {
+        if (chunks.length === 0) {
           // 清空领域树
           await batchSaveTags(projectId, []);
           return NextResponse.json({
@@ -155,20 +159,20 @@ export const POST = withAuth(
         }
 
         // 调用领域树处理模块
-        await handleDomainTree({
+        const tags = await handleDomainTree({
           projectId,
           action: domainTreeAction,
-          allToc: toc,
           model,
           language,
           deleteToc: deletedTocs.length > 0 ? deletedTocs : undefined,
           project
         });
+        if (!Array.isArray(tags) || tags.length === 0) throw new Error('The AI returned no usable domain tree');
 
         console.log('领域树更新成功');
       } catch (error) {
         console.error('Error updating domain tree after batch deletion:', String(error));
-        // 即使领域树更新失败，也不影响文件删除的结果
+        domainTreeError = await publicReason(error);
       }
 
       return NextResponse.json({
@@ -178,6 +182,7 @@ export const POST = withAuth(
         total: fileIds.length,
         results,
         domainTreeAction,
+        domainTreeError,
         message: `Successfully deleted ${deletedCount} files, ${failedCount} failed`
       });
     } catch (error) {

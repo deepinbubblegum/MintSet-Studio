@@ -127,23 +127,13 @@ const useDatasetExport = (projectId, onGone) => {
 
         // 如果需要包含文本块内容，批量查询并填充
         if (exportOptions.customFields?.includeChunk && batchResult.data.length > 0) {
-          const chunkNames = batchResult.data.map(item => item.chunkName).filter(name => name);
-
-          if (chunkNames.length > 0) {
-            try {
-              const chunkResponse = await axios.post(`/api/projects/${projectId}/chunks/batch-content`, {
-                chunkNames
-              });
-              const chunkContentMap = chunkResponse.data;
-
-              batchResult.data.forEach(item => {
-                if (item.chunkName && chunkContentMap[item.chunkName]) {
-                  item.chunkContent = chunkContentMap[item.chunkName];
-                }
-              });
-            } catch (chunkError) {
-              console.error('获取文本块内容失败:', chunkError);
-            }
+          // Some keep the text of a block that is gone
+          const withoutText = batchResult.data.filter(item => item.chunkName && !item.chunkContent);
+          if (withoutText.length > 0) {
+            const { data: contents } = await axios.post(`/api/projects/${projectId}/chunks/batch-content`, {
+              chunkNames: withoutText.map(item => item.chunkName)
+            });
+            for (const item of withoutText) item.chunkContent = contents[item.chunkName];
           }
         }
 

@@ -34,9 +34,7 @@ export default function useChunks(projectId, currentFilter = 'all') {
         const data = await response.json();
         setChunks(data.chunks || []);
 
-        // 如果有文件结果，处理详细信息
         if (data.toc) {
-          console.log(t('textSplit.fileResultReceived'), data.fileResult);
           // 如果有目录结构，设置目录数据
           setTocData(data.toc);
         }

@@ -49,7 +49,14 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
             tags = '[]';
           }
         } else if (typeof dataset?.tags === 'string') {
-          tags = dataset.tags;
+          let list;
+          try {
+            list = JSON.parse(dataset.tags);
+          } catch {
+            // Not JSON but names with commas between them
+          }
+          if (!Array.isArray(list)) list = dataset.tags.split(/[,，]/).map(tag => tag.trim());
+          tags = JSON.stringify(list.filter(Boolean));
         } else if (dataset?.tags && typeof dataset.tags === 'object') {
           try {
             tags = JSON.stringify(dataset.tags);

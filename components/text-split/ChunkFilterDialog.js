@@ -82,7 +82,7 @@ export default function ChunkFilterDialog({ open, onClose, onApply, initialFilte
             step={100}
             marks={[
               { value: 0, label: '0' },
-              { value: 10000, label: '10000' }
+              { value: 10000, label: '10000+' }
             ]}
           />
         </Box>

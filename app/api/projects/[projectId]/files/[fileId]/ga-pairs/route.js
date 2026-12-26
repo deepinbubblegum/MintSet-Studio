@@ -44,7 +44,7 @@ export const POST = withAuth(
       }
 
       // 读取文件内容
-      const fileContent = await getProjectFileContent(projectId, file.fileName.replace('.pdf', '.md'));
+      const fileContent = await getProjectFileContent(projectId, file.fileName.replace(/\.[^.]+$/, '.md'));
       if (!fileContent) {
         return NextResponse.json({ error: 'Failed to read file content' }, { status: 500 });
       }

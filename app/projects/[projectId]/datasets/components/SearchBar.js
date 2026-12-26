@@ -19,14 +19,15 @@ const SearchBar = ({
     <Box sx={{ display: 'flex', gap: 2 }}>
       <Paper
         component="form"
+        // Otherwise Enter loads the page again and the search is lost
+        onSubmit={e => e.preventDefault()}
         sx={{
           p: '2px 4px',
           display: 'flex',
           alignItems: 'center',
           width: 400,
           borderRadius: 2
-        }}
-      >
+        }}>
         <IconButton sx={{ p: '10px' }} aria-label="search">
           <SearchIcon />
         </IconButton>
@@ -46,8 +47,7 @@ const SearchBar = ({
                 '& .MuiInput-underline:after': { borderBottom: 'none' },
                 '& .MuiInput-underline:hover:not(.Mui-disabled):before': { borderBottom: 'none' }
               }}
-              disableUnderline
-            >
+              disableUnderline>
               <MenuItem value="question">{t('datasets.fieldQuestion')}</MenuItem>
               <MenuItem value="answer">{t('datasets.fieldAnswer')}</MenuItem>
               <MenuItem value="cot">{t('datasets.fieldCOT')}</MenuItem>

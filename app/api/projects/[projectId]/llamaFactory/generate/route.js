@@ -4,6 +4,7 @@ import fs from 'fs';
 import { getProjectPath } from '@/lib/db/base';
 import { withAuth } from '@/lib/auth/guard';
 import { getDatasets } from '@/lib/db/datasets';
+import { formatDataBatch } from '@/lib/util/datasetFormat';
 
 export const POST = withAuth({ scope: 'project' }, async (request, { projectId }) => {
   try {
@@ -60,62 +61,25 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId }
     };
 
     // 生成数据文件
-    const alpacaData = datasets.map(({ question, answer, cot }) => ({
-      instruction: question,
-      input: '',
-      output: cot && includeCOT ? `<think>${cot}</think>\n${answer}` : answer,
-      system: systemPrompt || ''
-    }));
+    const inFormat = formatType =>
+      JSON.stringify(
+        formatDataBatch(datasets, {
+          formatType,
+          systemPrompt,
+          includeCOT,
+          reasoningLanguage,
+          alpacaFieldType: 'instruction'
+        }),
+        null,
+        2
+      );
 
-    const sharegptData = datasets.map(({ question, answer, cot }) => {
-      const messages = [];
-      if (systemPrompt) {
-        messages.push({
-          role: 'system',
-          content: systemPrompt
-        });
-      }
-      messages.push({
-        role: 'user',
-        content: question
-      });
-      messages.push({
-        role: 'assistant',
-        content: cot && includeCOT ? `<think>${cot}</think>\n${answer}` : answer
-      });
-      return { messages };
-    });
-    const multilingualThinkingData = datasets.map(({ question, answer, cot }) => ({
-      reasoning_language: reasoningLanguage ? reasoningLanguage : 'English',
-      developer: systemPrompt ? systemPrompt : '', // system prompt (may be empty)
-      user: question,
-      analysis: includeCOT && cot ? cot : null, // null if no COT
-      final: answer,
-      messages: [
-        {
-          content: systemPrompt ? systemPrompt : '',
-          role: 'system',
-          thinking: null
-        },
-        {
-          content: question,
-          role: 'user',
-          thinking: null
-        },
-        {
-          content: answer,
-          role: 'assistant',
-          thinking: includeCOT && cot ? cot : null
-        }
-      ]
-    }));
-
-    await fs.promises.writeFile(multilingualThinkingPath, JSON.stringify(multilingualThinkingData, null, 2));
+    await fs.promises.writeFile(multilingualThinkingPath, inFormat('multilingualthinking'));
 
     // 写入文件
     await fs.promises.writeFile(configPath, JSON.stringify(config, null, 2));
-    await fs.promises.writeFile(alpacaPath, JSON.stringify(alpacaData, null, 2));
-    await fs.promises.writeFile(sharegptPath, JSON.stringify(sharegptData, null, 2));
+    await fs.promises.writeFile(alpacaPath, inFormat('alpaca'));
+    await fs.promises.writeFile(sharegptPath, inFormat('sharegpt'));
 
     return NextResponse.json({
       success: true,

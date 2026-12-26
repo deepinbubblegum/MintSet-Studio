@@ -11,7 +11,9 @@ import {
 } from '@/lib/db/upload-files';
 import { getFileMD5 } from '@/lib/util/file';
 import { batchSaveTags } from '@/lib/db/tags';
-import { getProjectChunks, getProjectTocByName } from '@/lib/file/text-splitter';
+import { getChunkByProjectId } from '@/lib/db/chunks';
+import { publicReason } from '@/lib/services/tasks/public-reason';
+import { getProjectTocByName } from '@/lib/file/text-splitter';
 import { handleDomainTree } from '@/lib/util/domain-tree';
 import { loadModel } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
@@ -112,13 +114,15 @@ export const DELETE = withAuth(
         });
       }
 
+      // The files are gone all the same
+      let domainTreeError;
       // 处理领域树更新
       try {
         // 获取项目的所有文件
-        const { chunks, toc } = await getProjectChunks(projectId);
+        const chunks = await getChunkByProjectId(projectId);
 
         // 如果不存在文本块，说明项目已经没有文件了
-        if (!chunks || chunks.length === 0) {
+        if (chunks.length === 0) {
           // 清空领域树
           await batchSaveTags(projectId, []);
           return NextResponse.json({
@@ -130,24 +134,25 @@ export const DELETE = withAuth(
         }
 
         // 调用领域树处理模块
-        await handleDomainTree({
+        const tags = await handleDomainTree({
           projectId,
           action: domainTreeAction,
-          allToc: toc,
           model,
           language,
           deleteToc,
           project
         });
+        if (!Array.isArray(tags) || tags.length === 0) throw new Error('The AI returned no usable domain tree');
       } catch (error) {
         console.error('Error updating domain tree after file deletion:', String(error));
-        // 即使领域树更新失败，也不影响文件删除的结果
+        domainTreeError = await publicReason(error);
       }
 
       return NextResponse.json({
         message: '文件删除成功',
         stats: stats,
         domainTreeAction,
+        domainTreeError,
         cascadeDelete: true
       });
     } catch (error) {

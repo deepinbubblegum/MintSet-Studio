@@ -62,17 +62,6 @@ const ConversationTable = ({
     }
   };
 
-  const handleSelectAll = () => {
-    if (isAllSelected) {
-      onSelectionChange([]);
-      onSelectAll(false);
-    } else {
-      const currentPageIds = conversations.map(conv => conv.id);
-      onSelectionChange(currentPageIds);
-      onSelectAll(true);
-    }
-  };
-
   const isIndeterminate = selectedIds.length > 0 && !isAllSelected;
   const toggleRowExpanded = conversationId => {
     setExpandedRows(prev => ({ ...prev, [conversationId]: !prev[conversationId] }));
@@ -89,12 +78,15 @@ const ConversationTable = ({
             px: 1.25,
             py: 1
           }
-        }}
-      >
+        }}>
         <TableHead>
           <TableRow sx={{ bgcolor: 'action.hover' }}>
             <TableCell padding="checkbox" sx={{ width: columnWidths.checkbox, py: 1.25 }}>
-              <Checkbox indeterminate={isIndeterminate} checked={isAllSelected} onChange={handleSelectAll} />
+              <Checkbox
+                indeterminate={isIndeterminate}
+                checked={isAllSelected}
+                onChange={() => onSelectAll(!isAllSelected)}
+              />
             </TableCell>
             <TableCell sx={{ width: columnWidths.question, minWidth: columnWidths.question, py: 1.25 }}>
               {t('datasets.firstQuestion')}
@@ -117,8 +109,7 @@ const ConversationTable = ({
                 bgcolor: 'background.paper',
                 borderLeft: 1,
                 borderColor: 'divider'
-              }}
-            >
+              }}>
               {t('common.actions')}
             </TableCell>
           </TableRow>
@@ -158,8 +149,7 @@ const ConversationTable = ({
                     overflowWrap: 'break-word',
                     wordBreak: 'normal',
                     lineHeight: 1.5
-                  }}
-                >
+                  }}>
                   {questionText}
                 </Typography>
               );
@@ -173,8 +163,7 @@ const ConversationTable = ({
                     maxWidth: '100%',
                     borderColor: scenarioText ? 'primary.main' : 'divider',
                     backgroundColor: scenarioText ? 'action.selected' : 'background.default'
-                  }}
-                >
+                  }}>
                   <Typography
                     variant="caption"
                     sx={{
@@ -186,8 +175,7 @@ const ConversationTable = ({
                       overflowWrap: 'break-word',
                       wordBreak: 'normal',
                       lineHeight: 1.45
-                    }}
-                  >
+                    }}>
                     {scenarioText || t('datasets.notSet')}
                   </Typography>
                 </Paper>
@@ -223,8 +211,7 @@ const ConversationTable = ({
                         variant="caption"
                         color="primary.main"
                         sx={{ display: 'block', mt: 0.5, cursor: 'pointer', userSelect: 'none' }}
-                        onClick={() => toggleRowExpanded(conversation.id)}
-                      >
+                        onClick={() => toggleRowExpanded(conversation.id)}>
                         {isExpanded ? t('common.collapse') : t('common.expand')}
                       </Typography>
                     )}
@@ -274,8 +261,7 @@ const ConversationTable = ({
                       bgcolor: 'background.paper',
                       borderLeft: 1,
                       borderColor: 'divider'
-                    }}
-                  >
+                    }}>
                     <Tooltip title={t('datasets.viewDetails')}>
                       <IconButton size="small" color="primary" onClick={() => onView(conversation.id)}>
                         <ViewIcon fontSize="small" />

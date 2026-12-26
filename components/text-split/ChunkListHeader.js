@@ -167,18 +167,33 @@ export default function ChunkListHeader({
   };
 
   // 导出文本块为JSON文件的函数
-  const handleExportChunks = () => {
+  const handleExportChunks = async () => {
     if (!chunks || chunks.length === 0) return;
 
+    // The list holds only the start of each text
+    const shownIds = new Set(chunks.map(({ id }) => id));
+    let allChunks;
+    try {
+      ({
+        data: { chunks: allChunks }
+      } = await axios.get(`/api/projects/${projectId}/split?full=1`));
+    } catch (error) {
+      console.error('Failed to get the texts to export:', error);
+      toast.error(t('textSplit.fetchChunksFailed'));
+      return;
+    }
+
     // 创建要导出的数据对象
-    const exportData = chunks.map(chunk => ({
-      name: chunk.name,
-      projectId: chunk.projectId,
-      fileName: chunk.fileName,
-      content: chunk.content,
-      summary: chunk.summary,
-      size: chunk.size
-    }));
+    const exportData = allChunks
+      .filter(({ id }) => shownIds.has(id))
+      .map(chunk => ({
+        name: chunk.name,
+        projectId: chunk.projectId,
+        fileName: chunk.fileName,
+        content: chunk.content,
+        summary: chunk.summary,
+        size: chunk.size
+      }));
 
     // 将数据转换为JSON字符串
     const jsonString = JSON.stringify(exportData, null, 2);

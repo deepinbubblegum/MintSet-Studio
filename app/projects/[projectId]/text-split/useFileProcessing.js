@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { selectedModelInfoAtom } from '@/lib/store';
 import { useAtomValue } from 'jotai/index';
@@ -11,38 +11,18 @@ import axios from 'axios';
 /**
  * 文件处理的自定义Hook
  * @param {string} projectId - 项目ID
- * @returns {Object} - 文件处理状态和操作方法
+ * @returns {Object} - 文件处理操作方法
  */
 export default function useFileProcessing(projectId) {
   const { t } = useTranslation();
-  const [fileProcessing, setFileProcessing] = useState(false);
-  const [progress, setProgress] = useState({
-    total: 0,
-    completed: 0,
-    percentage: 0,
-    questionCount: 0
-  });
   const model = useAtomValue(selectedModelInfoAtom);
-
-  /**
-   * 重置进度状态
-   */
-  const resetProgress = useCallback(() => {
-    setTimeout(() => {
-      setProgress({
-        total: 0,
-        completed: 0,
-        percentage: 0,
-        questionCount: 0
-      });
-    }, 1000); // 延迟重置，让用户看到完成的进度
-  }, []);
 
   /**
    * 处理文件
    * @param {Array} files - 文件列表
    * @param {string} pdfStrategy - PDF处理策略
    * @param {string} selectedViosnModel - 选定的视觉模型
+   * @returns {Promise<boolean>} whether the task was started
    */
   const handleFileProcessing = useCallback(
     async (files, pdfStrategy, selectedViosnModel, domainTreeAction) => {
@@ -69,19 +49,18 @@ export default function useFileProcessing(projectId) {
 
         //提示后台任务进行中
         toast.success(t('textSplit.pdfProcessingToast'));
+        return true;
       } catch (error) {
-        toast.error(t('textSplit.pdfProcessingFailed') + (error.response?.data?.error || error.message));
+        toast.error(t('textSplit.pdfProcessingFailed') + (error.response?.data?.error || error.message), {
+          duration: 8000
+        });
+        return false;
       }
     },
-    [projectId, t, resetProgress, model]
+    [projectId, t, model]
   );
 
   return {
-    fileProcessing,
-    progress,
-    setFileProcessing,
-    setProgress,
-    handleFileProcessing,
-    resetProgress
+    handleFileProcessing
   };
 }

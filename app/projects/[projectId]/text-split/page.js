@@ -204,8 +204,8 @@ export default function TextSplitPage() {
    */
   const handleUploadSuccess = async (fileNames, pdfFiles, domainTreeAction) => {
     try {
-      await handleFileProcessing(fileNames, pdfStrategy, selectedViosnModel, domainTreeAction);
-      location.reload();
+      // Loading the page again would remove the message that says why the server refused the task
+      if (await handleFileProcessing(fileNames, pdfStrategy, selectedViosnModel, domainTreeAction)) location.reload();
     } catch (error) {
       toast.error('File upload failed' + error.message || '');
     }
@@ -348,6 +348,7 @@ export default function TextSplitPage() {
                 chunks={chunks}
                 onDelete={handleDeleteChunk}
                 onEdit={handleEditChunk}
+                onChunksUpdate={() => fetchChunks(questionFilter)}
                 onGenerateQuestions={onGenerateQuestions}
                 onGenerateEvalQuestions={onGenerateEvalQuestions}
                 onDataCleaning={onDataCleaning}

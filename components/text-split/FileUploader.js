@@ -13,7 +13,7 @@ import PdfProcessingDialog from './components/PdfProcessingDialog';
 import DomainTreeActionDialog from './components/DomainTreeActionDialog';
 import FileLoadingProgress from './components/FileLoadingProgress';
 import { fileApi, taskApi } from '@/lib/api';
-import { getContent, checkMaxSize, checkInvalidFiles, getvalidFiles } from '@/lib/file/file-process';
+import { getContent, checkFiles } from '@/lib/file/file-process';
 import { toast } from 'sonner';
 import { canConvertPdf, isModelReady } from '@/lib/util/model';
 
@@ -100,7 +100,8 @@ export default function FileUploader({
       const data = await fileApi.getFiles({ projectId, page, size, fileName, t });
       setUploadedFiles(data);
 
-      setIsFirstUpload(data.total === 0);
+      // A search that finds nothing does not make the project empty
+      setIsFirstUpload(data.total === 0 && !fileName.trim());
 
       const taskData = await taskApi.getProjectTasks(projectId);
       setTaskSettings(taskData);
@@ -117,15 +118,17 @@ export default function FileUploader({
   const handleFileSelect = event => {
     const selectedFiles = Array.from(event.target.files);
 
-    checkMaxSize(selectedFiles);
-    checkInvalidFiles(selectedFiles);
-
-    const validFiles = getvalidFiles(selectedFiles);
+    const { valid: validFiles, tooLarge, unsupported } = checkFiles(selectedFiles);
+    const namesOf = list => list.map(({ name }) => name).join(', ');
+    if (tooLarge.length > 0)
+      toast.error(t('textSplit.filesTooLarge', { files: namesOf(tooLarge) }), { duration: 8000 });
+    if (unsupported.length > 0)
+      toast.error(t('textSplit.unsupportedFormat', { files: namesOf(unsupported) }), { duration: 8000 });
 
     if (validFiles.length > 0) {
       setFiles(prev => [...prev, ...validFiles]);
     }
-    const hasPdfFiles = selectedFiles.filter(file => file.name.endsWith('.pdf'));
+    const hasPdfFiles = validFiles.filter(file => file.name.toLowerCase().endsWith('.pdf'));
     if (hasPdfFiles.length > 0) {
       setpdfProcessConfirmOpen(true);
       setPdfFiles(hasPdfFiles);
@@ -189,12 +192,12 @@ export default function FileUploader({
       // 单个文件失败（如重名）不影响其他文件，失败的保留在列表中
       for (const file of files) {
         try {
-          const { fileContent, fileName } = await getContent(file);
-          const data = await fileApi.uploadFile({ file, projectId, fileContent, fileName, t });
+          const { fileContent, fileName } = await getContent(file, t);
+          const data = await fileApi.uploadFile({ projectId, fileContent, fileName, t });
           uploadedFileInfos.push({ fileName: data.fileName, fileId: data.fileId });
         } catch (err) {
           failedFiles.push(file);
-          toast.error(`${file.name}: ${err.message}`);
+          toast.error(`${file.name}: ${err.message}`, { duration: 8000 });
         }
       }
       setFiles(failedFiles);
@@ -233,7 +236,8 @@ export default function FileUploader({
     setDeleteConfirmOpen(false);
 
     // 如果没有其他文件了（删除后会变为空），直接删除
-    if (uploadedFiles.total <= 1) {
+    // 搜索时 total 只是搜索结果的数量
+    if (!searchFileName && uploadedFiles.total <= 1) {
       handleDeleteFile('keep');
       return;
     }
@@ -252,7 +256,7 @@ export default function FileUploader({
       setLoading(true);
       closeDeleteConfirm();
 
-      await fileApi.deleteFile({
+      const result = await fileApi.deleteFile({
         fileToDelete,
         projectId,
         domainTreeActionType,
@@ -271,6 +275,8 @@ export default function FileUploader({
       }
 
       toast.success(t('textSplit.deleteSuccess', { fileName: fileToDelete.fileName }));
+      if (result.domainTreeError)
+        toast.warning(t('textSplit.domainTreeNotUpdated', { error: result.domainTreeError }), { duration: 8000 });
     } catch (error) {
       console.error('Error deleting file:', error);
       toast.error(error.message);
@@ -288,8 +294,7 @@ export default function FileUploader({
         mb: 3,
         border: `1px solid ${theme.palette.divider}`,
         borderRadius: 2
-      }}
-    >
+      }}>
       {taskFileProcessing ? (
         <FileLoadingProgress fileTask={fileTask} />
       ) : (

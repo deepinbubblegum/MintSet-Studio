@@ -23,6 +23,7 @@ const realFetch = globalThis.fetch;
 let cookie;
 let requests;
 let fails;
+let isPublic;
 
 before(async () => {
   await db.users.create({ data: { id: 'a', username: 'a', passwordHash: 'x' } });
@@ -42,6 +43,8 @@ before(async () => {
       const files = JSON.parse(body).files.map(({ path }) => ({ path, uploadMode: 'regular' }));
       return Response.json({ files });
     }
+    if (pathname.startsWith('/api/datasets/someone/data/revision/'))
+      return Response.json({ id: 'someone/data', private: !isPublic });
     return Response.json({ commitOid: 'x', commitUrl: 'x' });
   };
 });
@@ -50,9 +53,11 @@ after(async () => {
   await db.$disconnect();
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
-beforeEach(() => {
+beforeEach(async () => {
+  await db.projectMembers.updateMany({ data: { huggingfaceToken: 'hf_stored' } });
   requests = [];
   fails = false;
+  isPublic = false;
 });
 
 async function upload(fields) {
@@ -118,4 +123,27 @@ test('only the stored token of the person who asks is used', async () => {
   await db.projectMembers.updateMany({ data: { huggingfaceToken: '' } });
   assert.equal((await upload({ fileFormat: 'json' })).status, 400);
   assert.deepEqual([requests, fs.readdirSync(temp)], [[], []]);
+});
+
+test('nothing is sent to a public dataset when a private one was asked for', async () => {
+  isPublic = true;
+  const { status, json } = await upload({ fileFormat: 'json', isPrivate: true });
+  assert.equal(status, 500);
+  assert.match(json.error, /already exists and is public/);
+  assert.equal(requests.length, 1);
+  const open = await upload({ fileFormat: 'json', isPrivate: false });
+  assert.equal(open.status, 200, open.json.error);
+  isPublic = false;
+  assert.equal((await upload({ fileFormat: 'json', isPrivate: true })).status, 200);
+});
+
+test('a CSV file has a column for every field, also when the first row lacks it', async () => {
+  const row = { projectId: 'pa', questionId: 'q', chunkName: 'c', chunkContent: '', model: 'm', questionLabel: '' };
+  const old = { ...row, id: 'old', question: 'old one', answer: 'a', cot: 'because', createAt: new Date(0) };
+  await db.datasets.create({ data: old });
+  const customFields = { questionField: 'q', answerField: 'a', cotField: 'why' };
+  await upload({ fileFormat: 'csv', formatType: 'custom', includeCOT: true, customFields });
+  const { body } = requests.find(({ pathname }) => pathname.includes('/commit/'));
+  const csv = Buffer.from(JSON.parse(body.split('\n')[1]).value.content, 'base64').toString();
+  assert.equal(csv, 'q,a,why\n"the question","the answer",\n"old one","a","because"');
 });

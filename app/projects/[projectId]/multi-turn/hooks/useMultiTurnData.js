@@ -24,7 +24,6 @@ export const useMultiTurnData = projectId => {
   const [exportLoading, setExportLoading] = useState(false);
 
   const [selectedIds, setSelectedIds] = useState([]);
-  const [isAllSelected, setIsAllSelected] = useState(false);
   const [batchDeleteLoading, setBatchDeleteLoading] = useState(false);
 
   const [filters, setFilters] = useState({
@@ -37,6 +36,11 @@ export const useMultiTurnData = projectId => {
   });
 
   const abortRef = useRef(null);
+  // What the list shows, and not what is being typed
+  const appliedRef = useRef({ keyword: '', filterValues: filters });
+
+  const isAllSelected =
+    total > 0 && selectedIds.length >= total && conversations.every(({ id }) => selectedIds.includes(id));
 
   const buildQuery = ({ pageIndex, keyword, filterValues }) => {
     const params = new URLSearchParams({
@@ -56,8 +60,9 @@ export const useMultiTurnData = projectId => {
   };
 
   const fetchConversations = async (newPage = page, options = {}) => {
-    const keyword = options.keyword ?? searchKeyword;
-    const filterValues = options.filterValues ?? filters;
+    const { keyword, filterValues } = (appliedRef.current = { ...appliedRef.current, ...options.query });
+    // Rows that are no longer listed must not be deleted with the others
+    if (options.query) setSelectedIds([]);
     const showLoading = options.showLoading ?? true;
 
     const controller = new AbortController();
@@ -129,14 +134,8 @@ export const useMultiTurnData = projectId => {
 
   const fetchAllConversationIds = async () => {
     try {
-      const params = new URLSearchParams({ getAllIds: 'true' });
-      if (searchKeyword) params.append('keyword', searchKeyword);
-      if (filters.roleA) params.append('roleA', filters.roleA);
-      if (filters.roleB) params.append('roleB', filters.roleB);
-      if (filters.scenario) params.append('scenario', filters.scenario);
-      if (filters.scoreMin) params.append('scoreMin', filters.scoreMin);
-      if (filters.scoreMax) params.append('scoreMax', filters.scoreMax);
-      if (filters.confirmed) params.append('confirmed', filters.confirmed);
+      const params = buildQuery({ pageIndex: 0, ...appliedRef.current });
+      params.set('getAllIds', 'true');
 
       const response = await fetch(`/api/projects/${projectId}/dataset-conversations?${params.toString()}`);
       if (!response.ok) {
@@ -204,28 +203,18 @@ export const useMultiTurnData = projectId => {
   };
 
   const handleBatchDelete = async () => {
-    let idsToDelete = selectedIds;
-
-    if (isAllSelected) {
-      idsToDelete = await fetchAllConversationIds();
-      if (idsToDelete.length === 0) {
-        toast.error(t('datasets.noDataToDelete'));
-        return;
-      }
-    }
-
-    if (idsToDelete.length === 0) {
+    if (selectedIds.length === 0) {
       toast.error(t('datasets.pleaseSelectData'));
       return;
     }
 
-    if (!confirm(t('common.confirmDelete', { count: idsToDelete.length }))) {
+    if (!confirm(t('datasets.confirmDeleteConversations', { count: selectedIds.length }))) {
       return;
     }
 
     try {
       setBatchDeleteLoading(true);
-      const { results, errors } = await deleteConversationsConcurrently(idsToDelete);
+      const { results, errors } = await deleteConversationsConcurrently(selectedIds);
 
       const successCount = results.filter(r => r.success).length;
       const failCount = errors.length;
@@ -237,7 +226,6 @@ export const useMultiTurnData = projectId => {
       }
 
       setSelectedIds(errors.map(({ id }) => id));
-      setIsAllSelected(false);
       fetchConversations();
     } catch (error) {
       console.error('Batch delete failed:', error);
@@ -247,18 +235,8 @@ export const useMultiTurnData = projectId => {
     }
   };
 
-  const handleSelectionChange = newSelectedIds => {
-    setSelectedIds(newSelectedIds);
-    if (newSelectedIds.length === 0) {
-      setIsAllSelected(false);
-    }
-  };
-
-  const handleSelectAll = selectAll => {
-    setIsAllSelected(selectAll);
-    if (!selectAll) {
-      setSelectedIds([]);
-    }
+  const handleSelectAll = async selectAll => {
+    setSelectedIds(selectAll ? await fetchAllConversationIds() : []);
   };
 
   const handleView = conversationId => {
@@ -268,7 +246,7 @@ export const useMultiTurnData = projectId => {
   const applyFilters = () => {
     setPage(0);
     setFilterDialogOpen(false);
-    fetchConversations(0, { keyword: searchKeyword, filterValues: filters });
+    fetchConversations(0, { query: { keyword: searchKeyword, filterValues: filters } });
   };
 
   const resetFilters = () => {
@@ -283,12 +261,12 @@ export const useMultiTurnData = projectId => {
     setFilters(clearedFilters);
     setSearchKeyword('');
     setPage(0);
-    fetchConversations(0, { keyword: '', filterValues: clearedFilters });
+    fetchConversations(0, { query: { keyword: '', filterValues: clearedFilters } });
   };
 
   const handleSearch = () => {
     setPage(0);
-    fetchConversations(0, { keyword: searchKeyword, filterValues: filters });
+    fetchConversations(0, { query: { keyword: searchKeyword, filterValues: filters } });
   };
 
   const handlePageChange = newPage => {
@@ -342,7 +320,7 @@ export const useMultiTurnData = projectId => {
     handleRowsPerPageChange,
 
     handleBatchDelete,
-    handleSelectionChange,
+    handleSelectionChange: setSelectedIds,
     handleSelectAll
   };
 };

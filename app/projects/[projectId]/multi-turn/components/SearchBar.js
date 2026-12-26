@@ -39,15 +39,18 @@ const SearchBar = ({
       <Box sx={{ display: 'flex', gap: 2 }}>
         <Paper
           component="form"
+          onSubmit={e => {
+            e.preventDefault();
+            onSearch();
+          }}
           sx={{
             p: '2px 4px',
             display: 'flex',
             alignItems: 'center',
             width: 400,
             borderRadius: 2
-          }}
-        >
-          <IconButton sx={{ p: '10px' }} aria-label="search">
+          }}>
+          <IconButton type="submit" sx={{ p: '10px' }} aria-label="search">
             <SearchIcon />
           </IconButton>
           <InputBase
@@ -55,7 +58,6 @@ const SearchBar = ({
             placeholder={t('datasets.searchPlaceholder')}
             value={searchKeyword}
             onChange={e => onSearchChange(e.target.value)}
-            onKeyPress={e => e.key === 'Enter' && onSearch()}
           />
         </Paper>
         <Button variant="outlined" startIcon={<FilterIcon />} onClick={onFilterClick} sx={{ borderRadius: 2 }}>
@@ -70,8 +72,7 @@ const SearchBar = ({
             startIcon={batchDeleteLoading ? <CircularProgress size={16} /> : <DeleteIcon />}
             onClick={onBatchDelete}
             disabled={batchDeleteLoading}
-            sx={{ borderRadius: 2 }}
-          >
+            sx={{ borderRadius: 2 }}>
             {batchDeleteLoading ? t('datasets.deleting') : `${t('datasets.batchDelete')} (${selectedCount})`}
           </Button>
         )}
@@ -80,8 +81,7 @@ const SearchBar = ({
           startIcon={exportLoading ? <CircularProgress size={16} /> : <DownloadIcon />}
           onClick={onExportClick}
           disabled={exportLoading}
-          sx={{ borderRadius: 2 }}
-        >
+          sx={{ borderRadius: 2 }}>
           {exportLoading ? t('datasets.exporting') : t('exportDialog.export')}
         </Button>
       </Box>

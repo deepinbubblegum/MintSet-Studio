@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { splitProjectFile, getProjectChunks } from '@/lib/file/text-splitter';
+import { splitProjectFile, getProjectTocs } from '@/lib/file/text-splitter';
 import { getProject } from '@/lib/db/projects';
 import { getTags } from '@/lib/db/tags';
+import { chunkPreview, getChunkByProjectId } from '@/lib/db/chunks';
 import { handleDomainTree } from '@/lib/util/domain-tree';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 import { loadModel } from '@/lib/services/model-access';
@@ -81,17 +82,13 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
       return NextResponse.json({ error: 'The project ID cannot be empty' }, { status: 400 });
     }
 
-    // 获取文本块详细信息
-    const result = await getProjectChunks(projectId, filter);
+    let chunks = await getChunkByProjectId(projectId, filter);
+    const keyword = searchParams.get('keyword')?.toLowerCase();
+    if (keyword) chunks = chunks.filter(({ content }) => content.toLowerCase().includes(keyword));
+    // All the texts of a big project are many megabytes
+    if (!searchParams.has('full')) chunks = chunks.map(chunkPreview);
 
-    const tags = await getTags(projectId);
-
-    // 返回详细的文本块信息和文件结果（单个文件）
-    return NextResponse.json({
-      chunks: result.chunks,
-      ...result.fileResult, // 单个文件结果，而不是数组
-      tags
-    });
+    return NextResponse.json({ chunks, toc: await getProjectTocs(projectId), tags: await getTags(projectId) });
   } catch (error) {
     console.error('Failed to get text chunks:', String(error));
     return NextResponse.json({ error: error.message || 'Failed to get text chunks' }, { status: 500 });

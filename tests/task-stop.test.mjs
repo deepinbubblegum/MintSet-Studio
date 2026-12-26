@@ -266,13 +266,17 @@ describe('the check', () => {
       const { id } = await makeTask();
       const release = ai.holdMidway();
       const count = ai.requests.length;
-      const response = await runInTask(id, () => new LLMClient({ ...model, providerId }).chatStreamAPI('x'));
+      const answer = runInTask(id, () => new LLMClient({ ...model, providerId }).chatStreamAPI('x'));
       const errors = [];
       const { mock } = t.mock.method(console, 'error', (...args) => errors.push(args.join(' ')));
-      const text = response.text();
       await ai.waitFor(count + 1);
+      // Ollama has another format than this AI, so its answer is stopped before any text of it came
+      if (providerId === 'openai') await answer;
       await stop(id);
-      await text;
+      await answer.then(
+        response => response.text(),
+        error => assert.ok(error instanceof TaskStoppedError, String(error))
+      );
       mock.restore();
       release();
       assert.deepEqual(
@@ -673,6 +677,7 @@ test('a restart goes on only for people who may still use the project', async ()
   const statuses = Object.fromEntries((await db.task.findMany()).map(({ id, status }) => [id, status]));
   const stopped = { nobody: 3, disabled: 3, stranger: 3, lost: 3, stopped: 3 };
   assert.deepEqual(statuses, { ...stopped, other: 2, fine: 1, 'old test': 2, 'new test': 0 });
+  assert.match((await db.task.findUnique({ where: { id: 'other' } })).note, /restarted/);
   assert.equal(ai.requests.length, 4, 'an answer and its thoughts, for one task, and the tests');
   await ai.closed(1);
   assert.deepEqual([Boolean(ai.requests[0].closedAt), Boolean(ai.requests[1].closedAt)], [true, false]);
@@ -894,14 +899,12 @@ describe('distillation', () => {
   async function startApp(t, refused) {
     const asked = [];
     const tags = ['one', 'two'].map(id => ({ id, label: id, parentId: null }));
-    const config = { multiTurnScenario: 's', multiTurnRoleA: 'a', multiTurnRoleB: 'b', multiTurnRounds: 1 };
     const questions = ['q1', 'q2'].map(id => ({ id, label: 'other', answered: false }));
     const answers = {
       'GET /distill/tags/all': () => (asked.length < 3 ? [] : tags),
       'POST /distill/tags': () => tags,
       'GET /questions/tree': () => questions,
-      'POST /distill/questions': () => [{}],
-      'GET /tasks': () => config
+      'POST /distill/questions': () => [{}]
     };
     const server = http
       .createServer(async (req, res) => {
@@ -938,7 +941,12 @@ describe('distillation', () => {
     datasetType: 'both',
     estimatedQuestions: 2
   };
-  const start = () => makeTask({ taskType: 'data-distillation', note: JSON.stringify(note) });
+  const start = () => {
+    const file = path.join(dir, 'local-db', projectId, 'task-config.json');
+    const config = { multiTurnScenario: 's', multiTurnRoleA: 'a', multiTurnRoleB: 'b', multiTurnRounds: 1 };
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), ...config }));
+    return makeTask({ taskType: 'data-distillation', note: JSON.stringify(note) });
+  };
 
   test('names the task to the app and the model by its id, and does not use a proxy', async t => {
     const asked = await startApp(t);
@@ -946,8 +954,8 @@ describe('distillation', () => {
     await processTask(task.id);
     const { status, detail } = await row(task.id);
     assert.equal(status, 1, detail);
-    assert.equal(asked.length, 15);
-    assert.equal(new Set(asked.map(({ part }) => part)).size, 8);
+    assert.equal(asked.length, 14);
+    assert.equal(new Set(asked.map(({ part }) => part)).size, 7);
     for (const { part, secret, id, body } of asked) {
       assert.deepEqual([secret, id], ['the internal secret', task.id]);
       if (part.startsWith('POST')) assert.equal(JSON.parse(body).modelConfigId, 'm');
@@ -956,7 +964,7 @@ describe('distillation', () => {
   });
 
   test('ends at the first request that the app refuses with 409, and asks nothing more', async t => {
-    for (let refused = 1; refused <= 15; refused++) {
+    for (let refused = 1; refused <= 14; refused++) {
       const asked = await startApp(t, refused);
       const task = await start();
       await processTask(task.id);

@@ -56,8 +56,7 @@ export default function MultiTurnDatasetPage() {
           mb: 3,
           backgroundColor: alpha(theme.palette.primary.light, 0.05),
           borderRadius: 2
-        }}
-      >
+        }}>
         {/* <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
           <ChatIcon sx={{ mr: 2, fontSize: 32, color: 'primary.main' }} />
           <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold' }}>
@@ -72,7 +71,7 @@ export default function MultiTurnDatasetPage() {
           onFilterClick={() => setFilterDialogOpen(true)}
           onExportClick={handleExport}
           exportLoading={exportLoading}
-          selectedCount={isAllSelected ? total : selectedIds.length}
+          selectedCount={selectedIds.length}
           onBatchDelete={handleBatchDelete}
           batchDeleteLoading={batchDeleteLoading}
         />

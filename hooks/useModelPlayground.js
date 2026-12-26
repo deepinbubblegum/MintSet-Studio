@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useAtomValue } from 'jotai/index';
 import { modelConfigListAtom } from '@/lib/store';
 import { useTranslation } from 'react-i18next';
+import { splitThinking } from '@/lib/util/thinking';
 
 export default function useModelPlayground(projectId, defaultModelId = null) {
   const { t } = useTranslation();
@@ -204,98 +205,24 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
 
           const reader = response.body.getReader();
           const decoder = new TextDecoder('utf-8');
-          let accumulatedContent = '';
+          let fullContent = '';
 
-          // 状态变量，用于跟踪是否正在处理思维链
-          let isInThinking = false;
-          let currentThinking = '';
-          let currentContent = '';
-
-          while (true) {
+          for (;;) {
             const { done, value } = await reader.read();
-            if (done) break;
+            // At the end also what is left of a character that was cut
+            fullContent += done ? decoder.decode() : decoder.decode(value, { stream: true });
+            const { content, thinking } = splitThinking(fullContent, done);
 
-            // 解码收到的数据块
-            const chunk = decoder.decode(value, { stream: true });
-
-            // 处理当前数据块
-            for (let i = 0; i < chunk.length; i++) {
-              const char = chunk[i];
-
-              // 检测开始标签 <think>
-              if (i + 6 <= chunk.length && chunk.substring(i, i + 7) === '<think>') {
-                isInThinking = true;
-                i += 6; // 跳过标签
-                continue;
-              }
-
-              // 检测结束标签 </think>
-              if (i + 7 <= chunk.length && chunk.substring(i, i + 8) === '</think>') {
-                isInThinking = false;
-                i += 7; // 跳过标签
-                continue;
-              }
-
-              // 根据当前状态添加到对应内容中
-              if (isInThinking) {
-                currentThinking += char;
-              } else {
-                currentContent += char;
-              }
-            }
-
-            // 累积全部内容以便最终处理
-            accumulatedContent += chunk;
-
-            // 更新对话内容
-            setConversations(prev => {
-              const modelConversation = [...prev[modelId]];
-              const lastIndex = modelConversation.length - 1;
-
-              // 更新最后一条消息的内容，包括思维链
-              modelConversation[lastIndex] = {
-                ...modelConversation[lastIndex],
-                content: currentContent,
-                thinking: currentThinking,
-                showThinking: currentThinking.length > 0 // 只要有思维链内容就显示
-              };
-
-              return {
-                ...prev,
-                [modelId]: modelConversation
-              };
-            });
-          }
-
-          // 完成流式传输，移除流式标记
-          // 使用刚刚实时跟踪的 currentThinking 和 currentContent作为最终的思维链和内容
-          let finalThinking = currentThinking;
-          let finalAnswer = currentContent;
-
-          // 如果到流结束时还在思维链中，确保解析完整的思维链内容
-          if (isInThinking) {
-            console.log('警告: 流结束时仍在思维链中，可能有标签不完整');
-            isInThinking = false;
-          }
-
-          setConversations(prev => {
-            const modelConversation = [...prev[modelId]];
-            const lastIndex = modelConversation.length - 1;
-
-            // 更新最后一条消息，移除流式标记
-            modelConversation[lastIndex] = {
-              role: 'assistant',
-              content: finalAnswer,
-              thinking: finalThinking,
-              showThinking: finalThinking ? true : false,
-              isStreaming: false
-            };
-
-            return {
+            // 更新最后一条消息的内容，包括思维链
+            setConversations(prev => ({
               ...prev,
-              [modelId]: modelConversation
-            };
-          });
+              [modelId]: [
+                ...prev[modelId].slice(0, -1),
+                { role: 'assistant', content, thinking, showThinking: thinking.length > 0, isStreaming: !done }
+              ]
+            }));
+            if (done) break;
+          }
         } else {
           // 普通输出处理
           const response = await fetch(`/api/projects/${projectId}/playground/chat`, {
@@ -318,18 +245,7 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
 
             if (response.ok) {
               // 处理可能包含思考链的内容
-              let thinking = '';
-              let content = data.response;
-
-              // 检查是否包含思考链
-              if (content && content.includes('<think>')) {
-                const thinkParts = content.split(/<think>(.*?)<\/think>/s);
-                if (thinkParts.length >= 3) {
-                  thinking = thinkParts[1] || '';
-                  // 移除思考链部分，只保留最终回答
-                  content = thinkParts.filter((_, i) => i % 2 === 0).join('');
-                }
-              }
+              const { content, thinking } = splitThinking(data.response ?? '', true);
 
               return {
                 ...prev,
@@ -359,7 +275,10 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
 
         // 独立更新此模型的对话状态 - 添加错误消息
         setConversations(prev => {
-          const modelConversation = [...(prev[modelId] || [])];
+          // The answer that was being streamed stays only if some of it came
+          const modelConversation = (prev[modelId] || [])
+            .filter(message => !message.isStreaming || message.content || message.thinking)
+            .map(message => (message.isStreaming ? { ...message, isStreaming: false } : message));
           return {
             ...prev,
             [modelId]: [...modelConversation, { role: 'error', content: `${t('common.error')}: ${error.message}` }]
@@ -382,12 +301,6 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
     setLoading({});
   };
 
-  // 获取模型名称
-  const getModelName = modelId => {
-    const model = availableModels.find(m => m.id === modelId);
-    return model ? `${model.provider}: ${model.name}` : modelId;
-  };
-
   return {
     availableModels,
     selectedModels,
@@ -403,7 +316,6 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
     handleRemoveImage,
     handleSendMessage,
     handleClearConversations,
-    handleOutputModeChange,
-    getModelName
+    handleOutputModeChange
   };
 }
