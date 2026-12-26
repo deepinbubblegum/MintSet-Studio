@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Container, Box, Typography, Button, Card, useTheme, alpha } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import ExportDatasetDialog from '@/components/ExportDatasetDialog';
 import ExportProgressDialog from '@/components/ExportProgressDialog';
 import ImportDatasetDialog from '@/components/datasets/ImportDatasetDialog';
@@ -23,8 +23,8 @@ import { toast } from 'sonner';
 import { reportGoneItems, without } from '@/lib/util/gone-items';
 
 // 主页面组件
-export default function DatasetsPage({ params }) {
-  const { projectId } = params;
+export default function DatasetsPage() {
+  const { projectId } = useParams();
   const router = useRouter();
   const theme = useTheme();
   const [datasets, setDatasets] = useState({ data: [], total: 0, confirmedCount: 0 });

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Container, Typography, Box, Tabs, Tab, Paper, Alert, CircularProgress } from '@mui/material';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 
 // 导入设置组件
@@ -19,9 +19,9 @@ const TABS = {
   PROMPTS: 'prompts'
 };
 
-export default function SettingsPage({ params }) {
+export default function SettingsPage() {
   const { t } = useTranslation();
-  const { projectId } = params;
+  const { projectId } = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(TABS.BASIC);

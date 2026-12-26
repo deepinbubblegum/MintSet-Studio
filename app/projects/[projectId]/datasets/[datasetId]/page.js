@@ -2,6 +2,7 @@
 
 import { Container, Box, Typography, Alert, Snackbar, Paper } from '@mui/material';
 import { useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import ChunkViewDialog from '@/components/text-split/ChunkViewDialog';
 import DatasetHeader from '@/components/datasets/DatasetHeader';
 import DatasetMetadata from '@/components/datasets/DatasetMetadata';
@@ -14,8 +15,8 @@ import { useTranslation } from 'react-i18next';
 /**
  * 数据集详情页面
  */
-export default function DatasetDetailsPage({ params }) {
-  const { projectId, datasetId } = params;
+export default function DatasetDetailsPage() {
+  const { projectId, datasetId } = useParams();
 
   const { t } = useTranslation();
   // 使用自定义Hook管理状态和逻辑

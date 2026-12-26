@@ -95,9 +95,13 @@ describe('an app with accounts', () => {
 
   test('the image optimizer is off, also for public images', async () => {
     const url = `/_next/image?url=${encodeURIComponent('/imgs/logo.png')}&w=640&q=75`;
-    for (const headers of [{}, { 'next-action': 'a'.repeat(40) }, { cookie: a.cookie }]) {
+    for (const [headers, expected] of [
+      [{}, 307],
+      [{ 'next-action': 'a'.repeat(40) }, 403],
+      [{ cookie: a.cookie }, 404]
+    ]) {
       const { status, headers: answer } = await app.send('GET', url, { headers });
-      assert.equal(status, 404);
+      assert.equal(status, expected);
       assert.doesNotMatch(answer['content-type'] ?? '', /image/);
     }
   });
@@ -137,7 +141,12 @@ describe('an app with accounts', () => {
         assert.deepEqual([status, json], [404, { error: 'Not found' }], `${method} ${url}`);
       }
       const pages = [];
+      // An address that Next takes for another server's would be fetched instead of shown
+      const headers = { host: '192.168.1.10:1717', 'x-forwarded-proto': 'https' };
       for (const id of [project, 'x'.repeat(project.length)]) {
+        const proxied = await person.send('GET', `/projects/${id}/tasks`, { headers });
+        assert.equal(proxied.status, 404);
+        assert.match(proxied.headers['content-type'], /html/);
         const page = await person.send('GET', `/projects/${id}/tasks`);
         assert.equal(page.status, 404);
         assert.equal(page.headers.location, undefined);
@@ -188,6 +197,10 @@ describe('an app with accounts', () => {
       `/api/projects/${id}/%zz`,
       `/projects/${id}`,
       `/projects/${id}.rsc`,
+      `/projects/${id}/tasks.rsc`,
+      `/projects/${id}/tasks.prefetch.rsc`,
+      `/projects/${id}/tasks.segments/_tree.segment.rsc`,
+      `/projects/${id}/tasks?_rsc=x`,
       `/%70rojects/${id}`
     ])
       for (const cookie of ['', c.cookie, admin.cookie]) {
@@ -236,6 +249,8 @@ describe('an app with accounts', () => {
       { 'x-matched-path': '/api/auth/login', 'x-invoke-path': '/api/auth/login' },
       { 'x-original-url': '/login', 'x-rewrite-url': '/login' },
       { 'x-nextjs-data': '1' },
+      { rsc: '1' },
+      { rsc: '1', 'next-router-prefetch': '1', 'next-router-segment-prefetch': '/_tree' },
       { 'x-user-id': a.user.id, 'x-role': 'admin', 'x-client-ip': '127.0.0.1' },
       { 'x-internal-secret': '', 'x-internal-task': 'any' },
       { host: '127.0.0.1' }
@@ -573,7 +588,7 @@ test('started without the launcher, the app refuses everything', async () => {
     for (const url of ['/', '/login', '/setup', '/imgs/logo.ico', '/api/projects', '/api/internal/auth-check'])
       assert.equal((await send(next.baseUrl, 'GET', url, { headers: secret })).status, 503, url);
     const image = `/_next/image?url=${encodeURIComponent('/imgs/logo.png')}&w=640&q=75`;
-    assert.equal((await send(next.baseUrl, 'GET', image)).status, 404);
+    assert.equal((await send(next.baseUrl, 'GET', image)).status, 503);
 
     // This header skips middleware when no launcher removes it, so the handlers must refuse by themselves
     const headers = { ...secret, 'x-prerender-revalidate': previewId };

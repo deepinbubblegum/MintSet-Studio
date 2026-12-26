@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8').replaceAll('
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-packaging-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
-test('the image and the desktop app contain next.config.js, which keeps the image optimizer off', () => {
+test('the image and the desktop app contain next.config.js, which Next also reads at runtime', () => {
   assert.match(read('Dockerfile').split(' AS runner')[1], /^COPY .*\bnext\.config\.js /m);
   assert.ok(JSON.parse(read('package.json')).build.files.includes('next.config.js'));
 });

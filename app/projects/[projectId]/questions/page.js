@@ -1,5 +1,6 @@
 'use client';
 
+import { useParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Container, Typography, Box, Paper, Tabs, Tab, CircularProgress, Divider, LinearProgress } from '@mui/material';
@@ -27,9 +28,9 @@ import { without } from '@/lib/util/gone-items';
 import { useAtomValue } from 'jotai/index';
 import { selectedModelInfoAtom } from '@/lib/store';
 
-export default function QuestionsPage({ params }) {
+export default function QuestionsPage() {
   const { t } = useTranslation();
-  const { projectId } = params;
+  const { projectId } = useParams();
   const [loading, setLoading] = useState(true);
   const [questions, setQuestions] = useState({});
   const [currentPage, setCurrentPage] = useState(1);

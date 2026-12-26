@@ -1,5 +1,6 @@
 'use client';
 
+import { useParams } from 'next/navigation';
 import React, { useState, useEffect } from 'react';
 import { Box, Typography, Container, LinearProgress, Paper } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -10,8 +11,8 @@ import { toast } from 'sonner';
 import TaskFilters from '@/components/tasks/TaskFilters';
 import TasksTable from '@/components/tasks/TasksTable';
 
-export default function TasksPage({ params }) {
-  const { projectId } = params;
+export default function TasksPage() {
+  const { projectId } = useParams();
   const { t } = useTranslation();
 
   const [loading, setLoading] = useState(false);

@@ -182,8 +182,6 @@ async function startServer({
 
     prepareEnv({ port });
     process.env.NODE_ENV = dev ? 'development' : 'production';
-    // As `next start` does; without it Next builds its own address from the caller's Host header
-    process.env.__NEXT_PRIVATE_ORIGIN = `http://localhost:${port}`;
 
     app = require('next')({ dev, dir, port, hostname });
     // Next would add its own upgrade listener on the first request, also in production

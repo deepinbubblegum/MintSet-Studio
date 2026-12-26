@@ -1,5 +1,6 @@
 'use client';
 
+import { useParams } from 'next/navigation';
 import {
   Container,
   Box,
@@ -22,8 +23,8 @@ import { useTranslation } from 'react-i18next';
 /**
  * 多轮对话详情页面
  */
-export default function ConversationDetailPage({ params }) {
-  const { projectId, conversationId } = params;
+export default function ConversationDetailPage() {
+  const { projectId, conversationId } = useParams();
   const { t } = useTranslation();
 
   // 使用自定义Hook管理状态和逻辑

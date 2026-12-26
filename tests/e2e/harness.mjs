@@ -18,7 +18,13 @@ export const PASSWORD = 'e2e test password';
 const NEXT = path.join(root, 'node_modules/next/dist/bin/next');
 
 const databaseUrl = dir => `file:${path.join(dir, 'e2e.sqlite').replaceAll('\\', '/')}`;
-const makeDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-e2e-'));
+// The app runs in this folder, and on Windows Next finds its files only from the same drive
+const sameDrive = path.parse(os.tmpdir()).root.toLowerCase() === path.parse(root).root.toLowerCase();
+const tmp = sameDrive ? os.tmpdir() : path.join(root, 'node_modules/.cache');
+const makeDir = () => {
+  fs.mkdirSync(tmp, { recursive: true });
+  return fs.mkdtempSync(path.join(tmp, 'easy-dataset-e2e-'));
+};
 const removeDir = dir => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 
 /** The environment of a child process: this one's, less whatever would change how the app behaves */

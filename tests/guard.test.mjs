@@ -78,7 +78,7 @@ async function call(options, { as, params = { projectId: 'pa' }, query = '', hea
     init.method = 'POST';
     init.body = typeof body === 'string' ? body : JSON.stringify(body);
   }
-  const response = await route(new Request(`http://localhost/x${query}`, init), { params });
+  const response = await route(new Request(`http://localhost/x${query}`, init), { params: Promise.resolve(params) });
   return { status: response.status, json: await response.json() };
 }
 

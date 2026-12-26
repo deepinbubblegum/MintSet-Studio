@@ -3,15 +3,15 @@
 import Navbar from '@/components/Navbar/index';
 import { useState, useEffect } from 'react';
 import { Box, CircularProgress, Typography, Button } from '@mui/material';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom } from 'jotai';
 import { modelConfigListAtom, selectedModelInfoAtom } from '@/lib/store';
 import { readyDefault } from '@/lib/util/model';
 
-export default function ProjectLayout({ children, params }) {
+export default function ProjectLayout({ children }) {
   const router = useRouter();
-  const { projectId } = params;
+  const { projectId } = useParams();
   const [projects, setProjects] = useState([]);
   const [currentProject, setCurrentProject] = useState(null);
   const [loading, setLoading] = useState(true);

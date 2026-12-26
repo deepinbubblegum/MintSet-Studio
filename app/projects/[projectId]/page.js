@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 
-export default function ProjectPage({ params }) {
+export default function ProjectPage() {
   const router = useRouter();
-  const { projectId } = params;
+  const { projectId } = useParams();
 
   // 默认重定向到文本分割页面
   useEffect(() => {

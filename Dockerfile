@@ -59,7 +59,7 @@ RUN apk add --no-cache \
     librsvg \
     pixman
 
-# 复制package.json和next.config.js（next.config.js 在运行时也会读取，缺少时图片优化接口会绕过登录检查）
+# 复制package.json和next.config.js（next.config.js 在运行时也会读取，缺少时超过 10 MB 的上传会被截断）
 COPY package.json next.config.js ./
 
 # 从构建阶段复制精简后的node_modules（只包含生产依赖）

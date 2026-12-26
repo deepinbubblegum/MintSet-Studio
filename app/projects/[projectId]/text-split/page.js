@@ -1,5 +1,6 @@
 'use client';
 
+import { useParams } from 'next/navigation';
 import axios from 'axios';
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,10 +41,10 @@ import useFileProcessing from './useFileProcessing';
 import useFileProcessingStatus from '@/hooks/useFileProcessingStatus';
 import { toast } from 'sonner';
 
-export default function TextSplitPage({ params }) {
+export default function TextSplitPage() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { projectId } = params;
+  const { projectId } = useParams();
   const [activeTab, setActiveTab] = useState(0);
   const [renderedTab, setRenderedTab] = useState(0);
   const [tabSwitching, setTabSwitching] = useState(false);

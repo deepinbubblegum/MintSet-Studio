@@ -37,6 +37,8 @@ app.whenReady().then(async () => {
       loadAppUrl(await attachToServer(port, app));
       openDevTools();
     } else {
+      // On Windows, Next finds its files only from a working folder on the same drive
+      process.chdir(process.resourcesPath);
       // 在生产环境中启动 Next.js 服务
       const appUrl = await startNextServer(port, app);
       loadAppUrl(appUrl);

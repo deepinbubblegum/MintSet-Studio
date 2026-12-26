@@ -31,8 +31,7 @@ async function askStatus(request, path) {
 }
 
 /**
- * First of two access checks, for every request: there must be no `config.matcher`. Next answers only
- * /_next/image before this, so next.config.js turns that off.
+ * First of two access checks, for every request: there must be no `config.matcher`.
  * The second check is withAuth in each API route.
  * @param {import('next/server').NextRequest} request
  */
