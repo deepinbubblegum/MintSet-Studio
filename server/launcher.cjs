@@ -133,7 +133,7 @@ async function startServer({
   dev,
   port,
   hostname,
-  dir = path.join(__dirname, '../..'),
+  dir = path.join(__dirname, '..'),
   onSetupToken = printSetupToken
 }) {
   const server = http.createServer();
