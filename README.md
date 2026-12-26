@@ -14,7 +14,7 @@
 
 <a href="https://trendshift.io/repositories/13944" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13944" alt="ConardLi%2Feasy-dataset | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-**A powerful tool for creating fine-tuning datasets for Large Language Models**
+**MintSet Studio** — A modern dataset studio for creating fine-tuning datasets for Large Language Models
 
 [简体中文](./README.zh-CN.md) | [English](./README.md) | [Türkçe](./README.tr.md)
 
@@ -26,7 +26,7 @@ If you like this project, please give it a Star⭐️, or buy the author a coffe
 
 ## Overview
 
-Easy Dataset is an application specifically designed for building large language model (LLM) datasets. It features an intuitive interface, along with built-in powerful document parsing tools, intelligent segmentation algorithms, data cleaning and augmentation capabilities. The application can convert domain-specific documents in various formats into high-quality structured datasets, which are applicable to scenarios such as model fine-tuning, retrieval-augmented generation (RAG), and model performance evaluation.
+MintSet Studio is an application specifically designed for building large language model (LLM) datasets. It features an intuitive interface, along with built-in powerful document parsing tools, intelligent segmentation algorithms, data cleaning and augmentation capabilities. The application can convert domain-specific documents in various formats into high-quality structured datasets, which are applicable to scenarios such as model fine-tuning, retrieval-augmented generation (RAG), and model performance evaluation.
 
 ![](./public/imgs/arc3.png)
 

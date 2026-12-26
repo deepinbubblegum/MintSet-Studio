@@ -6,8 +6,8 @@ import { Toaster } from 'sonner';
 import { Provider } from 'jotai';
 
 export const metadata = {
-  title: 'Easy Dataset',
-  description: 'Create fine-tuning datasets for large language models',
+  title: 'MintSet Studio',
+  description: 'A modern studio for creating LLM fine-tuning datasets',
   icons: {
     icon: '/imgs/logo.ico' // 更新为正确的文件名
   }

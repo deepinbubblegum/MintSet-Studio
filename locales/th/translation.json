@@ -310,7 +310,7 @@
     "unknown": "ไม่ทราบ"
   },
   "home": {
-    "title": "Easy Dataset",
+    "title": "MintSet Studio",
     "subtitle": "เครื่องมือทรงพลังสำหรับสร้างชุดข้อมูลเพื่อปรับแต่ง (fine-tune) โมเดลภาษาขนาดใหญ่",
     "createProject": "สร้างโปรเจกต์",
     "searchDataset": "ค้นหาชุดข้อมูลสาธารณะ"
@@ -1585,7 +1585,7 @@
     "taskIdLabel": "รหัสงาน",
     "pageInfo": "หน้า: {{page}} / {{totalPages}}",
     "noMatchingResults": "ไม่มีผลการประเมินที่ตรงกับตัวกรองปัจจุบัน",
-    "reportFooter": "ระบบประเมินผล Easy Dataset · สร้างโดย AI",
+    "reportFooter": "ระบบประเมินผล MintSet Studio · สร้างโดย AI",
     "finalSelection": "จำนวนที่เลือก: ",
     "questionsSuffix": " คำถาม",
     "noModelsAvailable": "ไม่มีโมเดลให้ใช้ กรุณาตั้งค่าโมเดลในการตั้งค่าก่อน",

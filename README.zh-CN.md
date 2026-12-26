@@ -14,7 +14,7 @@
 
 <a href="https://trendshift.io/repositories/13944" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13944" alt="ConardLi%2Feasy-dataset | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-**一个强大的大型语言模型微调数据集创建工具**
+**MintSet Studio** — 一个强大的大型语言模型微调数据集创建工具
 
 [简体中文](./README.zh-CN.md) | [English](./README.md) | [Türkçe](./README.tr.md)
 

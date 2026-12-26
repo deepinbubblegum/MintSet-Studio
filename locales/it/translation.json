@@ -330,7 +330,7 @@
     "unknown": "Sconosciuto"
   },
   "home": {
-    "title": "Easy Dataset",
+    "title": "MintSet Studio",
     "subtitle": "Un potente strumento per creare Dataset di fine-tuning per Large Language Models (LLM)",
     "createProject": "Crea Progetto",
     "searchDataset": "Cerca Dataset Pubblici"

@@ -38,7 +38,7 @@ export default function AuthForm({ title, description, fields, submitLabel, onSu
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, mb: 3 }}>
           <Box component="img" src="/imgs/logo.svg" alt="" sx={{ width: 32, height: 32 }} />
           <Typography variant="h2" component="h1">
-            Easy Dataset
+            MintSet Studio
           </Typography>
         </Box>
         {title && (

@@ -1,7 +1,7 @@
 services:
-  easy-dataset:
+  mintset-studio:
     build: .
-    container_name: easy-dataset
+    container_name: mintset-studio
     ports:
       - '1717:1717'
     # Each one reaches the app only when it is set where docker compose runs

@@ -1,5 +1,5 @@
 {
-  "name": "easy-dataset",
+  "name": "mintset-studio",
   "version": "1.7.3",
   "private": true,
   "engines": {
@@ -26,7 +26,7 @@
     "test": "node --import ./tests/hook.mjs --test tests/*.test.mjs",
     "test:e2e": "node tests/e2e/harness.mjs",
     "reset-password": "node scripts/reset-password.cjs",
-    "docker": "docker build -t easy-dataset .",
+    "docker": "docker build -t mintset-studio .",
     "prettier": "prettier --write ."
   },
   "dependencies": {
@@ -93,5 +93,5 @@
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,md}": "prettier --write"
   },
-  "description": "一个用于创建大模型微调数据集的应用程序"
+  "description": "MintSet Studio — A modern dataset studio for creating LLM fine-tuning datasets"
 }

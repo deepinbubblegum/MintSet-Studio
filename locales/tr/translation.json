@@ -310,7 +310,7 @@
     "unknown": "Bilinmiyor"
   },
   "home": {
-    "title": "Easy Dataset",
+    "title": "MintSet Studio",
     "subtitle": "Büyük Dil Modelleri için ince ayar veri setleri oluşturmak için güçlü bir araç",
     "createProject": "Proje Oluştur",
     "searchDataset": "Açık Veri Setlerinde Ara"
@@ -1585,7 +1585,7 @@
     "taskIdLabel": "Görev ID",
     "pageInfo": "Sayfa: {{page}} / {{totalPages}}",
     "noMatchingResults": "Mevcut filtrelere uyan değerlendirme sonucu yok",
-    "reportFooter": "Easy Dataset Değerlendirme Sistemi · AI tarafından oluşturuldu",
+    "reportFooter": "MintSet Studio Değerlendirme Sistemi · AI tarafından oluşturuldu",
     "finalSelection": "Son Seçim: ",
     "questionsSuffix": " soru",
     "noModelsAvailable": "Model mevcut değil, lütfen önce ayarlarda modelleri yapılandırın",

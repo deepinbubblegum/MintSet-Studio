@@ -7,7 +7,7 @@ PRISMA_TEMPLATE_DIR="/app/prisma-template"
 DB_FILE="$PRISMA_DIR/db.sqlite"
 LOCAL_DB_DIR="/app/local-db"
 
-echo "=== Easy Dataset Database Initialization ==="
+echo "=== MintSet Studio Database Initialization ==="
 
 for dir in "$PRISMA_DIR" "$LOCAL_DB_DIR"; do
     if ! { mkdir -p "$dir" && touch "$dir/.write-test" && rm "$dir/.write-test"; }; then

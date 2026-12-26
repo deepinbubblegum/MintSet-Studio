@@ -14,7 +14,7 @@
 
 <a href="https://trendshift.io/repositories/13944" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13944" alt="ConardLi%2Feasy-dataset | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-**Büyük Dil Modelleri için ince ayar veri setleri oluşturmaya yönelik güçlü bir araç**
+**MintSet Studio** — Büyük Dil Modelleri için ince ayar veri setleri oluşturmaya yönelik güçlü bir araç
 
 [简体中文](./README.zh-CN.md) | [English](./README.md) | [Türkçe](./README.tr.md)
 

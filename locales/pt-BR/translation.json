@@ -310,7 +310,7 @@
     "project": "Projeto"
   },
   "home": {
-    "title": "Easy Dataset",
+    "title": "MintSet Studio",
     "subtitle": "Uma poderosa ferramenta de criação de conjunto de dados para ajuste fino de grandes modelos de linguagem",
     "createProject": "Criar Projeto",
     "searchDataset": "Pesquisar Conjunto de Dados Público"
@@ -1568,7 +1568,7 @@
     "taskIdLabel": "ID da Tarefa",
     "pageInfo": "Página {{page}} / {{totalPages}}",
     "noMatchingResults": "Nenhum resultado de avaliação correspondente ainda",
-    "reportFooter": "Easy Dataset Evaluation System · Gerado por IA",
+    "reportFooter": "MintSet Studio Evaluation System · Gerado por IA",
     "finalSelection": "Seleção Final:",
     "questionsSuffix": "questões",
     "noModelsAvailable": "Nenhum modelo disponível ainda, por favor, configure o modelo nas configurações primeiro",

@@ -19,7 +19,7 @@ process.on('SIGTERM', stop);
 startServer({ dev, port })
   .then(started => {
     server = started;
-    console.log(`Easy Dataset is ready on http://localhost:${server.address().port}`);
+    console.log(`MintSet Studio is ready on http://localhost:${server.address().port}`);
     // Next listens to both events without printing, which would hide failures of background tasks
     process.on('uncaughtException', error => console.error(error));
     process.on('unhandledRejection', error => console.error(error));
