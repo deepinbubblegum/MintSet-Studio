@@ -88,7 +88,7 @@ export const getLogoTextStyles = theme => ({
   display: { xs: 'none', md: 'block' },
   color: 'white',
   ...(theme.palette.mode === 'dark' && {
-    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    background: 'linear-gradient(135deg, #2DD4BF 0%, #34D399 100%)',
     WebkitBackgroundClip: 'text',
     WebkitTextFillColor: 'transparent',
     backgroundClip: 'text'

@@ -9,7 +9,7 @@ export const metadata = {
   title: 'MintSet Studio',
   description: 'A modern studio for creating LLM fine-tuning datasets',
   icons: {
-    icon: '/imgs/logo.ico' // 更新为正确的文件名
+    icon: '/imgs/logo.svg'
   }
 };
 

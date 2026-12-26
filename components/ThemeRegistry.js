@@ -16,42 +16,42 @@ import '@fontsource/jetbrains-mono/500.css';
 
 // 创建主题配置
 const getTheme = mode => {
-  // 主色调
-  const mainBlue = '#2A5CAA';
-  const darkGray = '#2D2D2D';
+  // Primary Mint-Teal palette
+  const mainMint = '#0D9488';
+  const darkGray = '#1F2937';
 
-  // 辅助色 - 数据可视化色谱
+  // Data visualization palette
   const dataVizColors = [
-    '#6366F1', // 紫蓝色
-    '#10B981', // 绿色
-    '#F59E0B', // 琥珀色
-    '#EC4899', // 粉色
-    '#8B5CF6', // 紫色
-    '#3B82F6' // 蓝色
+    '#0D9488', // Teal
+    '#10B981', // Emerald
+    '#F59E0B', // Amber
+    '#6366F1', // Indigo
+    '#EC4899', // Pink
+    '#3B82F6' // Blue
   ];
 
-  // 状态色
-  const successColor = '#10B981'; // 翡翠绿
-  const warningColor = '#F59E0B'; // 琥珀色
-  const errorColor = '#EF4444'; // 珊瑚红
+  // Semantic colors
+  const successColor = '#10B981'; // Emerald
+  const warningColor = '#F59E0B'; // Amber
+  const errorColor = '#EF4444'; // Red
 
-  // 渐变色
-  const gradientPrimary = 'linear-gradient(90deg, #2A5CAA 0%, #8B5CF6 100%)';
+  // Primary gradient
+  const gradientPrimary = 'linear-gradient(90deg, #0D9488 0%, #10B981 100%)';
 
-  // 根据模式调整颜色
+  // Theme tokens by mode
   return createTheme({
     palette: {
       mode,
       primary: {
-        main: mainBlue,
-        dark: '#1E4785',
-        light: '#4878C6',
+        main: mainMint,
+        dark: '#0F766E',
+        light: '#14B8A6',
         contrastText: '#FFFFFF'
       },
       secondary: {
-        main: '#8B5CF6',
-        dark: '#7039F2',
-        light: '#A78BFA',
+        main: '#10B981',
+        dark: '#059669',
+        light: '#34D399',
         contrastText: '#FFFFFF'
       },
       error: {
@@ -70,9 +70,9 @@ const getTheme = mode => {
         light: '#34D399'
       },
       background: {
-        default: mode === 'dark' ? '#121212' : '#F8F9FA',
-        paper: mode === 'dark' ? '#1E1E1E' : '#FFFFFF',
-        subtle: mode === 'dark' ? '#2A2A2A' : '#F3F4F6'
+        default: mode === 'dark' ? '#101413' : '#F7FAF9',
+        paper: mode === 'dark' ? '#171C1B' : '#FFFFFF',
+        subtle: mode === 'dark' ? '#202726' : '#EFF5F3'
       },
       text: {
         primary: mode === 'dark' ? '#F3F4F6' : darkGray,
@@ -193,15 +193,15 @@ const getTheme = mode => {
             }
           },
           containedPrimary: {
-            background: mainBlue,
+            background: mainMint,
             '&:hover': {
-              backgroundColor: '#1E4785'
+              backgroundColor: '#0F766E'
             }
           },
           containedSecondary: {
-            background: '#8B5CF6',
+            background: '#10B981',
             '&:hover': {
-              backgroundColor: '#7039F2'
+              backgroundColor: '#059669'
             }
           },
           outlined: {
@@ -216,7 +216,7 @@ const getTheme = mode => {
         styleOverrides: {
           root: {
             boxShadow: 'none',
-            background: mode === 'dark' ? '#1A1A1A' : mainBlue
+            background: mode === 'dark' ? '#141918' : mainMint
           }
         }
       },
