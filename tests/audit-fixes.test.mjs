@@ -19,6 +19,7 @@ process.env.INTERNAL_AUTH_SECRET = 'the secret';
 const { db } = await import('@/lib/db/index');
 const { createSession } = await import('@/lib/auth/session');
 const { extractJsonFromLLMOutput, safeParseJSON, splitReasoning } = await import('@/lib/llm/common/util');
+const { default: OpenAIClient } = await import('@/lib/llm/core/providers/openai');
 const { default: OllamaClient } = await import('@/lib/llm/core/providers/ollama');
 const { splitByTokens, splitProjectFile } = await import('@/lib/file/text-splitter');
 const { replaceChunksOfFile } = await import('@/lib/db/chunks');
@@ -671,4 +672,103 @@ test('the chart of use is in the order of time, over New Year and over midnight'
     await names('24h'),
     hours.map(hour => `${String(hour.getHours()).padStart(2, '0')}:00`)
   );
+});
+
+test('distillation saves each text once, and says when the AI did not send a list of texts', async () => {
+  await db.tags.create({ data: { id: 'old', projectId, label: 'known' } });
+  const ask = async (route, body) => {
+    const { POST } = await import(`@/app/api/projects/[projectId]/distill/${route}/route`);
+    const json = JSON.stringify({ modelConfigId: 'm', language: 'en', tagPath: 't', ...body });
+    const request = new Request('http://localhost/x', { method: 'POST', headers: await session(), body: json });
+    const answer = await POST(request, { params: { projectId } });
+    return [answer.status, await answer.json()];
+  };
+  for (const [route, body, field] of [
+    ['tags', { parentTag: 't' }, 'label'],
+    ['questions', { currentTag: 't' }, 'question']
+  ]) {
+    ai.reply = () => 'Here:\n```json\n["a"," a ","known","",{"label":"x"},"b"]\n```';
+    const [status, saved] = await ask(route, body);
+    const texts = saved.map(row => row[field]);
+    // The question "known" does not exist yet
+    assert.deepEqual([status, texts], [200, route === 'tags' ? ['a', 'b'] : ['a', 'known', 'b']]);
+    assert.deepEqual(await ask(route, body), [200, []]);
+    for (const reply of ['{"tags":["c"]}', '[{"question":"c"}]', 'I cannot do "that"']) {
+      ai.reply = () => reply;
+      const [code, { error }] = await ask(route, body);
+      assert.deepEqual([code, error], [500, 'The AI did not answer with a list of texts'], reply);
+    }
+  }
+  assert.deepEqual([await db.tags.count(), await db.questions.count()], [3, 3]);
+});
+
+test('"select all" of questions has no limit, and all of them can be deleted', async () => {
+  const count = 12000;
+  await db.questions.createMany({
+    data: Array.from({ length: count }, (_, i) => ({ projectId, chunkId: 'c1', question: `q${i}`, label: 'l' }))
+  });
+  const ids = (await call('GET', 'questions', undefined, { query: '?selectedAll=1' })).map(({ id }) => id);
+  assert.equal(new Set(ids).size, count);
+  await call('DELETE', 'questions/batch-delete', { questionIds: ids });
+  assert.equal(await db.questions.count(), 0);
+});
+
+test('an SVG image is shown as one', async () => {
+  fs.mkdirSync(path.join(project, 'images'), { recursive: true });
+  fs.writeFileSync(path.join(project, 'images/a.svg'), '<svg/>');
+  await db.images.create({ data: { id: 'i', projectId, imageName: 'a.svg', path: 'x', size: 1 } });
+  const row = { id: 'd', projectId, imageId: 'i', imageName: 'a.svg', question: 'q', answer: 'a', model: 'm' };
+  await db.imageDatasets.create({ data: row });
+  const at = { params: { datasetId: 'd' } };
+  for (const { base64 } of [
+    (await call('GET', 'image-datasets')).data[0],
+    await call('GET', 'image-datasets/[datasetId]', undefined, at),
+    await call('PUT', 'image-datasets/[datasetId]', { note: 'n' }, at)
+  ])
+    assert.match(base64, /^data:image\/svg\+xml;/);
+});
+
+test('a streamed answer is whole, with its reasoning in tags, however the lines arrive', async () => {
+  const openai = (field, text) => `data: ${JSON.stringify({ choices: [{ delta: { [field]: text } }] })}`;
+  const ollama = (field, text) => JSON.stringify({ message: { [field]: text } });
+  const config = { endpoint: 'http://ai/v1', model: 'mock' };
+  for (const [client, lines] of [
+    [
+      new OpenAIClient(config),
+      [
+        ': alive',
+        openai('reasoning_content', 'hm'),
+        openai('reasoning_content', 'ม'),
+        openai('content', 'ดี'),
+        'data: [DONE]'
+      ]
+    ],
+    // The last line has no line break after it
+    [new OllamaClient(config), [ollama('thinking', 'hm'), ollama('thinking', 'ม'), ollama('content', 'ดี')]]
+  ]) {
+    const bytes = Buffer.from(lines.join('\n'));
+    client.fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            // 7 bytes at a time, also in the middle of a character
+            for (let i = 0; i < bytes.length; i += 7) controller.enqueue(new Uint8Array(bytes.subarray(i, i + 7)));
+            controller.close();
+          }
+        })
+      );
+    const answer = await client.chatStreamAPI([{ role: 'user', content: 'q' }], {});
+    assert.equal(await answer.text(), '<think>hmม</think>ดี');
+  }
+});
+
+test('an edited template makes only the questions that are missing', async () => {
+  const template = { question: 'Sum it up', sourceType: 'text', answerType: 'text', autoGenerate: true };
+  const { template: saved } = await call('POST', 'questions/templates', template);
+  await addChunk('c2', 'n2');
+  const { generation } = await call('PUT', 'questions/templates/[templateId]', template, {
+    params: { templateId: saved.id }
+  });
+  assert.equal(generation.successCount, 1);
+  assert.equal(await db.questions.count(), 2);
 });

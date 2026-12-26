@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { getProject } from '@/lib/db/projects';
 
 import LLMClient from '@/lib/llm/core';
+import { extractTextList } from '@/lib/llm/common/util';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -50,19 +51,7 @@ export const POST = withAuth(
       // 调用大模型生成标签
       const { answer } = await llmClient.getResponseWithCOT(prompt);
 
-      // 解析返回的标签
-      let tags = [];
-
-      try {
-        tags = JSON.parse(answer);
-      } catch (error) {
-        console.error('解析标签JSON失败:', String(error));
-        // 尝试使用正则表达式提取标签
-        const matches = answer.match(/"([^"]+)"/g);
-        if (matches) {
-          tags = matches.map(match => match.replace(/"/g, ''));
-        }
-      }
+      const tags = extractTextList(answer, existingTagNames);
 
       // 保存标签到数据库
       const savedTags = [];

@@ -3,7 +3,7 @@ import { getImageDatasetById, updateImageDataset, deleteImageDataset } from '@/l
 import { projectFile } from '@/lib/util/project-file';
 import { pickFields } from '@/lib/util/pick-fields';
 import fs from 'fs/promises';
-import path from 'path';
+import { getMimeType } from '@/lib/util/image';
 import { withAuth } from '@/lib/auth/guard';
 
 // 获取单个数据集详情
@@ -25,8 +25,7 @@ export const GET = withAuth(
         const imagePath = await projectFile(projectId, 'images', dataset.imageName);
         const imageBuffer = await fs.readFile(imagePath);
         const base64Data = imageBuffer.toString('base64');
-        const ext = path.extname(dataset.imageName).toLowerCase();
-        const mimeType = ext === '.png' ? 'image/png' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
+        const mimeType = getMimeType(dataset.imageName);
         base64 = `data:${mimeType};base64,${base64Data}`;
       } catch (error) {
         console.error(`Failed to read image ${dataset.imageName}:`, error);
@@ -72,8 +71,7 @@ export const PUT = withAuth(
         const imagePath = await projectFile(projectId, 'images', updated.imageName);
         const imageBuffer = await fs.readFile(imagePath);
         const base64Data = imageBuffer.toString('base64');
-        const ext = path.extname(updated.imageName).toLowerCase();
-        const mimeType = ext === '.png' ? 'image/png' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
+        const mimeType = getMimeType(updated.imageName);
         base64 = `data:${mimeType};base64,${base64Data}`;
       } catch (error) {
         console.error(`Failed to read image ${updated.imageName}:`, error);

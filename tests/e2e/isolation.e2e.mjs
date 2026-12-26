@@ -82,14 +82,6 @@ const model = () => ({
 });
 const QUESTIONS = ['["What is it?"]', '[{"question":"What is it?","label":"Tag"}]'];
 const PROMPT = { promptType: 'answer', promptKey: 'ANSWER_PROMPT', language: 'zh-CN' };
-const PROMPTS = {
-  globalPrompt: 'g',
-  questionPrompt: 'q',
-  answerPrompt: 'a',
-  labelPrompt: 'l',
-  domainTreePrompt: 'd',
-  cleanPrompt: 'c'
-};
 
 const GA = JSON.stringify([
   { genre: { title: 'New', description: 'New' }, audience: { title: 'New', description: 'New' } }
@@ -189,11 +181,6 @@ const ROWS = {
     as: 'admin',
     request: () => ({ params: { userId: 'closing' }, json: { disabled: true, role: 'admin', username: 'x' } }),
     saves: () => ({ 'Users closing': { disabled: true } })
-  },
-  [`GET ${P}/config`]: { request: () => ({}) },
-  [`PUT ${P}/config`]: {
-    request: () => ({ json: { prompts: { ...PROMPTS, name: 'Not a prompt', test: 'x' }, name: 'Not here' } }),
-    saves: ids => ({ [`Projects ${ids.project}`]: PROMPTS })
   },
   [`GET ${P}/default-prompts`]: { request: () => ({ query: PROMPT }) },
   [`GET ${P}/custom-prompts`]: { request: () => ({}) },
@@ -1200,15 +1187,15 @@ describe('projects, models and defaults belong to people', () => {
     const url = `/api/projects/${idsA.project}`;
     const defaults = async person => {
       const list = (await person.send('GET', '/api/projects')).json.find(({ id }) => id === idsA.project);
-      const rest = await Promise.all(['', '/config', '/model-config'].map(part => person.send('GET', url + part)));
+      const rest = await Promise.all(['', '/model-config'].map(part => person.send('GET', url + part)));
       return [list, ...rest.map(({ json }) => json)].map(json => json.defaultModelConfigId);
     };
     const put = id => b.send('PUT', url, { json: { defaultModelConfigId: id } });
     assert.equal((await put(idsB.model)).json.defaultModelConfigId, idsB.model);
-    assert.deepEqual(await defaults(b), Array(4).fill(idsB.model));
-    assert.deepEqual(await defaults(a), Array(4).fill(null));
+    assert.deepEqual(await defaults(b), Array(3).fill(idsB.model));
+    assert.deepEqual(await defaults(a), Array(3).fill(null));
     assert.equal((await put(null)).json.defaultModelConfigId, null);
-    assert.deepEqual(await defaults(b), Array(4).fill(null));
+    assert.deepEqual(await defaults(b), Array(3).fill(null));
 
     const list = async () => (await b.send('GET', `${url}/model-config`)).json.data;
     assert.deepEqual(
@@ -1629,7 +1616,6 @@ test('keys and tokens stay when others are saved, and no answer shows them', asy
   assert.equal(refused.status, 400);
   assert.deepEqual(JSON.parse(fs.readFileSync(config)), SETTINGS);
 
-  await call(b, 'GET', 'config');
   await call(b, 'GET', 'tasks/list');
   for (const text of [...answers, app.output()]) assert.doesNotMatch(text, /KEY-|TOKEN-/);
 });
@@ -1727,7 +1713,6 @@ describe('rows that already point to another project', () => {
     const tag = secretOf(idsA);
     for (const [method, part, body] of [
       ['GET', 'questions?page=1&size=10'],
-      ['GET', 'questions?all=true'],
       ['GET', `questions/tree?tag=${tag}`],
       ['POST', 'tags', { tagName: tag }]
     ]) {

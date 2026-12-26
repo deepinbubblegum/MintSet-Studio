@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import templateDb from '@/lib/db/questionTemplates';
-import { generateQuestionsFromTemplateEdit } from '@/lib/services/questions/template';
+import { generateQuestionsFromTemplate } from '@/lib/services/questions/template';
 import { withAuth } from '@/lib/auth/guard';
 
 // 获取单个模板
@@ -68,7 +68,7 @@ export const PUT = withAuth(
       // 如果启用自动生成，则为还未创建此模板问题的数据源创建问题
       if (autoGenerate) {
         try {
-          generationResult = await generateQuestionsFromTemplateEdit(projectId, template);
+          generationResult = await generateQuestionsFromTemplate(projectId, template, true);
         } catch (error) {
           console.error('编辑模式自动生成问题失败:', error);
           generationResult = {

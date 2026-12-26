@@ -1,11 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  getAllQuestionsByProjectId,
-  getQuestions,
-  getQuestionsIds,
-  saveQuestions,
-  updateQuestion
-} from '@/lib/db/questions';
+import { getQuestions, getQuestionsIds, saveQuestions, updateQuestion } from '@/lib/db/questions';
 import { getImageById, getImageChunk } from '@/lib/db/images';
 import { withAuth } from '@/lib/auth/guard';
 import { pickFields } from '@/lib/util/pick-fields';
@@ -36,11 +30,6 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
         sourceType,
         searchMatchMode
       );
-      return NextResponse.json(data);
-    }
-    let all = searchParams.get('all');
-    if (all) {
-      let data = await getAllQuestionsByProjectId(projectId);
       return NextResponse.json(data);
     }
     // 获取问题列表

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getImageDatasetsByProject } from '@/lib/db/imageDatasets';
 import { projectFile } from '@/lib/util/project-file';
 import fs from 'fs/promises';
-import path from 'path';
+import { getMimeType } from '@/lib/util/image';
 import { withAuth } from '@/lib/auth/guard';
 
 // 获取图片数据集列表
@@ -52,8 +52,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
           const imagePath = await projectFile(projectId, 'images', dataset.imageName);
           const imageBuffer = await fs.readFile(imagePath);
           const base64 = imageBuffer.toString('base64');
-          const ext = path.extname(dataset.imageName).toLowerCase();
-          const mimeType = ext === '.png' ? 'image/png' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
+          const mimeType = getMimeType(dataset.imageName);
 
           return {
             ...dataset,

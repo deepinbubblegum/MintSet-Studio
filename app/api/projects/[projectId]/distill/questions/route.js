@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { getDistillChunk } from '@/lib/db/chunks';
 
 import LLMClient from '@/lib/llm/core';
+import { extractTextList } from '@/lib/llm/common/util';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -50,17 +51,7 @@ export const POST = withAuth(
       );
       const { answer } = await llmClient.getResponseWithCOT(prompt);
 
-      let questions = [];
-      try {
-        questions = JSON.parse(answer);
-      } catch (error) {
-        console.error('解析问题JSON失败:', String(error));
-        // 尝试使用正则表达式提取问题
-        const matches = answer.match(/"([^"]+)"/g);
-        if (matches) {
-          questions = matches.map(match => match.replace(/"/g, ''));
-        }
-      }
+      const questions = extractTextList(answer, existingQuestionTexts);
 
       // 保存问题到数据库
       const savedQuestions = [];
