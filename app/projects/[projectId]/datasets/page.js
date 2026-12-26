@@ -112,46 +112,50 @@ export default function DatasetsPage() {
     toast.success(t('import.importSuccess', '数据集导入成功'));
   };
 
+  /** The filters of the page, for the list and for selecting everything in it */
+  const filterQuery = () => {
+    let url = '';
+    if (filterConfirmed !== 'all') {
+      url += `&status=${filterConfirmed}`;
+    }
+
+    if (debouncedSearchQuery) {
+      url += `&input=${encodeURIComponent(debouncedSearchQuery)}&field=${searchField}`;
+    }
+
+    if (filterHasCot !== 'all') {
+      url += `&hasCot=${filterHasCot}`;
+    }
+
+    if (filterIsDistill !== 'all') {
+      url += `&isDistill=${filterIsDistill}`;
+    }
+
+    if (filterScoreRange[0] > 0 || filterScoreRange[1] < 5) {
+      url += `&scoreRange=${filterScoreRange[0]}-${filterScoreRange[1]}`;
+    }
+
+    if (filterCustomTag) {
+      url += `&customTag=${encodeURIComponent(filterCustomTag)}`;
+    }
+
+    if (filterNoteKeyword) {
+      url += `&noteKeyword=${encodeURIComponent(filterNoteKeyword)}`;
+    }
+
+    if (filterChunkName) {
+      url += `&chunkName=${encodeURIComponent(filterChunkName)}`;
+    }
+    return url;
+  };
+
   // 获取数据集列表
   const getDatasetsList = useCallback(
     async ({ pageOverride } = {}) => {
       const effectivePage = pageOverride ?? page;
       try {
         setLoading(true);
-        let url = `/api/projects/${projectId}/datasets?page=${effectivePage}&size=${rowsPerPage}`;
-
-        if (filterConfirmed !== 'all') {
-          url += `&status=${filterConfirmed}`;
-        }
-
-        if (debouncedSearchQuery) {
-          url += `&input=${encodeURIComponent(debouncedSearchQuery)}&field=${searchField}`;
-        }
-
-        if (filterHasCot !== 'all') {
-          url += `&hasCot=${filterHasCot}`;
-        }
-
-        if (filterIsDistill !== 'all') {
-          url += `&isDistill=${filterIsDistill}`;
-        }
-
-        if (filterScoreRange[0] > 0 || filterScoreRange[1] < 5) {
-          url += `&scoreRange=${filterScoreRange[0]}-${filterScoreRange[1]}`;
-        }
-
-        if (filterCustomTag) {
-          url += `&customTag=${encodeURIComponent(filterCustomTag)}`;
-        }
-
-        if (filterNoteKeyword) {
-          url += `&noteKeyword=${encodeURIComponent(filterNoteKeyword)}`;
-        }
-
-        if (filterChunkName) {
-          url += `&chunkName=${encodeURIComponent(filterChunkName)}`;
-        }
-
+        const url = `/api/projects/${projectId}/datasets?page=${effectivePage}&size=${rowsPerPage}${filterQuery()}`;
         const response = await axios.get(url);
         setDatasets(response.data || { data: [], total: 0, confirmedCount: 0 });
       } catch (error) {
@@ -393,36 +397,7 @@ export default function DatasetsPage() {
   const handleSelectAll = async event => {
     if (event.target.checked) {
       // 获取所有符合当前筛选条件的数据，不受分页限制
-      let url = `/api/projects/${projectId}/datasets?selectedAll=1`;
-
-      if (filterConfirmed !== 'all') {
-        url += `&status=${filterConfirmed}`;
-      }
-
-      if (debouncedSearchQuery) {
-        url += `&input=${encodeURIComponent(debouncedSearchQuery)}&field=${searchField}`;
-      }
-
-      if (filterHasCot !== 'all') {
-        url += `&hasCot=${filterHasCot}`;
-      }
-
-      if (filterIsDistill !== 'all') {
-        url += `&isDistill=${filterIsDistill}`;
-      }
-
-      if (filterScoreRange[0] > 0 || filterScoreRange[1] < 5) {
-        url += `&scoreRange=${filterScoreRange[0]}-${filterScoreRange[1]}`;
-      }
-
-      if (filterCustomTag) {
-        url += `&customTag=${encodeURIComponent(filterCustomTag)}`;
-      }
-
-      if (filterNoteKeyword) {
-        url += `&noteKeyword=${encodeURIComponent(filterNoteKeyword)}`;
-      }
-
+      const url = `/api/projects/${projectId}/datasets?selectedAll=1${filterQuery()}`;
       const response = await axios.get(url);
       setselectedIds(response.data.map(dataset => dataset.id));
     } else {

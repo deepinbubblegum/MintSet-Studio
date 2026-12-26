@@ -56,7 +56,9 @@ export default function QuestionTreeView({
     async function fetchTagsInfo() {
       try {
         // 获取标签信息，仅用于标签统计
-        const response = await axios.get(`/api/projects/${projectId}/questions/tree?tagsOnly=true&input=${searchTerm}`);
+        const response = await axios.get(
+          `/api/projects/${projectId}/questions/tree?tagsOnly=true&input=${encodeURIComponent(searchTerm)}`
+        );
         setQuestions(response.data); // 设置数据仅用于标签统计
 
         // 当搜索条件变化时，重新加载已展开标签的问题数据
@@ -201,7 +203,7 @@ export default function QuestionTreeView({
     async tagLabel => {
       try {
         const response = await axios.get(
-          `/api/projects/${projectId}/questions/tree?tag=${encodeURIComponent(tagLabel)}${searchTerm ? `&input=${searchTerm}` : ''}`
+          `/api/projects/${projectId}/questions/tree?tag=${encodeURIComponent(tagLabel)}${searchTerm ? `&input=${encodeURIComponent(searchTerm)}` : ''}`
         );
 
         // 更新问题数据，合并新获取的数据

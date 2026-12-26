@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { nanoid } from 'nanoid';
 import * as XLSX from 'xlsx';
+import { jsonrepair } from 'jsonrepair';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -141,6 +142,17 @@ function validateData(data, questionType) {
   return allErrors;
 }
 
+/** The list in a cell such as ["a","b"] or ['a','b'], or undefined when it does not start like one */
+function readList(text) {
+  if (!text.startsWith('[')) return undefined;
+  try {
+    return JSON.parse(jsonrepair(text));
+  } catch {
+    // Refused below, because its parts would be wrong options
+    return [];
+  }
+}
+
 /**
  * Parse an Excel file
  */
@@ -157,69 +169,42 @@ function parseExcel(buffer, questionType) {
   const sheet = workbook.Sheets[sheetName];
   const rawData = XLSX.utils.sheet_to_json(sheet, { defval: '' });
 
+  // A cell can hold a number, also 0
+  const textOf = (row, ...columns) => {
+    const column = columns.find(name => row[name] !== undefined && row[name] !== '');
+    return column ? String(row[column]).trim() : '';
+  };
+
   // Convert to normalized schema
-  const data = rawData.map(row => {
+  return rawData.map(row => {
     const item = {
-      question: row.question || row[excelHeaders.question] || '',
-      correctAnswer: row.correctAnswer || row[excelHeaders.correctAnswer] || row[excelHeaders.answer] || ''
+      question: textOf(row, 'question', excelHeaders.question),
+      correctAnswer: textOf(row, 'correctAnswer', excelHeaders.correctAnswer, excelHeaders.answer)
     };
 
     // Handle options (choice questions)
     if (questionType === 'single_choice' || questionType === 'multiple_choice') {
-      // Try to parse from options column
-      if (row.options || row[excelHeaders.options]) {
-        let optionsStr = (row.options || row[excelHeaders.options]).trim();
-
-        // Replace single quotes so it becomes valid JSON
-        if (optionsStr.startsWith('[') && optionsStr.includes("'")) {
-          optionsStr = optionsStr.replace(/'/g, '"');
-        }
-
-        try {
-          // Try JSON parsing
-          item.options = JSON.parse(optionsStr);
-        } catch {
-          // Fallback: split by separators
-          item.options = optionsStr
+      const options = textOf(row, 'options', excelHeaders.options);
+      // Fallback: split by separators
+      if (options)
+        item.options =
+          readList(options) ??
+          options
             .split(/[,;|，；]/)
             .map(o => o.trim())
             .filter(Boolean);
-        }
-      }
     }
 
-    // Handle multiple-choice correctAnswer
+    // Handle multiple-choice correctAnswer: a list, "A,B,C" or "ABC"
     if (questionType === 'multiple_choice') {
-      if (typeof item.correctAnswer === 'string') {
-        let answerStr = item.correctAnswer.trim();
-
-        // Replace single quotes so it becomes valid JSON
-        if (answerStr.startsWith('[') && answerStr.includes("'")) {
-          answerStr = answerStr.replace(/'/g, '"');
-        }
-
-        // Try JSON parsing
-        try {
-          item.correctAnswer = JSON.parse(answerStr);
-        } catch {
-          // Split string such as "A,B,C" or "ABC"
-          if (answerStr.includes(',') || answerStr.includes('，')) {
-            item.correctAnswer = answerStr.split(/[,，]/).map(a => a.trim().toUpperCase());
-          } else {
-            // Split characters such as "ABC" -> ["A", "B", "C"]
-            item.correctAnswer = answerStr
-              .toUpperCase()
-              .split('')
-              .filter(c => /[A-Z]/.test(c));
-          }
-        }
-      }
+      const answer = item.correctAnswer.toUpperCase();
+      item.correctAnswer =
+        readList(item.correctAnswer) ??
+        (/[,，]/.test(answer) ? answer.split(/[,，]/).map(a => a.trim()) : (answer.match(/[A-Z]/g) ?? []));
     }
 
     return item;
   });
-
-  return data;
 }
 
 /**

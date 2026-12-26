@@ -74,7 +74,7 @@ export const GET = withAuth({ scope: 'user' }, async (request, { user }) => {
       avgLatency: 0
     };
 
-    const trendMap = {};
+    const trendMap = new Map();
     const modelStats = {};
 
     logs.forEach(log => {
@@ -89,19 +89,14 @@ export const GET = withAuth({ scope: 'user' }, async (request, { user }) => {
         summary.failedCalls++;
       }
 
-      let timeKey;
-      if (timeRange === '24h') {
-        const date = new Date(log.createAt);
-        timeKey = `${String(date.getHours()).padStart(2, '0')}:00`;
-      } else {
-        timeKey = log.dateString.slice(5);
-      }
+      // Sorted by this; the name on the chart has no year, and no day for hours
+      const timeKey = timeRange === '24h' ? new Date(log.createAt).setMinutes(0, 0, 0) : log.dateString;
+      const name =
+        timeRange === '24h' ? `${String(new Date(timeKey).getHours()).padStart(2, '0')}:00` : timeKey.slice(5);
 
-      if (!trendMap[timeKey]) {
-        trendMap[timeKey] = { name: timeKey, input: 0, output: 0 };
-      }
-      trendMap[timeKey].input += log.inputTokens;
-      trendMap[timeKey].output += log.outputTokens;
+      if (!trendMap.has(timeKey)) trendMap.set(timeKey, { name, input: 0, output: 0 });
+      trendMap.get(timeKey).input += log.inputTokens;
+      trendMap.get(timeKey).output += log.outputTokens;
 
       const modelKey = log.model;
       if (!modelStats[modelKey]) {
@@ -116,7 +111,7 @@ export const GET = withAuth({ scope: 'user' }, async (request, { user }) => {
     summary.avgTokensPerCall = summary.totalCalls > 0 ? Math.round(summary.totalTokens / summary.totalCalls) : 0;
     summary.failureRate = summary.totalCalls > 0 ? summary.failedCalls / summary.totalCalls : 0;
 
-    const trend = Object.values(trendMap).sort((a, b) => a.name.localeCompare(b.name));
+    const trend = [...trendMap].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, point]) => point);
     const modelDistribution = Object.values(modelStats).sort((a, b) => b.value - a.value);
 
     const allLogs = await db.llmUsageLogs.findMany({

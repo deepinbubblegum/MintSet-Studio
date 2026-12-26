@@ -144,7 +144,7 @@ export const POST = withAuth(
         }
 
         const result = await createManyEvalQuestions(validItems);
-        return NextResponse.json({ success: true, count: result.count });
+        return NextResponse.json({ success: true, count: result.length });
       }
 
       // Handle single creation

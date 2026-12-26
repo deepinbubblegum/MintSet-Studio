@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { abortTasks } from '@/lib/services/task-context';
+import { findBlindTestQuestion } from '@/lib/services/blind-test';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -82,8 +83,10 @@ export const POST = withAuth(
 
       // Update task progress
       const evalDatasetIds = detail.evalDatasetIds || [];
-      const newCurrentIndex = (detail.currentIndex || 0) + 1;
-      const isCompleted = newCurrentIndex >= evalDatasetIds.length;
+      const { index } = await findBlindTestQuestion(task);
+      const next = await findBlindTestQuestion(task, index + 1);
+      const newCurrentIndex = next.index;
+      const isCompleted = !next.question;
 
       const updatedDetail = {
         ...detail,

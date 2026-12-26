@@ -40,7 +40,7 @@ export function useQuestionsFilter(projectId) {
       setSelectedQuestions([]);
     } else {
       const response = await axios.get(
-        `/api/projects/${projectId}/questions?status=${answerFilter}&input=${searchTerm}&searchMatchMode=${searchMatchMode}&chunkName=${encodeURIComponent(chunkNameFilter)}&sourceType=${sourceTypeFilter}&selectedAll=1`
+        `/api/projects/${projectId}/questions?status=${answerFilter}&input=${encodeURIComponent(searchTerm)}&searchMatchMode=${searchMatchMode}&chunkName=${encodeURIComponent(chunkNameFilter)}&sourceType=${sourceTypeFilter}&selectedAll=1`
       );
       setSelectedQuestions(response.data.map(dataset => dataset.id));
     }

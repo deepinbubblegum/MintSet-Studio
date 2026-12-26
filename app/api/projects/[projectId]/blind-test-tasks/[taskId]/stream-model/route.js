@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import LLMClient from '@/lib/llm/core/index';
 import { runInTask, TaskStoppedError } from '@/lib/services/task-context';
+import { findBlindTestQuestion } from '@/lib/services/blind-test';
 import { loadModel } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 
@@ -42,27 +43,9 @@ export const POST = withAuth(
         return NextResponse.json({ error: 'Task has ended' }, { status: 400 });
       }
 
-      // Parse task detail
-      const detail = JSON.parse(task.detail || '{}');
       const modelInfo = JSON.parse(task.modelInfo || '{}');
-      // Support both evalDatasetIds and questionIds
-      const questionIds = detail.questionIds || detail.evalDatasetIds || [];
-      const currentIndex = detail.currentIndex || 0;
-
-      // Check if task is completed
-      if (questionIds.length === 0 || currentIndex >= questionIds.length) {
-        return NextResponse.json({ completed: true });
-      }
-
-      // Fetch current question
-      const currentQuestionId = questionIds[currentIndex];
-      const currentQuestion = await db.evalDatasets.findUnique({
-        where: { id: currentQuestionId, projectId }
-      });
-
-      if (!currentQuestion) {
-        return NextResponse.json({ error: 'Question not found' }, { status: 404 });
-      }
+      const { question: currentQuestion } = await findBlindTestQuestion(task);
+      if (!currentQuestion) return NextResponse.json({ completed: true });
 
       // Resolve model config based on modelType
       const modelConfigKey = modelType === 'A' ? 'modelA' : 'modelB';

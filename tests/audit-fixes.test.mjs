@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, test } from 'node:test';
+import * as XLSX from 'xlsx';
 import { startAi } from './e2e/harness.mjs';
 
 // A throwaway database and folder, never the real ones in prisma/ and local-db/
@@ -17,7 +18,8 @@ process.env.INTERNAL_AUTH_SECRET = 'the secret';
 
 const { db } = await import('@/lib/db/index');
 const { createSession } = await import('@/lib/auth/session');
-const { extractJsonFromLLMOutput, safeParseJSON } = await import('@/lib/llm/common/util');
+const { extractJsonFromLLMOutput, safeParseJSON, splitReasoning } = await import('@/lib/llm/common/util');
+const { default: OllamaClient } = await import('@/lib/llm/core/providers/ollama');
 const { splitByTokens, splitProjectFile } = await import('@/lib/file/text-splitter');
 const { replaceChunksOfFile } = await import('@/lib/db/chunks');
 const { processTask } = await import('@/lib/services/tasks/index');
@@ -87,8 +89,9 @@ const addDataset = data =>
     }
   });
 const datasetRow = id => db.datasets.findUnique({ where: { id } });
-const runTask = async taskType => {
-  const data = { projectId, userId: 'u', taskType, status: 0, language: 'en', modelConfigId: 'm', modelInfo: '{}' };
+const runTask = async (taskType, more) => {
+  const task = { projectId, userId: 'u', taskType, status: 0, language: 'en', modelConfigId: 'm', modelInfo: '{}' };
+  const data = { ...task, ...more };
   const { id } = await db.task.create({ data });
   await processTask(id);
   return db.task.findUnique({ where: { id } });
@@ -467,4 +470,205 @@ test('the list of datasets, "select all" and the neighbours have the same filter
     query: '?hasCot=all&isDistill=all&scoreRange=0-5&input='
   });
   assert.equal(everything.total, 3);
+});
+
+const session = async () => ({ cookie: `easy_dataset_session=${await createSession('u')}` });
+
+test('the reasoning of the AI does not get into an answer, whichever tags it sends', async () => {
+  for (const [text, answer, cot] of [
+    ['<think>hm</think>4', '4', 'hm'],
+    ['\n<thinking>hm</thinking>\n\n4', '4', 'hm'],
+    ['hm [1]\n</think>\n\n4', '4', 'hm [1]'],
+    ['Write <think>x</think> first', 'Write <think>x</think> first', ''],
+    ['<think>no end', '<think>no end', ''],
+    ['4', '4', '']
+  ])
+    assert.deepEqual(splitReasoning(text), { answer, cot }, text);
+  assert.deepEqual(extractJsonFromLLMOutput('I see [1] first</think>["a"]'), ['a']);
+
+  await addQuestion({ id: 'q1' });
+  ai.reply = () => 'I see [1] first\n</think>\n\nThe answer';
+  assert.equal((await runTask('answer-generation')).status, 1);
+  assert.equal((await db.datasets.findFirst()).answer, 'The answer');
+  assert.equal((await runTask('data-cleaning')).status, 1);
+  assert.equal((await db.chunks.findUnique({ where: { id: 'c1' } })).content, 'The answer');
+});
+
+describe('an Excel file with test questions', () => {
+  const importRows = async (rows, questionType) => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(rows), 's');
+    const body = new FormData();
+    body.set('file', new File([XLSX.write(book, { type: 'buffer', bookType: 'xlsx' })], 'a.xlsx'));
+    body.set('questionType', questionType);
+    const { POST } = await import('@/app/api/projects/[projectId]/eval-datasets/import/route');
+    const request = new Request('http://localhost/x', { method: 'POST', headers: await session(), body });
+    const { status } = await POST(request, { params: { projectId } });
+    const saved = await db.evalDatasets.findMany();
+    await db.evalDatasets.deleteMany();
+    return [status, ...saved.map(({ options, correctAnswer }) => [options && JSON.parse(options), correctAnswer])];
+  };
+
+  test('keeps the options as they are written', async () => {
+    for (const [options, expected] of [
+      [`["It's red, always","It's blue"]`, ["It's red, always", "It's blue"]],
+      ["['red','blue']", ['red', 'blue']],
+      [`["It's red",'blue']`, ["It's red", 'blue']],
+      ['red; blue', ['red', 'blue']]
+    ])
+      assert.deepEqual(await importRows([{ question: 'q', options, correctAnswer: 'B' }], 'single_choice'), [
+        200,
+        [expected, 'B']
+      ]);
+    for (const correctAnswer of ['A,C', 'ac', '["A","C"]', "['A','C']"])
+      assert.deepEqual(await importRows([{ question: 'q', options: 'x,y,z', correctAnswer }], 'multiple_choice'), [
+        200,
+        [['x', 'y', 'z'], '["A","C"]']
+      ]);
+  });
+
+  test('may have numbers in its cells', async () => {
+    const rows = [1998, 0].map(correctAnswer => ({ question: 7, correctAnswer }));
+    assert.deepEqual(await importRows(rows, 'short_answer'), [200, ['', '1998'], ['', '0']]);
+    assert.deepEqual(await importRows([{ question: 'q', options: 5, correctAnswer: 'A' }], 'single_choice'), [400]);
+  });
+});
+
+test('an image reaches the AI also when the answer is streamed', async () => {
+  const image = { type: 'image_url', image_url: { url: 'data:image/png;base64,QUJD' } };
+  const messages = [{ role: 'user', content: [{ type: 'text', text: 'what is it' }, image] }];
+  const { POST } = await import('@/app/api/projects/[projectId]/playground/chat/stream/route');
+  const body = JSON.stringify({ modelConfigId: 'm', messages });
+  const request = new Request('http://localhost/x', { method: 'POST', headers: await session(), body });
+  assert.equal(await (await POST(request, { params: { projectId } })).text(), 'mock answer');
+  assert.deepEqual(ai.requests.at(-1).body.messages, messages);
+
+  const ollama = new OllamaClient({ endpoint: 'http://ollama/api', model: 'mock' });
+  let sent;
+  ollama.fetch = async (url, init) => {
+    sent = JSON.parse(init.body).messages;
+    return new Response('');
+  };
+  await ollama.chatStreamAPI([{ role: 'system', content: 's' }, ...messages], {});
+  assert.deepEqual(sent, [
+    { role: 'system', content: 's' },
+    { role: 'user', content: 'what is it', images: ['QUJD'] }
+  ]);
+});
+
+test('one unusable test question of the AI does not cost the others', async () => {
+  // Enough for one question, and so for one request
+  await db.chunks.update({ where: { id: 'c1' }, data: { content: 'x'.repeat(300) } });
+  const item = { question: 'one', correctAnswer: 'A', options: ['x', 'y'] };
+  ai.reply = () => JSON.stringify([item, { correctAnswer: 'A' }, { ...item, question: 'two', tags: ['t', 'u'] }]);
+  assert.equal((await runTask('eval-generation')).status, 1);
+  const saved = await db.evalDatasets.findMany({ orderBy: { question: 'asc' } });
+  assert.deepEqual(
+    saved.map(({ question, tags }) => [question, tags]),
+    [
+      ['one', ''],
+      ['two', 't,u']
+    ]
+  );
+});
+
+test('test questions that are not a list are reported as that', async () => {
+  ai.reply = () => 'I am sorry, I cannot do that';
+  const { status, note } = await runTask('eval-generation');
+  assert.equal(status, 2);
+  assert.match(note, /did not answer with a list/);
+});
+
+test('a block that is shorter than the length for one question gets one', async () => {
+  await db.chunks.update({ where: { id: 'c1' }, data: { content: 'Short but useful.' } });
+  ai.reply = () => '[{"question":"q","label":"l","correctAnswer":"A"}]';
+  assert.equal((await runTask('eval-generation')).status, 1);
+  assert.equal(await db.evalDatasets.count(), 1);
+  ai.reply = () => '["q"]';
+  await runTask('question-generation');
+  assert.match(JSON.stringify(ai.requests[1].body), /at least 1 /);
+});
+
+test('a blind test goes on when questions of it are deleted', async () => {
+  const add = id => {
+    const data = { id, projectId, question: id, questionType: 'open_ended', options: '', correctAnswer: 'a', tags: '' };
+    return db.evalDatasets.create({ data: { ...data, note: '' } });
+  };
+  for (const id of ['b1', 'b2', 'b3', 'b4']) await add(id);
+  const detail = JSON.stringify({ evalDatasetIds: ['b1', 'b2', 'b3', 'b4'], currentIndex: 0 });
+  const data = { projectId, userId: 'u', taskType: 'blind-test', status: 0, language: 'en', modelInfo: '{}', detail };
+  const start = async () => ({ params: { taskId: (await db.task.create({ data })).id } });
+  const question = at => call('GET', 'blind-test-tasks/[taskId]/question', undefined, at);
+  const rowOf = at => db.task.findUnique({ where: { id: at.params.taskId } });
+  const vote = (at, questionId) =>
+    call('POST', 'blind-test-tasks/[taskId]/vote', { vote: 'left', questionId, isSwapped: false }, at);
+
+  const [voted, abandoned] = [await start(), await start()];
+  await db.evalDatasets.deleteMany({ where: { id: { in: ['b1', 'b3'] } } });
+  assert.equal((await question(voted)).questionId, 'b2');
+  assert.equal((await vote(voted, 'b2')).data.isCompleted, false);
+  const { questionId, questionIndex } = await question(voted);
+  assert.deepEqual([questionId, questionIndex], ['b4', 4]);
+  assert.equal((await vote(voted, 'b4')).data.isCompleted, true);
+  assert.equal((await rowOf(voted)).status, 1);
+
+  await db.evalDatasets.deleteMany();
+  assert.equal((await question(abandoned)).completed, true);
+  assert.equal((await rowOf(abandoned)).status, 1);
+});
+
+test('the evaluation of a model asks as many questions at once as the settings allow', async () => {
+  await addTests(6, i => new Date(i));
+  fs.writeFileSync(path.join(project, 'task-config.json'), JSON.stringify({ concurrencyLimit: 3 }));
+  const release = ai.hold();
+  const detail = JSON.stringify({ evalDatasetIds: Array.from({ length: 6 }, (_, i) => `e${i}`) });
+  const running = runTask('model-evaluation', { detail });
+  await ai.waitFor(3);
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(ai.requests.length, 3);
+  release();
+  const { status, completedCount } = await running;
+  assert.deepEqual([status, completedCount, await db.evalResults.count()], [1, 6, 6]);
+});
+
+test('the evaluation of datasets only failed when every one did', async () => {
+  for (const question of ['one', 'two']) await addDataset({ question });
+  const refusal = { status: 400, text: '{"error":{"message":"no"}}' };
+  ai.reply = () => (ai.requests.length > 1 ? refusal : '{"score":4,"evaluation":"ok"}');
+  fs.writeFileSync(path.join(project, 'task-config.json'), '{"concurrencyLimit":1}');
+  const some = await runTask('dataset-evaluation');
+  assert.deepEqual([some.status, some.note], [1, 'Evaluation completed: 1 succeeded, 1 failed']);
+  assert.equal((await runTask('dataset-evaluation')).status, 2);
+});
+
+test('a finished file task is at 100%', async () => {
+  fs.writeFileSync(path.join(project, 'files/a.md'), '# A\n\ntext');
+  await db.uploadFiles.create({
+    data: { id: 'f', projectId, fileName: 'a.md', fileExt: '.md', path: 'x', size: 1, md5: 'x' }
+  });
+  const note = JSON.stringify({ domainTreeAction: 'keep', fileList: [{ fileId: 'f' }] });
+  const { status, completedCount, totalCount } = await runTask('file-processing', { note });
+  assert.deepEqual([status, completedCount, totalCount], [1, 2, 2]);
+});
+
+test('the chart of use is in the order of time, over New Year and over midnight', async () => {
+  const { GET } = await import('@/app/api/monitoring/summary/route');
+  const names = async timeRange => {
+    const request = new Request(`http://localhost/x?provider=p&timeRange=${timeRange}`, { headers: await session() });
+    return (await (await GET(request, { params: {} })).json()).trend.map(({ name }) => name);
+  };
+  const add = (dateString, createAt) => {
+    const use = { inputTokens: 1, outputTokens: 1, totalTokens: 2, latency: 1, status: 'SUCCESS' };
+    return db.llmUsageLogs.create({ data: { projectId, provider: 'p', model: 'm', ...use, dateString, createAt } });
+  };
+  for (const day of ['2027-01-01', '2026-12-30', '2026-12-31']) await add(day, new Date());
+  assert.deepEqual(await names('30d'), ['12-30', '12-31', '01-01']);
+
+  await db.llmUsageLogs.deleteMany();
+  const hours = Array.from({ length: 23 }, (_, i) => new Date(Date.now() - (22 - i) * 3600000));
+  for (const hour of hours) await add('2026-12-30', hour);
+  assert.deepEqual(
+    await names('24h'),
+    hours.map(hour => `${String(hour.getHours()).padStart(2, '0')}:00`)
+  );
 });

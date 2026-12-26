@@ -2334,10 +2334,12 @@ describe('tasks', () => {
       await openBlindTest(idsA);
       const detail = JSON.stringify({ evalDatasetIds: [idsC.evalDataset], currentIndex: 0 });
       await app.db.task.update({ where: { id: idsA.task }, data: { detail } });
-      await refused([
-        [404, () => a.send('GET', part('/question'))],
-        [404, stream(a)]
-      ]);
+      // Skipped, like a question that was deleted
+      const asked = app.ai.requests.length;
+      assert.deepEqual((await stream(a)()).json, { completed: true });
+      assert.equal(app.ai.requests.length, asked);
+      const question = (await a.send('GET', part('/question'))).json;
+      assert.deepEqual(question, { completed: true, currentIndex: 1, totalQuestions: 1 });
       assert.deepEqual((await a.send('GET', part())).json.data.evalDatasets, []);
     });
   });

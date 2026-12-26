@@ -76,7 +76,7 @@ export default function QuestionsPage() {
     try {
       // 获取问题列表
       const questionsResponse = await axios.get(
-        `/api/projects/${projectId}/questions?page=${currentPage}&size=10&status=${answerFilter}&input=${searchTerm}&searchMatchMode=${searchMatchMode}&chunkName=${encodeURIComponent(debouncedChunkNameFilter)}&sourceType=${sourceTypeFilter}`
+        `/api/projects/${projectId}/questions?page=${currentPage}&size=10&status=${answerFilter}&input=${encodeURIComponent(searchTerm)}&searchMatchMode=${searchMatchMode}&chunkName=${encodeURIComponent(debouncedChunkNameFilter)}&sourceType=${sourceTypeFilter}`
       );
       if (questionsResponse.status !== 200) {
         throw new Error(t('common.fetchError'));

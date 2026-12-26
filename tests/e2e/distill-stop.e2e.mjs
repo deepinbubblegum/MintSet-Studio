@@ -124,6 +124,30 @@ test('a second run asks only for the conversations that a stop left out', async 
   }
 });
 
+test('tags of the same name each get their questions', async () => {
+  app.ai.reply = body => REPLIES[stageOf(body)](body);
+  const project = await makeProject('b');
+  const { projectId, modelConfigId } = project;
+  const tag = (id, label, parent) => ({
+    id: `${id}-${projectId}`,
+    projectId,
+    label,
+    parentId: parent && `${parent}-${projectId}`
+  });
+  await app.db.tags.createMany({ data: [tag('a', 'Heart'), tag('b', 'Lung')] });
+  await app.db.tags.createMany({ data: [tag('a1', 'Basics', 'a'), tag('b1', 'Basics', 'b')] });
+  const chunk = { projectId, name: 'Distilled Content', fileId: 'distilled', fileName: 'distilled.md' };
+  const { id: chunkId } = await app.db.chunks.create({ data: { ...chunk, content: '', summary: '', size: 0 } });
+  await app.db.questions.create({ data: { projectId, chunkId, question: 'one', label: 'Basics' } });
+  const note = { topic: 'Body', levels: 2, tagsPerLevel: 1, questionsPerTag: 1, datasetType: 'single-turn' };
+  const { json } = await people.b.send('POST', `/api/projects/${projectId}/tasks`, {
+    json: { taskType: 'data-distillation', modelConfigId, language: 'en', note }
+  });
+  assert.equal((await ended(json.data)).status, 1);
+  const labels = await app.db.questions.findMany({ where: { projectId }, select: { label: true } });
+  assert.deepEqual(labels, [{ label: 'Basics' }, { label: 'Basics' }]);
+});
+
 describe('a distillation that is stopped', () => {
   for (const [stage, type] of [
     ['tags', 'single-turn'],

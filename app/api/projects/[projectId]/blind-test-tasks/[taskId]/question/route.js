@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
+import { findBlindTestQuestion } from '@/lib/services/blind-test';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -18,40 +19,22 @@ export const GET = withAuth(
         return NextResponse.json({ error: 'Task not found' }, { status: 404 });
       }
 
-      // Parse task detail
-      const detail = JSON.parse(task.detail || '{}');
-      // Support both evalDatasetIds and questionIds
-      const questionIds = detail.questionIds || detail.evalDatasetIds || [];
-      const currentIndex = detail.currentIndex || 0;
-
-      // Check if task is completed
-      if (questionIds.length === 0 || currentIndex >= questionIds.length) {
-        return NextResponse.json({
-          completed: true,
-          currentIndex,
-          totalQuestions: questionIds.length
-        });
-      }
-
-      // Fetch current question
-      const currentQuestionId = questionIds[currentIndex];
-      const currentQuestion = await db.evalDatasets.findUnique({
-        where: { id: currentQuestionId, projectId }
-      });
-
-      if (!currentQuestion) {
-        return NextResponse.json({ error: 'Question not found' }, { status: 404 });
+      const { index, total, question } = await findBlindTestQuestion(task);
+      if (!question) {
+        // The last questions can have been deleted, and then no vote ends the test
+        await db.task.updateMany({ where: { id: task.id, status: 0 }, data: { status: 1, endTime: new Date() } });
+        return NextResponse.json({ completed: true, currentIndex: index, totalQuestions: total });
       }
 
       // Randomly decide whether to swap (core blind-test behavior)
       const isSwapped = Math.random() > 0.5;
 
       return NextResponse.json({
-        questionId: currentQuestion.id,
-        question: currentQuestion.question,
-        answer: currentQuestion.correctAnswer || '',
-        questionIndex: currentIndex + 1,
-        totalQuestions: questionIds.length,
+        questionId: question.id,
+        question: question.question,
+        answer: question.correctAnswer || '',
+        questionIndex: index + 1,
+        totalQuestions: total,
         isSwapped
       });
     } catch (error) {
