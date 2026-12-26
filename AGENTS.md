@@ -6,7 +6,7 @@ Easy Dataset 是一个专为大型语言模型（LLM）微调数据集创建而�
 
 ## 技术栈
 
-- **前端**: Next.js 14 (App Router), React 18, Material-UI v5
+- **前端**: Next.js 15 (App Router), React 19, Material-UI v5
 - **后端**: Node.js, Prisma ORM, SQLite
 - **AI集成**: OpenAI API, Ollama, 智谱AI, OpenRouter
 - **桌面应用**: Electron

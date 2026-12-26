@@ -6,7 +6,7 @@ Easy Dataset, Büyük Dil Modeli (LLM) ince ayar veri seti oluşturmak için öz
 
 ## Teknoloji Yığını
 
-- **Ön Uç**: Next.js 14 (App Router), React 18, Material-UI v5
+- **Ön Uç**: Next.js 15 (App Router), React 19, Material-UI v5
 - **Arka Uç**: Node.js, Prisma ORM, SQLite
 - **AI Entegrasyonu**: OpenAI API, Ollama, Zhipu AI, OpenRouter
 - **Masaüstü Uygulaması**: Electron

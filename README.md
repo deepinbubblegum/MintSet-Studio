@@ -361,7 +361,7 @@ Set them in the shell, or write a value in `docker-compose.yml`, such as `- TRUS
 
 Others in your network open `http://<address of your computer>:1717`. Over plain HTTP, people on the same network can intercept passwords and logins, so use it only in a network you trust and leave `COOKIE_SECURE` unset.
 
-The app runs on Next.js 14, which gets no more security fixes. Keep it on your own computer or in a network you trust.
+The app runs on Next.js 15, which gets security fixes only until January 31, 2027, see the [support policy](https://nextjs.org/support-policy). Update the app when a new version is out, and keep it on your own computer or in a network you trust.
 
 Do not open port 1717 to the internet. If you need access from outside anyway, put a reverse proxy with HTTPS on the same computer, and change two lines in `docker-compose.yml`, so that nobody can go around it:
 

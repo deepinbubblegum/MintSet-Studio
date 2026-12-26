@@ -6,7 +6,7 @@ Easy DataSet 是一个用于创建大模型微调数据集的应用程序。用�
 
 ## 技术栈
 
-- **前端框架**: Next.js 14 (App Router)
+- **前端框架**: Next.js 15 (App Router)
 - **UI 框架**: Material-UI (MUI)
 - **数据存储**: fs 文件系统模拟数据库
 - **开发语言**: JavaScript
