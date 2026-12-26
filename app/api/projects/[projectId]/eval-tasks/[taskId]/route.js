@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { getEvalResultsByTaskId, getEvalResultsStats } from '@/lib/db/evalResults';
+import { abortTasks, stopTasks } from '@/lib/services/task-context';
 import { publicParsedTask } from '@/lib/services/task-view';
 import { withAuth } from '@/lib/auth/guard';
 
@@ -71,14 +72,15 @@ export const DELETE = withAuth(
     try {
       const { taskId } = params;
 
+      // Delete the task first: while it runs, it can save another result
+      await db.task.delete({
+        where: { id: taskId, projectId }
+      });
+      abortTasks([taskId]);
+
       // Delete evaluation results
       await db.evalResults.deleteMany({
         where: { taskId, projectId }
-      });
-
-      // Delete task
-      await db.task.delete({
-        where: { id: taskId, projectId }
       });
 
       return NextResponse.json({
@@ -111,14 +113,9 @@ export const PUT = withAuth(
         }
 
         // Interrupt task, unless it ended in the meantime
-        const { count } = await db.task.updateMany({
-          where: { ...where, status: 0 },
-          data: {
-            status: 3, // Interrupted
-            endTime: new Date()
-          }
-        });
-        if (count === 0) {
+        const stopped = await stopTasks(db, where);
+        abortTasks(stopped);
+        if (stopped.length === 0) {
           return NextResponse.json({ code: 400, error: 'Only running tasks can be interrupted' }, { status: 400 });
         }
 

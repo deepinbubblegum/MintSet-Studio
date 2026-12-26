@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { routes } from '../routes.mjs';
 import { MODEL_NOT_READY } from '../../constant/model.js';
 import { startAi, startApp } from './harness.mjs';
@@ -109,6 +109,7 @@ const openBlindTest = async ids => {
       status: 0,
       userId: ids.user,
       totalCount: 1,
+      modelConfigId: ids.model,
       modelInfo: JSON.stringify(modelInfo),
       detail: JSON.stringify({ evalDatasetIds: [ids.evalDataset], currentIndex: 0 })
     }
@@ -1889,6 +1890,8 @@ describe('tasks', () => {
     await untilNoTask({ id: json.data.id, status: 0 });
     return app.db.task.findUnique({ where: { id: json.data.id } });
   }
+  /** The answer of a request that starts several tasks, with only the first */
+  const one = ({ json }) => ({ json: { data: json.data[0] } });
   /** Runs requests that have to be refused, and changes nothing and asks no AI */
   async function refused(requests) {
     const before = await snapshot();
@@ -2264,6 +2267,212 @@ describe('tasks', () => {
       assert.deepEqual((await a.send('GET', part())).json.data.evalDatasets, []);
     });
   });
+
+  test('remember the model by its id and names only, and open after it is deleted', async () => {
+    const note = { fileList: [{ fileId: idsA.file }], strategy: 'vision', domainTreeAction: 'keep' };
+    const files = await ended(await start('file-processing', { ...note, visionModelConfigId: idsB.model }));
+    assert.deepEqual([files.modelConfigId, files.modelInfo], [null, '{}']);
+    assert.equal(JSON.parse(files.note).visionModelConfigId, idsB.model);
+    assert.ok(!('vsionModel' in JSON.parse(files.note)));
+
+    app.ai.reply = () => 'mock answer';
+    const task = await ended(await start('answer-generation', ''));
+    const names = { modelId: 'mock', modelName: 'mock', providerId: 'openai', providerName: 'p' };
+    assert.deepEqual([task.status, task.modelConfigId, JSON.parse(task.modelInfo)], [1, idsB.model, names]);
+    assert.equal((await people.b.send('DELETE', url(`model-config/${idsB.model}`))).status, 200);
+    for (const part of ['tasks/list?limit=99', `tasks/${task.id}`, `tasks/${files.id}`]) {
+      const answer = await people.b.send('GET', url(part));
+      assert.equal(answer.status, 200, answer.text);
+      if (!part.endsWith(files.id)) assert.ok(answer.text.includes(task.id) && answer.text.includes('mock'));
+    }
+    assert.equal((await app.db.task.findUnique({ where: { id: task.id } })).status, 1);
+  });
+
+  describe('stop at once', () => {
+    let release;
+    afterEach(() => release?.());
+    const statusOf = async id => (await app.db.task.findUnique({ where: { id } }))?.status;
+    const closed = async list => {
+      for (let i = 0; i < 200 && !list().every(({ closedAt }) => closedAt); i++)
+        await new Promise(r => setTimeout(r, 25));
+      assert.ok(
+        list().every(({ closedAt }) => closedAt),
+        'every request to the AI was cancelled'
+      );
+    };
+    /** Starts work whose requests stay without an answer, ends it, and expects that they are cancelled */
+    async function ends(begin, count, end) {
+      const from = app.ai.requests.length;
+      const sent = () => app.ai.requests.slice(from);
+      release = app.ai.hold();
+      const answer = await begin();
+      assert.equal(answer.status, 200, answer.text);
+      const id = [answer.json.data].flat()[0].id;
+      await app.ai.waitFor(from + count);
+      const results = async () => [await app.db.evalResults.count(), await app.db.datasets.count()];
+      const before = await results();
+      const { status, text } = await end(id);
+      assert.equal(status, 200, text);
+      await closed(sent);
+      release();
+      await new Promise(resolve => setTimeout(resolve, 200));
+      assert.equal(sent().length, count, 'nothing more is asked');
+      if (await app.db.projects.findUnique({ where: { id: idsA.project } })) {
+        assert.deepEqual(await results(), before);
+        assert.equal(await statusOf(id), 3);
+      }
+      return id;
+    }
+    /** Two questions have no answer yet, and both are asked at the same time */
+    const answers = () => start('answer-generation', '');
+    const evaluation = () =>
+      people.b.send('POST', url('eval-tasks'), {
+        json: {
+          models: [{ modelConfigId: idsB.model }],
+          judgeModelConfigId: `${idsB.model}-2`,
+          evalDatasetIds: [idsA.evalDataset]
+        }
+      });
+    const deleteModel = id => () => people.b.send('DELETE', url(`model-config/${id}`));
+
+    test('with the stop button', async () => {
+      const id = await ends(answers, 2, id => people.b.send('PATCH', url(`tasks/${id}`), { json: { status: 3 } }));
+      assert.equal((await app.db.task.findUnique({ where: { id } })).note, 'Task was interrupted');
+      await addSecondModel(idsB);
+      await ends(evaluation, 1, id => people.b.send('PUT', url(`eval-tasks/${id}`), { json: { action: 'interrupt' } }));
+    });
+
+    test('when the model or the judge is deleted', async () => {
+      await addSecondModel(idsB);
+      await ends(evaluation, 1, deleteModel(`${idsB.model}-2`));
+      await ends(answers, 2, deleteModel(idsB.model));
+    });
+
+    test('when the task is deleted', async () => {
+      const from = app.ai.requests.length;
+      release = app.ai.hold();
+      const { json } = await answers();
+      await app.ai.waitFor(from + 1);
+      assert.equal((await people.b.send('DELETE', url(`tasks/${json.data.id}`))).status, 200);
+      await closed(() => app.ai.requests.slice(from));
+    });
+
+    test('when the project is deleted', () =>
+      ends(answers, 2, () => people.a.send('DELETE', `/api/projects/${idsA.project}`)));
+
+    for (const [event, end] of Object.entries({
+      'the member is removed': () =>
+        app.db.projectMembers.delete({
+          where: { projectId_userId: { projectId: idsA.project, userId: idsB.user } }
+        }),
+      'the person is disabled': () => app.db.users.update({ where: { id: idsB.user }, data: { disabled: true } })
+    }))
+      test(`when ${event}, in the database only: the late answer is not saved`, async t => {
+        t.after(() => app.db.users.update({ where: { id: idsB.user }, data: { disabled: false } }));
+        const from = app.ai.requests.length;
+        release = app.ai.hold();
+        const { json } = await answers();
+        await app.ai.waitFor(from + 2);
+        const saved = await app.db.datasets.count();
+        await end();
+        release();
+        await untilNoTask({ id: json.data.id, status: 0 });
+        assert.equal(await statusOf(json.data.id), 3);
+        assert.deepEqual([await app.db.datasets.count(), app.ai.requests.length], [saved, from + 2]);
+      });
+
+    describe('a blind test', () => {
+      const part = (rest = '') => url(`blind-test-tasks/${idsA.task}${rest}`);
+      const ask = (model, signal) =>
+        fetch(`${app.baseUrl}${part('/stream-model')}?model=${model}`, {
+          method: 'POST',
+          headers: { cookie: people.a.cookie },
+          signal
+        });
+      const stop = () => people.a.send('PUT', part(), { json: { action: 'interrupt' } });
+      const ways = {
+        'the stop button': stop,
+        'deleting model B': () => people.a.send('DELETE', url(`model-config/${idsA.model}-2`)),
+        'deleting the project': () => people.a.send('DELETE', `/api/projects/${idsA.project}`),
+        'deleting the test': () => people.a.send('DELETE', part())
+      };
+      for (const [way, end] of Object.entries(ways))
+        for (const moment of ['before', 'in the middle of'])
+          test(`${way} ends both requests ${moment} the answers`, async () => {
+            await openBlindTest(idsA);
+            const from = app.ai.requests.length;
+            const sent = () => app.ai.requests.slice(from);
+            const isBefore = moment === 'before';
+            release = isBefore ? app.ai.hold() : app.ai.holdMidway();
+            const both = ['A', 'B'].map(model => ask(model));
+            await app.ai.waitFor(from + 2);
+            // The first characters have arrived
+            const readers = isBefore ? [] : (await Promise.all(both)).map(({ body }) => body.getReader());
+            for (const reader of readers) assert.equal((await reader.read()).done, false);
+            assert.equal((await end()).status, 200);
+            await closed(sent);
+            if (isBefore) for (const { status } of await Promise.all(both)) assert.equal(status, 500);
+            for (const reader of readers) await reader.cancel().catch(() => {});
+            assert.equal(sent().length, 2);
+            assert.ok([3, undefined].includes(await statusOf(idsA.task)));
+          });
+
+      test('ends its request when the browser goes away in the middle of the answer', async () => {
+        await openBlindTest(idsA);
+        const from = app.ai.requests.length;
+        release = app.ai.holdMidway();
+        const controller = new AbortController();
+        const answer = await ask('A', controller.signal);
+        await answer.body.getReader().read();
+        controller.abort();
+        await closed(() => app.ai.requests.slice(from));
+        assert.equal(await statusOf(idsA.task), 0, 'the test itself goes on');
+      });
+
+      test('takes no vote after it was stopped', async () => {
+        await openBlindTest(idsA);
+        await stop();
+        const before = await snapshot();
+        const json = { vote: 'left', questionId: idsA.evalDataset };
+        assert.equal((await people.a.send('POST', part('/vote'), { json })).status, 400);
+        assert.deepEqual(changes(before, await snapshot()), {});
+      });
+    });
+  });
+
+  test('an AI that repeats the key does not get it into tasks, results, statistics or logs', async () => {
+    const key = keyOf(idsA, people.b);
+    const logged = app.output().length;
+    app.ai.reply = (body, used) => ({ status: 401, text: JSON.stringify({ error: { message: `Bad key ${used}` } }) });
+    await openBlindTest(idsB);
+    const evaluation = {
+      models: [{ modelConfigId: idsB.model }],
+      judgeModelConfigId: `${idsB.model}-2`,
+      evalDatasetIds: [idsA.evalDataset]
+    };
+    const files = { fileList: [{ fileId: idsA.file }], strategy: 'default', domainTreeAction: 'rebuild' };
+    const tasks = [
+      await ended(await people.b.send('POST', url('eval-tasks'), { json: evaluation }).then(one)),
+      await ended(await start('file-processing', files)),
+      await ended(await start('question-generation', { chunkIds: [idsA.chunk] }))
+    ];
+    const image = { imageName: 'pic.png', count: 1, modelConfigId: idsB.model, language: 'en' };
+    const direct = await people.b.send('POST', url('images/questions'), { json: image });
+    assert.ok(direct.status >= 400, direct.text);
+    const stream = await people.b.send('POST', url(`blind-test-tasks/${idsA.task}/stream-model?model=A`));
+
+    let logs = [];
+    for (let i = 0; i < 250 && logs.length < 4; i++) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+      logs = await app.db.llmUsageLogs.findMany();
+    }
+    const results = await app.db.evalResults.findMany({ where: { taskId: tasks[0].id } });
+    const log = app.output().slice(logged);
+    const all = { results, stepInfo: tasks[1].detail, statistics: logs, log };
+    for (const [what, value] of Object.entries(all)) assert.match(JSON.stringify(value), /Bad key \*\*\*/, what);
+    for (const [what, value] of Object.entries({ ...all, tasks, direct: direct.text, stream: stream.text }))
+      assert.ok(!JSON.stringify(value).includes(key), `${what} has the key`);
+  });
 });
 
 test('monitoring shows only projects that a person can open, to administrators too', async () => {
@@ -2312,6 +2521,8 @@ test('tasks that were stored with ids of another project do not reach it after a
   await app.stop({ keep: true });
   app = await startApp({ dataDir });
   const c = await app.login('user-c');
+  // The pretended AI has started again too
+  await app.db.modelConfig.update({ where: { id: idsC.model }, data: { endpoint: app.ai.url } });
   const add = (id, taskType, note) =>
     app.db.task.create({
       data: {
@@ -2319,6 +2530,8 @@ test('tasks that were stored with ids of another project do not reach it after a
         projectId: idsC.project,
         taskType,
         status: 0,
+        userId: idsC.user,
+        modelConfigId: idsC.model,
         modelInfo: JSON.stringify({ ...model(), projectId: idsA.project }),
         note: JSON.stringify({ projectId: idsA.project, ...note })
       }
@@ -2327,6 +2540,9 @@ test('tasks that were stored with ids of another project do not reach it after a
   await add('files', 'file-processing', { fileList: [{ fileId: idsA.file, fileName: 'doc.md' }] });
   await add('questions', 'question-generation', { chunkIds: [idsC.chunk] });
   await add('answers', 'answer-generation', {});
+  // Older tasks do not say who started them
+  await add('nobody', 'answer-generation', {});
+  await app.db.task.update({ where: { id: 'nobody' }, data: { userId: null } });
   // First the questions, then the same with labels
   app.ai.reply = body => QUESTIONS[JSON.stringify(body).includes('What is it') ? 1 : 0];
   const before = await snapshot();
@@ -2334,8 +2550,9 @@ test('tasks that were stored with ids of another project do not reach it after a
   await untilNoTask({ status: 0 });
   const after = await snapshot();
   assert.deepEqual(
-    ['foreign', 'files', 'questions', 'answers'].map(id => after[`Task ${id}`].status),
-    [1, 2, 1, 1]
+    ['foreign', 'files', 'questions', 'answers', 'nobody'].map(id => after[`Task ${id}`].status),
+    [1, 2, 1, 1, 3],
+    JSON.stringify([after['Task questions'], after['Task answers']])
   );
   for (const text of [JSON.stringify(changes(before, after)), JSON.stringify(app.ai.requests)])
     assert.ok(!text.includes(idsA.project), text);

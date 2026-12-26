@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
+import { abortTasks } from '@/lib/services/task-context';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -79,29 +80,6 @@ export const POST = withAuth(
       }
       // both_bad: both scores remain 0
 
-      // Store result in EvalResults table
-      const evalResult = await db.evalResults.create({
-        data: {
-          projectId,
-          taskId,
-          evalDatasetId: questionId,
-          modelAnswer: JSON.stringify({
-            leftAnswer: leftAnswer || '',
-            rightAnswer: rightAnswer || ''
-          }),
-          score: modelAScore, // Store modelA score for sorting/aggregation
-          isCorrect: false, // Not applicable for blind-test
-          judgeResponse: JSON.stringify({
-            vote,
-            isSwapped,
-            modelAScore,
-            modelBScore
-          }),
-          duration: 0,
-          status: 0
-        }
-      });
-
       // Update task progress
       const evalDatasetIds = detail.evalDatasetIds || [];
       const newCurrentIndex = (detail.currentIndex || 0) + 1;
@@ -112,15 +90,44 @@ export const POST = withAuth(
         currentIndex: newCurrentIndex
       };
 
-      await db.task.update({
-        where: { id: taskId },
-        data: {
-          detail: JSON.stringify(updatedDetail),
-          completedCount: newCurrentIndex,
-          status: isCompleted ? 1 : 0, // 1-completed, 0-running
-          endTime: isCompleted ? new Date() : null
-        }
+      const saved = await db.$transaction(async tx => {
+        // First, because the test can have been stopped since it was read, and then the vote does not count
+        const { count } = await tx.task.updateMany({
+          where: { id: taskId, status: 0 },
+          data: {
+            detail: JSON.stringify(updatedDetail),
+            completedCount: newCurrentIndex,
+            ...(isCompleted && { status: 1, endTime: new Date() })
+          }
+        });
+        if (count === 0) return false;
+
+        // Store result in EvalResults table
+        await tx.evalResults.create({
+          data: {
+            projectId,
+            taskId,
+            evalDatasetId: questionId,
+            modelAnswer: JSON.stringify({
+              leftAnswer: leftAnswer || '',
+              rightAnswer: rightAnswer || ''
+            }),
+            score: modelAScore, // Store modelA score for sorting/aggregation
+            isCorrect: false, // Not applicable for blind-test
+            judgeResponse: JSON.stringify({
+              vote,
+              isSwapped,
+              modelAScore,
+              modelBScore
+            }),
+            duration: 0,
+            status: 0
+          }
+        });
+        return true;
       });
+      if (!saved) return NextResponse.json({ code: 400, error: 'Task has ended' }, { status: 400 });
+      if (isCompleted) abortTasks([taskId]);
 
       // Calculate current total scores from EvalResults
       const allResults = await db.evalResults.findMany({

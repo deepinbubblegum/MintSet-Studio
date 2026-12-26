@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import LLMClient from '@/lib/llm/core/index';
+import { runInTask } from '@/lib/services/task-context';
 import { loadModel } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 
@@ -81,7 +82,8 @@ export const POST = withAuth(
       const client = new LLMClient(modelConfig);
 
       // Call streaming API and return response directly
-      const response = await client.chatStreamAPI(messages);
+      // The browser can go away before the answer begins
+      const response = await runInTask(task.id, () => client.chatStreamAPI(messages, { abortSignal: request.signal }));
 
       return new Response(response.body, {
         headers: {
@@ -92,7 +94,7 @@ export const POST = withAuth(
       });
     } catch (error) {
       if (error instanceof HttpError) throw error;
-      console.error(`Model ${modelType} streaming call failed:`, error);
+      console.error(`Model ${modelType} streaming call failed:`, String(error));
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
   }

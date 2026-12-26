@@ -297,6 +297,10 @@ export default function useBlindTestDetail(projectId, taskId) {
       const result = await response.json();
 
       if (result.code === 0) {
+        // Ends the answers that are still on their way
+        abortControllerRef.current?.abort();
+        setStreamingA(false);
+        setStreamingB(false);
         setCompleted(true);
         loadTask();
         return true;

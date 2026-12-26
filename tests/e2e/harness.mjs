@@ -54,14 +54,24 @@ async function until(condition, what) {
 export async function startAi() {
   const requests = [];
   let gate = Promise.resolve();
+  let midway = Promise.resolve();
   const ai = {
     requests,
-    /** What the AI says; may be replaced */
+    /**
+     * What the AI says to a request; may be replaced. Instead of text it can give { status, text } to refuse the
+     * request, or { parts, breakOff } to stream the parts, then breakOff as it is, and then hang up
+     */
     reply: () => 'mock answer',
     /** Keeps every answer back until the returned function is called */
     hold() {
       let release;
       gate = new Promise(resolve => (release = resolve));
+      return release;
+    },
+    /** The same, for the part of a streamed answer that follows its first characters */
+    holdMidway() {
+      let release;
+      midway = new Promise(resolve => (release = resolve));
       return release;
     },
     waitFor: count => until(() => requests.length >= count, `${count} AI requests`),
@@ -79,15 +89,19 @@ export async function startAi() {
     await gate;
     if (res.destroyed) return;
 
-    const content = ai.reply(body);
+    const content = ai.reply(body, key);
+    if (content.status) return res.writeHead(content.status, { 'content-type': 'application/json' }).end(content.text);
     const base = { id: 'mock', created: 0, model: body.model };
     const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };
     if (body.stream) {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       const send = data =>
         res.write(`data: ${JSON.stringify({ ...base, object: 'chat.completion.chunk', ...data })}\n\n`);
-      for (const part of content.match(/.{1,5}/gs) ?? [])
+      for (const part of content.parts ?? content.match(/.{1,5}/gs) ?? []) {
         send({ choices: [{ index: 0, delta: { role: 'assistant', content: part }, finish_reason: null }] });
+        await midway;
+      }
+      if (content.breakOff) return res.write(content.breakOff, () => res.destroy());
       send({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage });
       return res.end('data: [DONE]\n\n');
     }

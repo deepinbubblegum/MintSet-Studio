@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
+import { abortTasks, stopTasks } from '@/lib/services/task-context';
 import { publicParsedTask, publicTask } from '@/lib/services/task-view';
 import { withAuth } from '@/lib/auth/guard';
 
@@ -118,17 +119,13 @@ export const PUT = withAuth(
       }
 
       if (action === 'interrupt') {
-        if (task.status !== 0) {
+        const stopped = await stopTasks(db, { id: taskId });
+        abortTasks(stopped);
+        if (stopped.length === 0) {
           return NextResponse.json({ code: 400, error: 'Only running tasks can be interrupted' }, { status: 400 });
         }
 
-        const updatedTask = await db.task.update({
-          where: { id: taskId },
-          data: {
-            status: 3, // Interrupted
-            endTime: new Date()
-          }
-        });
+        const updatedTask = await db.task.findUniqueOrThrow({ where: { id: taskId } });
 
         return NextResponse.json({
           code: 0,
@@ -178,6 +175,7 @@ export const DELETE = withAuth(
       await db.task.delete({
         where: { id: taskId }
       });
+      abortTasks([taskId]);
 
       return NextResponse.json({
         code: 0,

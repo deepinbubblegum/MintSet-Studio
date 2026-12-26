@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { getUserTokens } from '@/lib/services/model-access';
+import { redactError } from '@/lib/util/redact';
 import { withAuth } from '@/lib/auth/guard';
 import { uploadFiles, createRepo, checkRepoAccess } from '@huggingface/hub';
 
@@ -132,8 +133,9 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
       // 3. 上传 README.md
       await uploadFile(token, datasetName, readmePath, 'README.md');
     } catch (error) {
-      console.error('Upload to HuggingFace Failed:', String(error));
-      return NextResponse.json({ error: `Upload Error: ${error.message}` }, { status: 500 });
+      const { message } = redactError(error, token);
+      console.error('Upload to HuggingFace Failed:', message);
+      return NextResponse.json({ error: `Upload Error: ${message}` }, { status: 500 });
     }
 
     // 返回成功信息
@@ -204,7 +206,7 @@ async function uploadFile(token, datasetName, filePath, destFileName) {
 
     return { success: true };
   } catch (error) {
-    console.error(`File ${destFileName} Upload Error:`, String(error));
+    console.error(`File ${destFileName} Upload Error:`, redactError(error, token).message);
     throw error;
   }
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { loadModel } from '@/lib/services/model-access';
-import { publicParsedTask } from '@/lib/services/task-view';
+import { modelNames, publicParsedTask } from '@/lib/services/task-view';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 
 /**
@@ -159,13 +159,7 @@ export const POST = withAuth(
       }
 
       // Build model info (two models)
-      const infoOf = ({ id, modelId, modelName, providerId, providerName }) => ({
-        id,
-        modelId,
-        modelName: modelName || modelId,
-        providerId,
-        providerName: providerName || providerId
-      });
+      const infoOf = model => ({ id: model.id, ...modelNames(model) });
       const modelInfo = { modelA: infoOf(modelConfigA), modelB: infoOf(modelConfigB) };
 
       // Build task detail (only store evalDatasetIds and currentIndex)
@@ -181,6 +175,7 @@ export const POST = withAuth(
           userId: user.id,
           taskType: 'blind-test',
           status: 0, // Running
+          modelConfigId: modelConfigA.id,
           modelInfo: JSON.stringify(modelInfo),
           language: String(language),
           detail: JSON.stringify(taskDetail),

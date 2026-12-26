@@ -110,7 +110,8 @@ function readsOf(handler, { scopeManager, visitorKeys, text }) {
       )
         for (const use of usesOf(property.value)) use !== property.value && readFields(use, 'query');
       else refuse(outer, 'only searchParams may be read from the address');
-    } else if (!(name === 'arrayBuffer' && isCalled)) refuse(node, 'the request is read in another way');
+    } else if (name !== 'signal' && !(name === 'arrayBuffer' && isCalled))
+      refuse(node, 'the request is read in another way');
   }
 
   /** Where the value of an expression was in the body: '' for the whole body, 'items[].id' for a part */

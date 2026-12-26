@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { processTask } from '@/lib/services/tasks/index';
 import { withAuth } from '@/lib/auth/guard';
-import { taskModel } from '@/lib/services/model-access';
+import { modelNames } from '@/lib/services/task-view';
 
 /**
  * 创建批量数据集评估任务
@@ -28,7 +28,8 @@ export const POST = withAuth({ scope: 'project', model: true }, async (request, 
         userId: user.id,
         taskType: 'dataset-evaluation',
         status: 0, // 初始状态: 处理中
-        modelInfo: JSON.stringify(taskModel(model)),
+        modelConfigId: model.id,
+        modelInfo: JSON.stringify(modelNames(model)),
         language: String(language || 'zh-CN'),
         detail: '',
         totalCount: 0,
@@ -48,8 +49,7 @@ export const POST = withAuth({ scope: 'project', model: true }, async (request, 
       data: { taskId: newTask.id }
     });
   } catch (error) {
-    // Not its text, which can show the key
-    console.error('创建批量评估任务失败:', error.code ?? error.name);
+    console.error('创建批量评估任务失败:', String(error));
     return NextResponse.json({ success: false, message: '创建任务失败' }, { status: 500 });
   }
 });

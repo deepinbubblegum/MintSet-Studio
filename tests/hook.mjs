@@ -24,6 +24,9 @@ registerHooks({
       file &&
       ['', '.js', '/index.js'].map(end => file + end).find(f => fs.statSync(f, { throwIfNoEntry: false })?.isFile());
     if (!match) return nextResolve(specifier, context);
-    return { url: pathToFileURL(match).href, format: match.endsWith('.js') ? 'module' : undefined, shortCircuit: true };
+    // A few older files are CommonJS, which webpack recognizes
+    const isOld = () => /^module\.exports = /m.test(fs.readFileSync(match, 'utf8'));
+    const format = match.endsWith('.js') ? (isOld() ? 'commonjs' : 'module') : undefined;
+    return { url: pathToFileURL(match).href, format, shortCircuit: true };
   }
 });

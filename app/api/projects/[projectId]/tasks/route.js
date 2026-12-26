@@ -4,9 +4,9 @@ import fs from 'fs/promises';
 import { getProjectPath } from '@/lib/db/base';
 import { getTaskConfig } from '@/lib/db/projects';
 import { processTask } from '@/lib/services/tasks';
-import { publicTask } from '@/lib/services/task-view';
+import { modelNames, publicTask } from '@/lib/services/task-view';
 import { db } from '@/lib/db/index';
-import { getTokenStatus, loadModel, saveUserTokens, taskModel } from '@/lib/services/model-access';
+import { getTokenStatus, loadModel, saveUserTokens } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 import { canConvertPdf } from '@/lib/util/model';
 import { pickFields } from '@/lib/util/pick-fields';
@@ -160,21 +160,21 @@ export const POST = withAuth(
         const { fileList, strategy, visionModelConfigId } = note ?? {};
         if (!Array.isArray(fileList) || fileList.length === 0 || fileList.some(file => !file.fileId))
           return refuse('Please select files to process');
-        const vsionModel =
-          strategy === 'vision' && taskModel(await loadModel({ ...person, modelConfigId: visionModelConfigId }));
-        if (vsionModel && !canConvertPdf(vsionModel))
+        const visionModel =
+          strategy === 'vision' && (await loadModel({ ...person, modelConfigId: visionModelConfigId }));
+        if (visionModel && !canConvertPdf(visionModel))
           return refuse('This model cannot convert PDF files. Please choose a vision model that is not from Ollama');
         taskNote = {
           ...pickFields(note, ['strategy', 'domainTreeAction']),
           // The task looks the names up
           fileList: fileList.map(({ fileId }) => ({ fileId })),
-          ...(vsionModel && { vsionModel })
+          ...(visionModel && { visionModelConfigId: visionModel.id })
         };
       }
 
       // Without a key, people can still split files and leave the domain tree as it is
       const needsModel = taskType !== 'file-processing' || taskNote.domainTreeAction !== 'keep';
-      const model = needsModel ? taskModel(await loadModel({ ...person, modelConfigId })) : {};
+      const model = needsModel ? await loadModel({ ...person, modelConfigId }) : null;
 
       // 创建新任务
       const newTask = await db.task.create({
@@ -183,10 +183,11 @@ export const POST = withAuth(
           userId: user.id,
           taskType,
           status: 0, // 初始状态: 处理中
-          modelInfo: JSON.stringify(model),
+          modelConfigId: model?.id,
+          modelInfo: JSON.stringify(model ? modelNames(model) : {}),
           language: String(language || 'zh-CN'),
           detail: String(detail || ''),
-          totalCount: totalCount | 0, // always fits: the error of Prisma would show the key in the log
+          totalCount: totalCount | 0,
           note: note && taskNote ? JSON.stringify(taskNote) : '',
           completedCount: 0
         }
@@ -204,8 +205,7 @@ export const POST = withAuth(
       });
     } catch (error) {
       if (error instanceof HttpError) throw error;
-      // Not its text, which can show the key
-      console.error('Failed to create task:', error.code ?? error.name);
+      console.error('Failed to create task:', String(error));
       return NextResponse.json({ code: 500, error: 'Failed to create task' }, { status: 500 });
     }
   }

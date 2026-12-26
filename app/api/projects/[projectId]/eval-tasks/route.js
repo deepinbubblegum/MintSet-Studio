@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { processTask } from '@/lib/services/tasks';
-import { publicParsedTask, publicTask } from '@/lib/services/task-view';
+import { modelNames, publicParsedTask, publicTask } from '@/lib/services/task-view';
 import { loadModel } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 import { isSameModel } from '@/lib/util/model';
@@ -123,16 +123,7 @@ export const POST = withAuth(
       // Create one task per model
       const createdTasks = [];
 
-      for (const { id, modelId, modelName, providerId, providerName } of modelConfigs) {
-        // The id for lookup, the names for display
-        const modelInfo = {
-          id,
-          modelId,
-          modelName: modelName || modelId,
-          providerId,
-          providerName: providerName || providerId // Provider display name
-        };
-
+      for (const model of modelConfigs) {
         // Build task detail
         const taskDetail = {
           evalDatasetIds,
@@ -154,7 +145,8 @@ export const POST = withAuth(
             userId: user.id,
             taskType: 'model-evaluation',
             status: 0, // Processing
-            modelInfo: JSON.stringify(modelInfo),
+            modelConfigId: model.id,
+            modelInfo: JSON.stringify(modelNames(model)),
             language: String(language),
             detail: JSON.stringify(taskDetail),
             totalCount: evalDatasetIds.length,

@@ -37,7 +37,7 @@ before(async () => {
     assert.equal(origin, 'https://huggingface.co');
     const token = new Headers(headers).get('authorization');
     requests.push({ pathname, body, token, folders: fs.readdirSync(temp).length });
-    if (fails) return Response.json({ error: 'refused' }, { status: 403 });
+    if (fails) return Response.json({ error: `refused ${token}` }, { status: 403 });
     if (pathname.includes('/preupload/')) {
       const files = JSON.parse(body).files.map(({ path }) => ({ path, uploadMode: 'regular' }));
       return Response.json({ files });
@@ -96,9 +96,16 @@ test('another format is refused before anything is written or sent', async () =>
   assert.deepEqual([requests, fs.readdirSync(temp)], [[], []]);
 });
 
-test('the folder is removed when the upload fails', async () => {
+test('the folder is removed when the upload fails, and the token is not shown', async t => {
   fails = true;
-  assert.equal((await upload({ fileFormat: 'json' })).status, 500);
+  const logged = [];
+  t.mock.method(console, 'error', (...args) => logged.push(args.join(' ')));
+  const { status, json } = await upload({ fileFormat: 'json' });
+  assert.equal(status, 500);
+  for (const text of [json.error, logged.join()]) {
+    assert.match(text, /refused Bearer \*\*\*/);
+    assert.doesNotMatch(text, /hf_stored/);
+  }
   assert.equal(requests[0].folders, 1);
   assert.deepEqual(fs.readdirSync(temp), []);
 });

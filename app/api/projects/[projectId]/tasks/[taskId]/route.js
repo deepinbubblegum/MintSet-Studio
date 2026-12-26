@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db as prisma } from '@/lib/db/index';
 import { withAuth } from '@/lib/auth/guard';
+import { abortTasks, stopTasks } from '@/lib/services/task-context';
 import { publicTask } from '@/lib/services/task-view';
 
 // 获取任务详情
@@ -56,11 +57,13 @@ export const PATCH = withAuth(
       }
 
       const where = { id: params.taskId, projectId };
-      const { count } = await prisma.task.updateMany({
-        where: { ...where, status: 0 },
-        data: { status, note: 'Task was interrupted', endTime: new Date() }
+      const stopped = await prisma.$transaction(async tx => {
+        const ids = await stopTasks(tx, where);
+        await tx.task.updateMany({ where: { id: { in: ids } }, data: { note: 'Task was interrupted' } });
+        return ids;
       });
-      if (count === 0) {
+      abortTasks(stopped);
+      if (stopped.length === 0) {
         return NextResponse.json({ code: 400, error: 'Only running tasks can be stopped' }, { status: 400 });
       }
 
@@ -96,6 +99,7 @@ export const DELETE = withAuth(
           projectId
         }
       });
+      abortTasks([params.taskId]);
 
       return NextResponse.json({
         code: 0,
