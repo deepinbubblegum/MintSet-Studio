@@ -626,6 +626,7 @@ const ROWS = {
   [`GET ${P}/eval-tasks/[taskId]`]: { finds: true, request: taskRequest() },
   [`PUT ${P}/eval-tasks/[taskId]`]: {
     leaves: 3,
+    setup: ids => app.db.task.update({ where: { id: ids.task }, data: { status: 0 } }),
     request: taskRequest({ action: 'interrupt', status: 1, detail: 'Not here' }),
     saves: stopped
   },
@@ -1794,6 +1795,40 @@ describe('tasks', () => {
     ]);
   });
 
+  test('interrupting an evaluation leaves tasks that ended, and other tasks, as they are', async () => {
+    const interrupt = part => () =>
+      people.b.send('PUT', url(`${part}/${idsA.task}`), { json: { action: 'interrupt' } });
+    const update = data => app.db.task.update({ where: { id: idsA.task }, data });
+    for (const status of [1, 2, 3]) {
+      await update({ taskType: 'model-evaluation', status });
+      await refused([[400, interrupt('eval-tasks')]]);
+      await update({ taskType: 'blind-test' });
+      await refused([[400, interrupt('blind-test-tasks')]]);
+    }
+    await update({ taskType: 'blind-test', status: 0 });
+    await refused([[404, interrupt('eval-tasks')]]);
+    await update({ taskType: 'model-evaluation' });
+    await refused([[404, interrupt('blind-test-tasks')]]);
+  });
+
+  test('a missing file does not show where the server keeps its files', async () => {
+    const row = await app.db.uploadFiles.findUnique({ where: { id: idsA.file } });
+    await app.db.uploadFiles.create({ data: { ...row, id: 'missing', fileName: 'missing.pdf', fileExt: '.pdf' } });
+    const logged = app.output().length;
+    const task = await ended(
+      await start('file-processing', {
+        fileList: [{ fileId: 'missing' }],
+        strategy: 'default',
+        domainTreeAction: 'keep'
+      })
+    );
+    const folder = path.basename(app.dataDir);
+    assert.match(JSON.parse(task.detail).errorList[0], /^Processing file missing\.pdf failed: /);
+    assert.ok(!JSON.stringify(task).includes(folder), task.detail);
+    const log = app.output().slice(logged);
+    assert.ok(/Processing file missing\.pdf failed:.*ENOENT/.test(log) && log.includes(folder), log);
+  });
+
   test('distillation ends with a reason that people understand', async () => {
     const asked = app.ai.requests.length;
     const note = { topic: 't', levels: 1, tagsPerLevel: 1, questionsPerTag: 1, projectId: idsC.project };
@@ -1885,6 +1920,14 @@ describe('tasks', () => {
       // Older tasks do not say who started them
       await app.db.task.update({ where: { id: idsA.task }, data: { userId: null, status: 0 } });
       await refused([stream(a), stream(b), vote(a)].map(request => [403, request]));
+    });
+
+    test('that have ended ask the AI for nothing', async () => {
+      await openBlindTest(idsA);
+      for (const status of [1, 2, 3]) {
+        await app.db.task.update({ where: { id: idsA.task }, data: { status } });
+        await refused([[400, stream(people.a)]]);
+      }
     });
 
     test('never use a model of someone else that a task names', async () => {
@@ -1990,17 +2033,37 @@ test('tasks that were stored with ids of another project do not reach it after a
         projectId: idsC.project,
         taskType,
         status: 0,
-        modelInfo: JSON.stringify(model()),
+        modelInfo: JSON.stringify({ ...model(), projectId: idsA.project }),
         note: JSON.stringify({ projectId: idsA.project, ...note })
       }
     });
-  await add('questions', 'question-generation', { chunkIds: [idsA.chunk] });
+  await add('foreign', 'question-generation', { chunkIds: [idsA.chunk] });
   await add('files', 'file-processing', { fileList: [{ fileId: idsA.file, fileName: 'doc.md' }] });
+  await add('questions', 'question-generation', { chunkIds: [idsC.chunk] });
+  await add('answers', 'answer-generation', {});
+  // First the questions, then the same with labels
+  app.ai.reply = body => QUESTIONS[JSON.stringify(body).includes('What is it') ? 1 : 0];
   const before = await snapshot();
   await c.send('GET', `/api/projects/${idsC.project}/tasks`);
   await untilNoTask({ status: 0 });
   const after = await snapshot();
-  assert.deepEqual([after['Task questions'].status, after['Task files'].status], [1, 2]);
-  assert.deepEqual(Object.keys(changes(before, after)).sort(), ['Task files', 'Task questions']);
-  assert.equal(app.ai.requests.length, 0);
+  assert.deepEqual(
+    ['foreign', 'files', 'questions', 'answers'].map(id => after[`Task ${id}`].status),
+    [1, 2, 1, 1]
+  );
+  for (const text of [JSON.stringify(changes(before, after)), JSON.stringify(app.ai.requests)])
+    assert.ok(!text.includes(idsA.project), text);
+
+  // The use of the AI is written down for the project of the task, not for the one that its model names
+  const count = app.ai.requests.length;
+  assert.ok(count >= 2);
+  let logs = [];
+  for (let i = 0; i < 250 && logs.length < count; i++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    logs = await app.db.llmUsageLogs.findMany();
+  }
+  assert.deepEqual(
+    logs.map(({ projectId }) => projectId),
+    Array(count).fill(idsC.project)
+  );
 });

@@ -105,14 +105,22 @@ export const PUT = withAuth(
       const { action } = await request.json();
 
       if (action === 'interrupt') {
-        // Interrupt task
-        await db.task.update({
-          where: { id: params.taskId, projectId },
+        const where = { id: params.taskId, projectId, taskType: 'model-evaluation' };
+        if ((await db.task.count({ where })) === 0) {
+          return NextResponse.json({ code: 404, error: 'Task not found' }, { status: 404 });
+        }
+
+        // Interrupt task, unless it ended in the meantime
+        const { count } = await db.task.updateMany({
+          where: { ...where, status: 0 },
           data: {
             status: 3, // Interrupted
             endTime: new Date()
           }
         });
+        if (count === 0) {
+          return NextResponse.json({ code: 400, error: 'Only running tasks can be interrupted' }, { status: 400 });
+        }
 
         return NextResponse.json({
           code: 0,

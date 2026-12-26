@@ -36,6 +36,10 @@ export const POST = withAuth(
         );
       }
 
+      if (task.status !== 0) {
+        return NextResponse.json({ error: 'Task has ended' }, { status: 400 });
+      }
+
       // Parse task detail
       const detail = JSON.parse(task.detail || '{}');
       const modelInfo = JSON.parse(task.modelInfo || '{}');

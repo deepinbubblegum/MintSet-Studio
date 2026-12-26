@@ -22,9 +22,9 @@ const TASK_TYPES = [
   'multi-turn-generation'
 ];
 
-/** The settings of a model as a task keeps them. The use of a model is written down for its projectId. */
-const settingsOf = (model, projectId) => ({
-  ...pickFields(model, [
+/** The settings of a model as a task keeps them */
+const settingsOf = model =>
+  pickFields(model, [
     'id',
     'providerId',
     'providerName',
@@ -37,9 +37,7 @@ const settingsOf = (model, projectId) => ({
     'maxTokens',
     'topP',
     'topK'
-  ]),
-  projectId
-});
+  ]);
 
 function normalizeModelEndpoint(endpoint) {
   return String(endpoint || '')
@@ -181,11 +179,11 @@ export const POST = withAuth(
           ...pickFields(note, ['strategy', 'domainTreeAction']),
           // The task looks the names up
           fileList: fileList.map(({ fileId }) => ({ fileId })),
-          ...(vsionModel && { vsionModel: settingsOf(vsionModel, projectId) })
+          ...(vsionModel && { vsionModel: settingsOf(vsionModel) })
         };
       }
 
-      const model = modelInfo ? settingsOf(modelInfo, projectId) : {};
+      const model = modelInfo ? settingsOf(modelInfo) : {};
       if (model.endpoint) model.endpoint = normalizeModelEndpoint(model.endpoint);
 
       // 创建新任务
