@@ -913,8 +913,8 @@ describe('distillation', () => {
     await processTask(task.id);
     const { status, detail } = await row(task.id);
     assert.equal(status, 1, detail);
-    assert.equal(asked.length, 16);
-    assert.equal(new Set(asked.map(({ part }) => part)).size, 9);
+    assert.equal(asked.length, 15);
+    assert.equal(new Set(asked.map(({ part }) => part)).size, 8);
     for (const { part, secret, id, body } of asked) {
       assert.deepEqual([secret, id], ['the internal secret', task.id]);
       if (part.startsWith('POST')) assert.equal(JSON.parse(body).modelConfigId, 'm');
@@ -923,7 +923,7 @@ describe('distillation', () => {
   });
 
   test('ends at the first request that the app refuses with 409, and asks nothing more', async t => {
-    for (let refused = 1; refused <= 16; refused++) {
+    for (let refused = 1; refused <= 15; refused++) {
       const asked = await startApp(t, refused);
       const task = await start();
       await processTask(task.id);

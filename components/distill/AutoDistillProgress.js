@@ -34,8 +34,13 @@ export default function AutoDistillProgress({ open, onClose, progress = {} }) {
     }
   }, [displayLogs]);
 
+  const isFailed = progress.status === 2;
+  const isStopped = progress.status === 3;
+
   const getStageText = () => {
     const { stage } = progress;
+    if (isFailed) return t('tasks.status.failed');
+    if (isStopped) return t('tasks.status.aborted');
     switch (stage) {
       case 'level1':
         return t('distill.stageBuildingLevel1');
@@ -151,8 +156,19 @@ export default function AutoDistillProgress({ open, onClose, progress = {} }) {
               {t('distill.currentStage')}
             </Typography>
 
-            <Paper variant="outlined" sx={{ p: 2, bgcolor: 'primary.light', color: 'primary.contrastText' }}>
+            <Paper
+              variant="outlined"
+              role="status"
+              sx={
+                isFailed
+                  ? { p: 2, bgcolor: 'error.main', color: 'error.contrastText' }
+                  : isStopped
+                    ? { p: 2, bgcolor: 'warning.main', color: 'warning.contrastText' }
+                    : { p: 2, bgcolor: 'primary.light', color: 'primary.contrastText' }
+              }
+            >
               <Typography variant="h6">{getStageText()}</Typography>
+              {isFailed && progress.detail && <Typography variant="body2">{progress.detail}</Typography>}
             </Paper>
           </Box>
 

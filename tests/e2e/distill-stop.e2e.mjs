@@ -55,14 +55,15 @@ async function makeProject(name) {
 }
 
 /** Starts a distillation of two tags with one question each */
-async function distill(name, datasetType = 'single-turn') {
-  const { projectId, modelConfigId } = await makeProject(name);
+async function distill(name, datasetType = 'single-turn', project) {
+  project ??= await makeProject(name);
+  const { projectId, modelConfigId } = project;
   const note = { topic: 'Colours', levels: 1, tagsPerLevel: 2, questionsPerTag: 1, datasetType, estimatedQuestions: 2 };
   const { status, text, json } = await people[name].send('POST', `/api/projects/${projectId}/tasks`, {
     json: { taskType: 'data-distillation', modelConfigId, language: 'en', note }
   });
   assert.equal(status, 200, text);
-  return { projectId, id: json.data.id };
+  return { ...project, id: json.data.id };
 }
 
 const rowOf = ({ id }) => app.db.task.findUnique({ where: { id } });
@@ -97,6 +98,30 @@ describe('a distillation that nobody stops', () => {
       for (const { body } of app.ai.requests) seen[stageOf(body)] = (seen[stageOf(body)] ?? 0) + 1;
       assert.deepEqual(seen, stages);
     });
+});
+
+test('a second run asks only for the conversations that a stop left out', async () => {
+  app.ai.requests.length = 0;
+  const conversations = () => app.ai.requests.filter(({ body }) => stageOf(body) === 'conversation').length;
+  const { promise: gate, resolve: release } = Promise.withResolvers();
+  // Of two conversations with three requests each, only one comes to its end
+  app.ai.reply = async body => {
+    if (stageOf(body) === 'conversation' && JSON.stringify(body).includes('What is Blue?')) await gate;
+    return REPLIES[stageOf(body)](body);
+  };
+  const first = await distill('b', 'multi-turn');
+  for (let i = 0; i < 600 && (await saved(first))[3] < 1; i++) await sleep(25);
+  const url = `/api/projects/${first.projectId}/tasks/${first.id}`;
+  assert.equal((await people.b.send('PATCH', url, { json: { status: 3 } })).status, 200);
+  release();
+  assert.deepEqual(await saved(first), [2, 2, 0, 1]);
+
+  for (const count of [3, 0]) {
+    app.ai.requests.length = 0;
+    assert.equal((await ended(await distill('b', 'multi-turn', first))).status, 1);
+    assert.deepEqual([app.ai.requests.length, conversations()], [count, count]);
+    assert.deepEqual(await saved(first), [2, 2, 0, 2]);
+  }
 });
 
 describe('a distillation that is stopped', () => {

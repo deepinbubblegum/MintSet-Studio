@@ -65,6 +65,8 @@ export default function DistillPage() {
           setDistillProgress(prev => ({ ...prev, logs: [...prev.logs, task.detail] }));
         }
         if (task.status !== 0) {
+          // 任务停止后 note 可能仍是进度 JSON，所以结果以 status 为准
+          setDistillProgress(prev => ({ ...prev, status: task.status, detail: task.detail }));
           setAutoDistillTaskId(null);
           fetchTags();
           fetchDistillStats();
