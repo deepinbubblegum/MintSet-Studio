@@ -232,7 +232,8 @@ describe('an app with accounts', () => {
     // No method and no spelling gives it away
     for (const method of ['GET', 'HEAD', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'PROPFIND', 'POST'])
       for (const url of ['/api/internal/auth-check', '/api/internal/auth%2Dcheck', '/api/%69nternal/auth-check'])
-        assert.equal((await admin.send(method, url)).status, 404, `${method} ${url}`);
+        for (const client of [app, admin])
+          assert.equal((await client.send(method, url)).status, 404, `${method} ${url}`);
     // A secret alone opens nothing else
     assert.equal((await app.send('GET', '/api/projects', { headers: { 'x-internal-secret': 'x' } })).status, 401);
   });
@@ -522,6 +523,7 @@ test('started without the launcher, the app refuses everything', async () => {
 
     // This header skips middleware when no launcher removes it, so the handlers must refuse by themselves
     const headers = { ...secret, 'x-prerender-revalidate': previewId };
+    assert.notEqual((await send(next.baseUrl, 'GET', '/login', { headers })).status, 503, 'middleware is skipped');
     for (const [method, url] of [
       ['GET', '/api/auth/me'],
       ['POST', '/api/auth/login'],
