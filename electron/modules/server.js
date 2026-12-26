@@ -38,8 +38,15 @@ function formatLogArg(arg) {
   return String(arg);
 }
 
+/**
+ * The text for the log file, without this run's secrets: Electron itself prints the whole address,
+ * setup token included, when a page fails to load.
+ */
 function formatLogMessage(args) {
-  return args.map(formatLogArg).join(' ');
+  const { SETUP_TOKEN, INTERNAL_AUTH_SECRET } = process.env;
+  return [SETUP_TOKEN, INTERNAL_AUTH_SECRET]
+    .filter(Boolean)
+    .reduce((text, secret) => text.replaceAll(secret, '[hidden]'), args.map(formatLogArg).join(' '));
 }
 
 /**

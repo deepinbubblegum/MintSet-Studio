@@ -85,7 +85,7 @@ function createWindow(isDev, port) {
 function loadAppUrl(appUrl) {
   // No address: the app could not start, and is closing
   if (mainWindow && appUrl) {
-    // Not the error's message, which repeats the address: that may hold the setup token
+    // Electron prints a failure with the whole address, so server.js keeps the setup token out of the log file
     mainWindow.loadURL(appUrl).catch(error => console.error('Could not open the app:', error.code));
   }
 }

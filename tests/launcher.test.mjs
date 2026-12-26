@@ -380,6 +380,31 @@ test('Electron hands the setup token to the window and keeps it out of the log',
   assert.equal(await startNextServer(port, app), `http://localhost:${port}`);
 });
 
+test('secrets that reach the console in Electron stay out of its log file', async t => {
+  const app = electronApp(t);
+  for (const name of ['log', 'error']) t.mock.method(console, name, () => {});
+  await startNextServer(await otherProgram(easyDataset), app);
+  const token = 'a1'.repeat(32);
+  const secret = 'b2'.repeat(32);
+  for (const [name, write] of Object.entries({ log: console.log, error: console.error })) {
+    Object.assign(process.env, { SETUP_TOKEN: token, INTERNAL_AUTH_SECRET: secret });
+    write(`${name} text http://localhost:1717/setup#token=${token} failed, again ${token}`);
+    write(new Error(`${name} error ${token}`, { cause: new Error(`cause ${secret}`) }));
+    write(`${name} object`, { headers: { 'x-internal-secret': secret } });
+    process.env.SETUP_TOKEN = '';
+    delete process.env.INTERNAL_AUTH_SECRET;
+    write(`${name} undefined stays as it is`);
+  }
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const logs = app.logs().join();
+  assert.ok(!logs.includes(token) && !logs.includes(secret), logs);
+  for (const name of ['log', 'error']) {
+    for (const text of [`${name} text http://localhost:1717/setup#token=`, `Error: ${name} error `, `${name} object`])
+      assert.ok(logs.includes(text), text);
+    assert.match(logs, new RegExp(`\\] ${name} undefined stays as it is\\n`));
+  }
+});
+
 test('ADMIN_USERNAME and ADMIN_PASSWORD create the first admin, and are ignored once an account exists', async t => {
   const log = t.mock.method(console, 'log', () => {});
   const answers = { '/api/internal/auth-check': setup, '/api/auth/setup': [201, {}] };
