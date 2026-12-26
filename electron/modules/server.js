@@ -2,7 +2,7 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const { dialog } = require('electron');
-const { startServer } = require('./launcher.cjs');
+const { closeServer, listen, startServer } = require('./launcher.cjs');
 
 function formatError(error) {
   const parts = [];
@@ -47,18 +47,15 @@ function formatLogMessage(args) {
  * @param {number} port 端口号
  * @returns {Promise<boolean>} 端口是否被占用
  */
-function checkPort(port) {
-  return new Promise(resolve => {
-    const server = http.createServer();
-    server.once('error', () => {
-      resolve(true); // 端口被占用
-    });
-    server.once('listening', () => {
-      server.close();
-      resolve(false); // 端口未被占用
-    });
-    server.listen(port);
-  });
+async function checkPort(port) {
+  const server = http.createServer();
+  try {
+    await listen(server, port);
+  } catch (error) {
+    return true; // 端口被占用
+  }
+  closeServer(server);
+  return false; // 端口未被占用
 }
 
 /**

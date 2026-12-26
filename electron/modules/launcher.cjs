@@ -1,7 +1,7 @@
 const { randomBytes } = require('crypto');
 const { once } = require('events');
 const http = require('http');
-const { isIP } = require('net');
+const net = require('net');
 const path = require('path');
 
 /**
@@ -29,9 +29,63 @@ function stampRequest(req) {
   const proto = trusted && lastValue(req.headers['x-forwarded-proto'])?.toLowerCase();
 
   // The socket has no address once the client is gone
-  req.headers['x-client-ip'] = isIP(ip) ? ip : (plainIp(req.socket.remoteAddress) ?? '');
+  req.headers['x-client-ip'] = net.isIP(ip) ? ip : (plainIp(req.socket.remoteAddress) ?? '');
   // This server only speaks plain HTTP
   req.headers['x-client-proto'] = proto === 'https' ? 'https' : 'http';
+}
+
+/**
+ * Whether 127.0.0.1 leads to this very server. Windows lets another program hold that address
+ * while this one listens on the same port, and the app sends its internal secret there.
+ */
+function ownsLoopback(server) {
+  return new Promise(resolve => {
+    const acceptedPorts = new Set();
+    const probe = net.connect(server.address().port, '127.0.0.1');
+    const finish = owned => {
+      clearTimeout(timer);
+      server.off('connection', onConnection);
+      probe.destroy();
+      resolve(owned);
+    };
+    // Only the server that accepted the probe sees its local port, so nothing has to be sent
+    const check = () => {
+      if (acceptedPorts.has(probe.localPort)) finish(true);
+    };
+    const onConnection = socket => {
+      if (plainIp(socket.remoteAddress) === '127.0.0.1') acceptedPorts.add(socket.remotePort);
+      check();
+    };
+    const timer = setTimeout(finish, 2000, false);
+    server.on('connection', onConnection);
+    probe.on('connect', check);
+    probe.on('error', () => finish(false));
+  });
+}
+
+function closeServer(server) {
+  server.close();
+  server.closeAllConnections();
+}
+
+/**
+ * Listens on the port and makes sure that 127.0.0.1 belongs to this server too.
+ * @param {http.Server} server
+ * @param {number} port
+ * @param {string} [hostname] All interfaces without it
+ */
+async function listen(server, port, hostname) {
+  server.listen(port, hostname);
+  await once(server, 'listening');
+  if (await ownsLoopback(server)) return;
+  const address = `127.0.0.1:${server.address().port}`;
+  closeServer(server);
+  throw Object.assign(new Error(`Port in use: ${address} does not lead to this server`), { code: 'EADDRINUSE' });
+}
+
+// The stack only: other fields of an error may hold request headers
+function logFailure(req, error) {
+  console.error(`Failed to handle ${req.method} ${req.url}: ${error?.stack ?? error}`);
 }
 
 /**
@@ -40,49 +94,65 @@ function stampRequest(req) {
  * @returns {Promise<http.Server>}
  */
 async function startServer({ dev, port, hostname, dir = path.join(__dirname, '../..') }) {
-  // Listen first: on a busy port, loading Next would already have cleared the running app's .next
-  const server = http.createServer().listen(port, hostname);
-  await once(server, 'listening');
-  // Port 0 means any free port
-  port = server.address().port;
+  const server = http.createServer();
+  let app;
+  let handle;
+  let settle;
+  const ready = new Promise((resolve, reject) => (settle = { resolve, reject }));
+  // The caller gets this error from startServer
+  ready.catch(() => {});
 
-  prepareEnv({ port });
-  process.env.NODE_ENV = dev ? 'development' : 'production';
-  // As `next start` does; without it Next builds its own address from the caller's Host header
-  process.env.__NEXT_PRIVATE_ORIGIN = `http://localhost:${port}`;
+  // Callers that arrive before Next is ready wait for it
+  server.on('request', async (req, res) => {
+    stampRequest(req);
+    try {
+      await ready;
+      await handle(req, res);
+    } catch (error) {
+      logFailure(req, error);
+      if (res.headersSent) return res.destroy();
+      res.statusCode = 500;
+      res.end('Internal Server Error');
+    }
+  });
+  server.on('upgrade', async (req, socket, head) => {
+    stampRequest(req);
+    // Node leaves an upgraded socket without an error listener
+    socket.on('error', () => {});
+    try {
+      await ready;
+      await app.upgradeHandler(req, socket, head);
+    } catch (error) {
+      logFailure(req, error);
+      socket.destroy();
+    }
+  });
 
   try {
-    const app = require('next')({ dev, dir, port, hostname });
+    // Listen first: on a busy port, loading Next would already have cleared the running app's .next
+    await listen(server, port, hostname);
+    // Port 0 means any free port
+    port = server.address().port;
+
+    prepareEnv({ port });
+    process.env.NODE_ENV = dev ? 'development' : 'production';
+    // As `next start` does; without it Next builds its own address from the caller's Host header
+    process.env.__NEXT_PRIVATE_ORIGIN = `http://localhost:${port}`;
+
+    app = require('next')({ dev, dir, port, hostname });
     // Next would add its own upgrade listener on the first request and handle each socket twice
     app.didWebSocketSetup = true;
-    const handle = app.getRequestHandler();
-    const ready = app.prepare();
-
-    // Callers that arrive before Next is ready wait for it
-    server.on('request', (req, res) => {
-      stampRequest(req);
-      ready.then(
-        () => handle(req, res),
-        () => res.destroy()
-      );
-    });
-    server.on('upgrade', (req, socket, head) => {
-      stampRequest(req);
-      // Node leaves an upgraded socket without an error listener
-      socket.on('error', () => {});
-      ready.then(
-        () => app.upgradeHandler(req, socket, head),
-        () => socket.destroy()
-      );
-    });
-
-    await ready;
+    handle = app.getRequestHandler();
+    await app.prepare();
+    // Not a public method: a Next upgrade may rename it
+    if (typeof app.upgradeHandler !== 'function') throw new Error('This Next version has no upgradeHandler');
+    settle.resolve();
   } catch (error) {
-    server.close();
-    server.closeAllConnections();
+    settle.reject(error);
+    closeServer(server);
     throw error;
   }
   return server;
 }
 
-module.exports = { prepareEnv, stampRequest, startServer };
+module.exports = { closeServer, listen, prepareEnv, stampRequest, startServer };

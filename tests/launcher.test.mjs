@@ -23,6 +23,11 @@ afterEach(() => {
   }
 });
 
+// electron/modules/server.js only needs `dialog`, and the package may have no binary here
+const electronPath = require.resolve('electron');
+require.cache[electronPath] = { id: electronPath, filename: electronPath, loaded: true, exports: {} };
+const { checkPort } = require('../electron/modules/server.js');
+
 const track = item => {
   open.push(item);
   return item;
@@ -159,7 +164,7 @@ test('startServer holds and stamps requests and upgrades until Next is ready', a
 });
 
 test('startServer tells Next which port was picked for port 0', async () => {
-  const seen = fakeNext({ prepare: async () => {}, getRequestHandler: () => () => {} });
+  const seen = fakeNext({ prepare: async () => {}, getRequestHandler: () => () => {}, upgradeHandler: () => {} });
   const { port } = track(await startServer({ dev: false, port: 0 })).address();
   assert.notEqual(port, 0);
   assert.equal(seen.env.PORT, String(port));
@@ -174,6 +179,57 @@ test('startServer rejects on a busy or invalid port without loading Next', async
   await assert.rejects(startServer({ dev: false, port: busy.address().port }), { code: 'EADDRINUSE' });
   await assert.rejects(startServer({ dev: false, port: NaN }), { code: 'ERR_SOCKET_BAD_PORT' });
   assert.deepEqual(seen, {});
+});
+
+for (const address of ['127.0.0.1', '0.0.0.0'])
+  test(`startServer refuses a port that another program holds on ${address}`, async () => {
+    const seen = fakeNext({});
+    const holder = track(http.createServer((req, res) => res.end('holder')));
+    holder.listen(0, address);
+    await once(holder, 'listening');
+    const { port } = holder.address();
+    await assert.rejects(startServer({ dev: false, port }), { code: 'EADDRINUSE' });
+    assert.equal(await checkPort(port), true);
+    assert.deepEqual(seen, {});
+    assert.equal(await (await fetch(`http://127.0.0.1:${port}/`)).text(), 'holder');
+  });
+
+test('checkPort leaves a free port free', async () => {
+  const port = await freePort();
+  assert.equal(await checkPort(port), false);
+  assert.equal(await checkPort(port), false);
+});
+
+test('startServer rejects when Next has no upgrade handler', async () => {
+  fakeNext({ prepare: async () => {}, getRequestHandler: () => () => {} });
+  await assert.rejects(startServer({ dev: false, port: 0 }), /upgradeHandler/);
+});
+
+test('a failing handler ends the request and is logged without headers', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  fakeNext({
+    prepare: async () => {},
+    getRequestHandler: () => async (req, res) => {
+      if (req.url === '/started') {
+        res.write('part');
+        // Let the first part reach the client
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw Object.assign(new Error('boom'), { headers: req.headers });
+    },
+    upgradeHandler: async () => {
+      throw new Error('boom');
+    }
+  });
+  const { port } = track(await startServer({ dev: false, port: 0 })).address();
+  const url = `http://127.0.0.1:${port}`;
+  assert.equal((await fetch(url, { headers: { cookie: 'private' } })).status, 500);
+  await assert.rejects(fetch(`${url}/started`).then(res => res.text()));
+  const socket = send(port, ['Connection: Upgrade', 'Upgrade: websocket', 'Cookie: private']);
+  await once(socket, 'close');
+  const output = log.mock.calls.map(call => call.arguments.join(' ')).join();
+  assert.equal(output.match(/Error: boom/g).length, 3);
+  assert.doesNotMatch(output, /private/);
 });
 
 test('startServer frees the port when Next cannot start', async () => {
