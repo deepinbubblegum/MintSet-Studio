@@ -13,6 +13,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-stop-'));
 process.env.DATABASE_URL = `file:${path.join(dir, 'test.sqlite').replaceAll('\\', '/')}`;
 execSync('npx prisma db push --skip-generate', { stdio: 'pipe' });
 process.chdir(dir);
+// Loading the recovery starts it, and it would take the tasks of the first tests
+process.env.INITED = 'true';
 
 const { db } = await import('@/lib/db/index');
 const { default: LLMClient } = await import('@/lib/llm/core/index');
@@ -149,6 +151,19 @@ describe('the check', () => {
     await assert.rejects(running, TaskStoppedError);
     assert.equal(ai.requests.length, 1);
     assert.equal(await statusOf(task.id), 3);
+  });
+
+  test('a task that runs already is not started again, and can still be stopped', async () => {
+    const task = await makeTask();
+    ai.hold();
+    const rejected = assert.rejects(runTask(task, askAll), TaskStoppedError);
+    await ai.waitFor(2);
+    // As the recovery does with a task that is made while the app starts
+    await processTask(task.id);
+    assert.deepEqual([await statusOf(task.id), ai.requests.length], [0, 2]);
+    await stop(task.id);
+    await rejected;
+    await ai.closed(2);
   });
 
   test('a stream that is read inside processInParallel ends with the task', async () => {
