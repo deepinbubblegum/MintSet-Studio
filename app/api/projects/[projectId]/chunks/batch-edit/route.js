@@ -69,18 +69,8 @@ export const POST = withAuth(
         };
       });
 
-      async function processBatches(items, batchSize, processFn) {
-        const results = [];
-        for (let i = 0; i < items.length; i += batchSize) {
-          const batch = items.slice(i, i + batchSize);
-          const batchResults = await Promise.all(batch.map(processFn));
-          results.push(...batchResults);
-        }
-        return results;
-      }
-
-      const BATCH_SIZE = 50; // 每批处理 50 个
-      await processBatches(updates, BATCH_SIZE, update => prisma.chunks.update(update));
+      // All or none: after a failure people try again, which would add the text twice
+      await prisma.$transaction(updates.map(update => prisma.chunks.update(update)));
 
       // 记录操作日志（可选）
       console.log(`Successfully updated ${chunksToUpdate.length} chunks`);

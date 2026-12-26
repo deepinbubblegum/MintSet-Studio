@@ -38,8 +38,8 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       throw new Error('PDF 转换失败，未生成图片');
     }
 
-    const { count, images, skipped } = await importImagesFromDirectories(projectId, [workDir]);
-    return NextResponse.json({ success: true, count, images, skipped, pdfName: pdfFile.name });
+    const { count, images, skipped, failed } = await importImagesFromDirectories(projectId, [workDir]);
+    return NextResponse.json({ success: true, count, images, skipped, failed, pdfName: pdfFile.name });
   } catch (error) {
     console.error('Failed to convert PDF:', error);
     if (error instanceof HttpError) throw error;

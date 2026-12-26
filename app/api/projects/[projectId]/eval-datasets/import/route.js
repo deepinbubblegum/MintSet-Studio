@@ -186,24 +186,17 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       };
     });
 
-    // Batch insert
-    const batchSize = 100;
-    let insertedCount = 0;
-
-    for (let i = 0; i < evalDatasets.length; i += batchSize) {
-      const batch = evalDatasets.slice(i, i + batchSize);
-      await db.evalDatasets.createMany({ data: batch });
-      insertedCount += batch.length;
-    }
+    // In one go: after a failure people import the file again
+    const { count } = await db.evalDatasets.createMany({ data: evalDatasets });
 
     return NextResponse.json({
       code: 0,
       data: {
-        total: insertedCount,
+        total: count,
         questionType,
         tags
       },
-      message: `Successfully imported ${insertedCount} evaluation items`
+      message: `Successfully imported ${count} evaluation items`
     });
   } catch (error) {
     console.error('[Import] Import failed:', error);

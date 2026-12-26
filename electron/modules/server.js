@@ -112,25 +112,14 @@ async function startNextServer(port, app) {
   const logFile = path.join(logDir, `nextjs-${new Date().toISOString().replace(/:/g, '-')}.log`);
   const logStream = fs.createWriteStream(logFile, { flags: 'a' });
 
-  // 重定向 console.log 和 console.error
-  const originalConsoleLog = console.log;
-  const originalConsoleError = console.error;
-
-  console.log = function () {
-    const args = Array.from(arguments);
-    const logMessage = formatLogMessage(args);
-
-    logStream.write(`[${new Date().toISOString()}] [LOG] ${logMessage}\n`);
-    originalConsoleLog.apply(console, args);
-  };
-
-  console.error = function () {
-    const args = Array.from(arguments);
-    const logMessage = formatLogMessage(args);
-
-    logStream.write(`[${new Date().toISOString()}] [ERROR] ${logMessage}\n`);
-    originalConsoleError.apply(console, args);
-  };
+  // 重定向控制台输出
+  for (const level of ['log', 'info', 'warn', 'error']) {
+    const original = console[level];
+    console[level] = (...args) => {
+      logStream.write(`[${new Date().toISOString()}] [${level.toUpperCase()}] ${formatLogMessage(args)}\n`);
+      original.apply(console, args);
+    };
+  }
 
   // 检查端口是否被占用
   const isPortBusy = await checkPort(port);

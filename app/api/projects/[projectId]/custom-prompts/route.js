@@ -1,11 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  getCustomPrompts,
-  saveCustomPrompt,
-  deleteCustomPrompt,
-  batchSaveCustomPrompts,
-  getPromptTemplates
-} from '@/lib/db/custom-prompts';
+import { getCustomPrompts, saveCustomPrompt, deleteCustomPrompt, getPromptTemplates } from '@/lib/db/custom-prompts';
 import { withAuth } from '@/lib/auth/guard';
 
 // 获取项目的自定义提示词
@@ -44,16 +38,6 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
 
-    // 批量保存
-    if (body.prompts && Array.isArray(body.prompts)) {
-      const results = await batchSaveCustomPrompts(projectId, body.prompts);
-      return NextResponse.json({
-        success: true,
-        results
-      });
-    }
-
-    // 单个保存
     const { promptType, promptKey, language, content } = body;
     if (!promptType || !promptKey || !language || content === undefined) {
       return NextResponse.json(

@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import {
   getEvalQuestionsWithPagination,
   getEvalQuestionsStats,
-  deleteEvalQuestion,
   createEvalQuestion,
   createManyEvalQuestions
 } from '@/lib/db/evalDatasets';
+import { db } from '@/lib/db/index';
+import { checkEvalQuestion } from '@/lib/util/eval-question';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -76,18 +77,9 @@ export const DELETE = withAuth(
         return NextResponse.json({ error: 'Invalid request: ids array is required' }, { status: 400 });
       }
 
-      const results = await Promise.all(
-        ids.map(id => deleteEvalQuestion(id).catch(err => ({ error: err.message, id })))
-      );
-      const deleted = results.filter(r => !r.error).length;
-      const failed = results.filter(r => r.error).length;
+      const { count } = await db.evalDatasets.deleteMany({ where: { projectId: params.projectId, id: { in: ids } } });
 
-      return NextResponse.json({
-        success: true,
-        deleted,
-        failed,
-        message: `Successfully deleted ${deleted} items${failed > 0 ? `, ${failed} failed` : ''}`
-      });
+      return NextResponse.json({ success: true, deleted: count });
     } catch (error) {
       console.error('Failed to delete eval datasets:', error);
       return NextResponse.json({ error: error.message || 'Failed to delete eval datasets' }, { status: 500 });
@@ -113,9 +105,13 @@ export const POST = withAuth(
           return NextResponse.json({ success: true, count: 0 });
         }
 
-        // Validate items
-        const validItems = items
-          .map(item => {
+        const errors = items.flatMap((item, i) =>
+          checkEvalQuestion(item, item.questionType || 'open_ended').map(error => `Item ${i + 1}: ${error}`)
+        );
+        if (errors.length > 0) return NextResponse.json({ error: errors.slice(0, 10).join('\n') }, { status: 400 });
+
+        const result = await createManyEvalQuestions(
+          items.map(item => {
             // 确保标签格式正确: 数组转为逗号分隔字符串
             let tagsStr = item.tags || '';
             if (Array.isArray(tagsStr)) {
@@ -137,22 +133,15 @@ export const POST = withAuth(
                 : ''
             };
           })
-          .filter(item => item.question && item.correctAnswer);
-
-        if (validItems.length === 0) {
-          return NextResponse.json({ error: 'No valid items to create' }, { status: 400 });
-        }
-
-        const result = await createManyEvalQuestions(validItems);
+        );
         return NextResponse.json({ success: true, count: result.length });
       }
 
       // Handle single creation
       const { question, correctAnswer, questionType = 'open_ended', tags, note, chunkId, options } = body;
 
-      if (!question || !correctAnswer) {
-        return NextResponse.json({ error: 'Question and Correct Answer are required' }, { status: 400 });
-      }
+      const errors = checkEvalQuestion({ question, options, correctAnswer }, questionType);
+      if (errors.length > 0) return NextResponse.json({ error: errors.join('\n') }, { status: 400 });
 
       // 确保标签格式正确: 数组转为逗号分隔字符串
       let tagsStr = tags || '';

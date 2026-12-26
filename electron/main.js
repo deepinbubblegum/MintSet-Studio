@@ -1,5 +1,5 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron');
-const { setupLogging, setupIpcLogging } = require('./modules/logger');
+const { app, BrowserWindow, dialog } = require('electron');
+const { setupLogging } = require('./modules/logger');
 const { createWindow, loadAppUrl, openDevTools, getMainWindow } = require('./modules/window-manager');
 const { createMenu } = require('./modules/menu');
 const { attachToServer, startNextServer } = require('./modules/server');
@@ -21,7 +21,6 @@ app.whenReady().then(async () => {
 
     // 设置 IPC 处理程序
     setupIpcHandlers(app, isDev);
-    setupIpcLogging(ipcMain, app, isDev);
 
     // 初始化数据库
     await initializeDatabase(app);

@@ -33,32 +33,6 @@ function setupLogging(app) {
 }
 
 /**
- * 设置 IPC 日志处理程序
- * @param {Object} ipcMain IPC 主进程对象
- * @param {Object} app Electron app 对象
- * @param {boolean} isDev 是否为开发环境
- */
-function setupIpcLogging(ipcMain, app, isDev) {
-  ipcMain.on('log', (event, { level, message }) => {
-    const timestamp = new Date().toISOString();
-    const logEntry = `[${timestamp}] [${level.toUpperCase()}] ${message}\n`;
-
-    // 只在客户端环境下写入文件
-    if (!isDev || true) {
-      const logsDir = path.join(app.getPath('userData'), 'logs');
-      if (!fs.existsSync(logsDir)) {
-        fs.mkdirSync(logsDir, { recursive: true });
-      }
-      const logFile = path.join(logsDir, `${new Date().toISOString().split('T')[0]}.log`);
-      fs.appendFileSync(logFile, logEntry);
-    }
-
-    // 同时输出到控制台
-    console[level](message);
-  });
-}
-
-/**
  * 清理日志文件
  * @param {Object} app Electron app 对象
  * @returns {Promise<void>}
@@ -79,6 +53,5 @@ async function clearLogs(app) {
 
 module.exports = {
   setupLogging,
-  setupIpcLogging,
   clearLogs
 };

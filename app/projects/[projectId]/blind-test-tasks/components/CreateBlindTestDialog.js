@@ -167,27 +167,21 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
       setSubmitting(true);
       setError('');
 
-      // 获取题目ID列表
-      const params = new URLSearchParams();
-      questionTypes.forEach(t => params.append('questionTypes', t));
-      selectedTags.forEach(t => params.append('tags', t));
-
-      const pageSize = questionCount > 0 ? questionCount : filteredCount;
-      params.append('pageSize', pageSize.toString());
-
-      const response = await fetch(`/api/projects/${projectId}/eval-datasets?${params.toString()}`);
+      const response = await fetch(`/api/projects/${projectId}/eval-datasets/sample`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questionTypes, tags: selectedTags, limit: questionCount })
+      });
       const result = await response.json();
-
-      if (!result.items || result.items.length === 0) {
-        setError(t('blindTest.errorNoQuestions', '没有符合条件的题目'));
+      if (!response.ok) {
+        setError(result.error || t('tasks.createFailed'));
         return;
       }
 
-      // 随机选择题目（如果指定了数量）
-      let selectedIds = result.items.map(item => item.id);
-      if (questionCount > 0 && questionCount < selectedIds.length) {
-        // 随机抽取
-        selectedIds = selectedIds.sort(() => Math.random() - 0.5).slice(0, questionCount);
+      const selectedIds = result.data.ids;
+      if (selectedIds.length === 0) {
+        setError(t('blindTest.errorNoQuestions', '没有符合条件的题目'));
+        return;
       }
 
       // 创建任务

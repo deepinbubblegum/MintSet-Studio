@@ -22,8 +22,6 @@ import { request } from '@/lib/util/request';
  * @param {Function} props.onEdit - Edit callback
  * @param {Function} props.onGenerateQuestions - Generate questions callback
  * @param {Function} props.onDataCleaning - Data cleaning callback
- * @param {string} props.questionFilter - Question filter
- * @param {Function} props.onQuestionFilterChange - Question filter change callback
  * @param {Object} props.selectedModel - 閫変腑鐨勬ā鍨嬩俊鎭?
  */
 export default function ChunkList({
@@ -35,8 +33,6 @@ export default function ChunkList({
   onGenerateEvalQuestions,
   onDataCleaning,
   loading = false,
-  questionFilter,
-  setQuestionFilter,
   selectedModel,
   onChunksUpdate
 }) {
@@ -353,8 +349,6 @@ export default function ChunkList({
         onBatchGenerateQuestions={handleBatchGenerateQuestions}
         onBatchEditChunks={handleOpenBatchEdit}
         onBatchDeleteChunks={handleOpenBatchDelete}
-        questionFilter={questionFilter}
-        setQuestionFilter={event => setQuestionFilter(event.target.value)}
         chunks={chunks}
         selectedModel={selectedModel}
         onFilterChange={handleFilterChange}

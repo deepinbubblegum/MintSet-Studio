@@ -111,7 +111,7 @@ test('deleting a project removes its own folder and nothing else', async () => {
   // Such ids could be saved before the fields of a project were limited
   for (const id of ['../outside', 'x/../Victim_1', 'x/..', '.', './', '..', '..\\outside', '', outside]) {
     await add(id);
-    assert.equal(await deleteProject(id), false, id);
+    await assert.rejects(deleteProject(id), /Invalid project ID/, id);
     assert.ok(await db.projects.findUnique({ where: { id } }), id);
     for (const folder of folders) assert.ok(fs.existsSync(folder), `${id} removed ${folder}`);
   }

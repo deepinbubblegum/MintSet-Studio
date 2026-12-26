@@ -1213,6 +1213,7 @@
     "selectedDirectories": "Directory selezionate",
     "selectAtLeastOne": "Seleziona almeno una directory",
     "importSkipped": "{{count}} immagini ignorate, perché il progetto contiene già altre immagini con questi nomi: {{names}}",
+    "importUnreadable": "Impossibile importare {{count}} immagini, perché i loro file non sono leggibili: {{names}}",
     "importSuccess": "Placeholder0} immagine importata correttamente",
     "importFailed": "Importazione non riuscita",
     "startImport": "Avvia l'importazione",

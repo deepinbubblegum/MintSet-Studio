@@ -3,6 +3,7 @@ import { getDatasetsById } from '@/lib/db/datasets';
 import LLMClient from '@/lib/llm/core/index';
 import { getEvalQuestionPrompt } from '@/lib/llm/prompts/evalQuestion';
 import { extractJsonFromLLMOutput } from '@/lib/llm/common/util';
+import { tidyEvalAnswer } from '@/lib/util/eval-question';
 import { withAuth } from '@/lib/auth/guard';
 
 export const POST = withAuth(
@@ -39,7 +40,10 @@ export const POST = withAuth(
         throw new Error('Failed to parse LLM output or output is not an array');
       }
 
-      return NextResponse.json({ success: true, data: result });
+      const data = result
+        .filter(item => typeof item?.question === 'string')
+        .map(item => ({ ...item, correctAnswer: tidyEvalAnswer(item, questionType) }));
+      return NextResponse.json({ success: true, data });
     } catch (error) {
       console.error('Generate eval variant failed:', error);
       return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });

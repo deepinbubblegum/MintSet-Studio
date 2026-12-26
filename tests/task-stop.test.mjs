@@ -353,7 +353,12 @@ const TYPES = {
   'data-cleaning': { replies: ['clean'] },
   'dataset-evaluation': { replies: ['{"score":4,"evaluation":"fine"}'] },
   'multi-turn-generation': { replies: ['{"content":"c"}', '{"question":"q"}', '{"content":"c"}'] },
-  'eval-generation': { replies: Array(2).fill('[{"question":"q","correctAnswer":"a"}]') },
+  // The type is chosen at random, and one of these fits every type
+  'eval-generation': {
+    replies: Array(2).fill(
+      '[{"question":"q","options":["x","y"],"correctAnswer":"A"},{"question":"q","correctAnswer":"✅"}]'
+    )
+  },
   'image-question-generation': { replies: ['["What?"]'] },
   'image-dataset-generation': { replies: ['answer'] },
   'file-processing': {

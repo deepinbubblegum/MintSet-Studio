@@ -174,6 +174,11 @@ export default function useEvalDatasets(projectId) {
     setSelectedIds(prev => (prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]));
   }, []);
 
+  // Nobody should delete rows that are no longer on the screen
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [page, pageSize, questionType, debouncedKeyword, chunkId, tags]);
+
   const toggleSelectAll = useCallback(() => {
     if (selectedIds.length === data.items.length) {
       setSelectedIds([]);

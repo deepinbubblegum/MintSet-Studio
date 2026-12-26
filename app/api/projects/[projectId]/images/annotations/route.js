@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db as prisma } from '@/lib/db/index';
 import { getImageById, getImageChunk } from '@/lib/db/images';
-import { createImageDataset } from '@/lib/db/imageDatasets';
 import { withAuth } from '@/lib/auth/guard';
 
 // 创建标注
@@ -60,23 +59,23 @@ export const POST = withAuth(
         return NextResponse.json({ error: '问题不属于该图片' }, { status: 400 });
       }
 
-      // 2. 更新问题为已回答
-      await prisma.questions.update({
-        where: { id: questionRecord.id },
-        data: { answered: true }
-      });
-
-      // 3. 创建 ImageDataset 记录
-      const dataset = await createImageDataset(projectId, {
-        imageId: image.id,
-        imageName: image.imageName,
-        questionId: questionRecord.id,
-        question,
-        answer: answerString,
-        answerType,
-        model: 'manual',
-        note: note || ''
-      });
+      // 2. 创建 ImageDataset 记录，并更新问题为已回答
+      const [dataset] = await prisma.$transaction([
+        prisma.imageDatasets.create({
+          data: {
+            projectId,
+            imageId: image.id,
+            imageName: image.imageName,
+            questionId: questionRecord.id,
+            question,
+            answer: answerString,
+            answerType,
+            model: 'manual',
+            note: note || ''
+          }
+        }),
+        prisma.questions.update({ where: { id: questionRecord.id }, data: { answered: true } })
+      ]);
 
       return NextResponse.json({
         success: true,

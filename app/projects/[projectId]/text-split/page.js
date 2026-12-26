@@ -29,13 +29,11 @@ import DeleteConfirmDialog from '@/components/text-split/components/DeleteConfir
 import PdfSettings from '@/components/text-split/PdfSettings';
 import ChunkList from '@/components/text-split/ChunkList';
 import DomainAnalysis from '@/components/text-split/DomainAnalysis';
-import useTaskSettings from '@/hooks/useTaskSettings';
 import { useAtomValue } from 'jotai/index';
 import { selectedModelInfoAtom } from '@/lib/store';
 import { fileApi } from '@/lib/api';
 import useChunks from './useChunks';
-import useQuestionGeneration from './useQuestionGeneration';
-import useDataCleaning from './useDataCleaning';
+import useChunkJobs from './useChunkJobs';
 import useEvalGeneration from './useEvalGeneration';
 import useFileProcessing from './useFileProcessing';
 import useFileProcessingStatus from '@/hooks/useFileProcessingStatus';
@@ -49,9 +47,7 @@ export default function TextSplitPage() {
   const [renderedTab, setRenderedTab] = useState(0);
   const [tabSwitching, setTabSwitching] = useState(false);
   const tabSwitchTimerRef = useRef(null);
-  const { taskSettings } = useTaskSettings(projectId);
   const [pdfStrategy, setPdfStrategy] = useState('default');
-  const [questionFilter, setQuestionFilter] = useState('all'); // 'all', 'generated', 'ungenerated'
   const [selectedViosnModel, setSelectedViosnModel] = useState('');
   const selectedModelInfo = useAtomValue(selectedModelInfoAtom);
   const { taskFileProcessing, task } = useFileProcessingStatus();
@@ -68,7 +64,7 @@ export default function TextSplitPage() {
 
   // 娴ｈ法鏁ら懛顏勭暰娑斿“ooks
   const { chunks, tocData, loading, fetchChunks, handleDeleteChunk, handleEditChunk, updateChunks, setLoading } =
-    useChunks(projectId, questionFilter);
+    useChunks(projectId);
 
   // 閼惧嘲褰囬弬鍥︽閸掓銆?
   const fetchUploadedFiles = async (page = currentPage, fileName = searchFileName) => {
@@ -135,14 +131,13 @@ export default function TextSplitPage() {
     }
   };
 
-  const { handleGenerateQuestions } = useQuestionGeneration(projectId, taskSettings);
-  const { handleDataCleaning } = useDataCleaning(projectId, taskSettings);
+  const { handleGenerateQuestions, handleDataCleaning } = useChunkJobs(projectId);
   const { handleGenerateEvalQuestions } = useEvalGeneration(projectId);
   const { handleFileProcessing } = useFileProcessing(projectId);
 
   // 文本块数据刷新：初始化 + 文件处理任务状态变化
   useEffect(() => {
-    fetchChunks('all');
+    fetchChunks();
   }, [fetchChunks, taskFileProcessing]);
 
   // 文件列表刷新：文件分页、搜索关键词变化时触发
@@ -228,17 +223,6 @@ export default function TextSplitPage() {
       fetchChunks();
     });
   };
-
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (questionFilter !== 'all') {
-      url.searchParams.set('filter', questionFilter);
-    } else {
-      url.searchParams.delete('filter');
-    }
-    window.history.replaceState({}, '', url);
-    fetchChunks(questionFilter);
-  }, [questionFilter]);
 
   const handleSelected = array => {
     if (array.length > 0) {
@@ -348,13 +332,11 @@ export default function TextSplitPage() {
                 chunks={chunks}
                 onDelete={handleDeleteChunk}
                 onEdit={handleEditChunk}
-                onChunksUpdate={() => fetchChunks(questionFilter)}
+                onChunksUpdate={fetchChunks}
                 onGenerateQuestions={onGenerateQuestions}
                 onGenerateEvalQuestions={onGenerateEvalQuestions}
                 onDataCleaning={onDataCleaning}
                 loading={loading}
-                questionFilter={questionFilter}
-                setQuestionFilter={setQuestionFilter}
                 selectedModel={selectedModelInfo}
               />
             )}

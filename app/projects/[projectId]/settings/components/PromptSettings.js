@@ -10,7 +10,7 @@ import CategoryTabs from './CategoryTabs';
 import PromptList from './PromptList';
 import PromptDetail from './PromptDetail';
 import PromptEditDialog from './PromptEditDialog';
-import { getLanguageFromPromptKey, shouldShowPrompt } from './promptUtils';
+import { getLanguageFromPromptKey, settingsLanguage, shouldShowPrompt } from './promptUtils';
 
 /**
  * 提示词设置主组件
@@ -21,7 +21,7 @@ export default function PromptSettings() {
   const { showSuccess, showError, SnackbarComponent } = useSnackbar();
 
   // 基础状态
-  const [currentLanguage, setCurrentLanguage] = useState(i18n.language);
+  const [currentLanguage, setCurrentLanguage] = useState(settingsLanguage(i18n.language));
   const [loading, setLoading] = useState(false);
   const [templates, setTemplates] = useState({});
   const [customPrompts, setCustomPrompts] = useState([]);
@@ -51,7 +51,7 @@ export default function PromptSettings() {
 
   // 监听语言变化
   useEffect(() => {
-    const newLang = i18n.language;
+    const newLang = settingsLanguage(i18n.language);
     if (newLang !== currentLanguage) {
       setCurrentLanguage(newLang);
     }
@@ -120,13 +120,6 @@ export default function PromptSettings() {
 
   // 加载默认提示词内容
   const loadDefaultContent = async (promptType, promptKey) => {
-    if (i18n.language === 'en' && !promptKey.endsWith('_EN')) {
-      promptKey += '_EN';
-    } else if (i18n.language === 'tr' && !promptKey.endsWith('_TR')) {
-      promptKey += '_TR';
-    } else if (i18n.language === 'th' && !promptKey.endsWith('_TH')) {
-      promptKey += '_TH';
-    }
     try {
       const response = await fetchWithRetry(
         `/api/projects/${projectId}/default-prompts?promptType=${promptType}&promptKey=${promptKey}`

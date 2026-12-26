@@ -1318,6 +1318,7 @@
     "selectedDirectories": "Selected Directories",
     "selectAtLeastOne": "Please select at least one directory",
     "importSkipped": "{{count}} images were skipped, because the project has other images with these names: {{names}}",
+    "importUnreadable": "{{count}} images could not be imported, because their files cannot be read: {{names}}",
     "importSuccess": "Successfully imported {{count}} images",
     "importFailed": "Import failed",
     "startImport": "Start Import",

@@ -49,25 +49,24 @@ export const GET = withAuth({ scope: 'user' }, async (request, { user }) => {
       where.status = status;
     }
 
-    const logs = await db.llmUsageLogs.findMany({
-      where,
-      select: {
-        inputTokens: true,
-        outputTokens: true,
-        totalTokens: true,
-        latency: true,
-        status: true,
-        createAt: true,
-        dateString: true,
-        model: true
-      }
-    });
+    const numbers = { inputTokens: true, outputTokens: true, totalTokens: true, latency: true };
+    const by = { dateString: true, model: true, status: true };
+    // The database adds up the days; only the chart of 24 hours needs the time of every call
+    const logs =
+      timeRange === '24h'
+        ? (await db.llmUsageLogs.findMany({ where, select: { ...numbers, ...by, createAt: true } })).map(log => ({
+            ...log,
+            calls: 1
+          }))
+        : (await db.llmUsageLogs.groupBy({ by: Object.keys(by), where, _sum: numbers, _count: true })).map(
+            ({ _sum, _count, ...group }) => ({ ...group, ..._sum, calls: _count })
+          );
 
     const summary = {
       totalTokens: 0,
       inputTokens: 0,
       outputTokens: 0,
-      totalCalls: logs.length,
+      totalCalls: 0,
       successCalls: 0,
       failedCalls: 0,
       totalLatency: 0,
@@ -78,15 +77,16 @@ export const GET = withAuth({ scope: 'user' }, async (request, { user }) => {
     const modelStats = {};
 
     logs.forEach(log => {
+      summary.totalCalls += log.calls;
       summary.totalTokens += log.totalTokens;
       summary.inputTokens += log.inputTokens;
       summary.outputTokens += log.outputTokens;
 
       if (log.status === 'SUCCESS') {
-        summary.successCalls++;
+        summary.successCalls += log.calls;
         summary.totalLatency += log.latency;
       } else {
-        summary.failedCalls++;
+        summary.failedCalls += log.calls;
       }
 
       // Sorted by this; the name on the chart has no year, and no day for hours
@@ -114,11 +114,7 @@ export const GET = withAuth({ scope: 'user' }, async (request, { user }) => {
     const trend = [...trendMap].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, point]) => point);
     const modelDistribution = Object.values(modelStats).sort((a, b) => b.value - a.value);
 
-    const allLogs = await db.llmUsageLogs.findMany({
-      where: { projectId: { in: projectIds } },
-      select: { provider: true },
-      distinct: ['provider']
-    });
+    const allLogs = await db.llmUsageLogs.groupBy({ by: ['provider'], where: { projectId: { in: projectIds } } });
     const providers = allLogs.map(log => log.provider).filter(Boolean);
 
     return NextResponse.json({

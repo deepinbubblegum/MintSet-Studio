@@ -76,13 +76,12 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
-    const filter = searchParams.get('filter');
     // 验证项目ID
     if (!projectId) {
       return NextResponse.json({ error: 'The project ID cannot be empty' }, { status: 400 });
     }
 
-    let chunks = await getChunkByProjectId(projectId, filter);
+    let chunks = await getChunkByProjectId(projectId);
     const keyword = searchParams.get('keyword')?.toLowerCase();
     if (keyword) chunks = chunks.filter(({ content }) => content.toLowerCase().includes(keyword));
     // All the texts of a big project are many megabytes

@@ -111,6 +111,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       count: importResult.count,
       images: importResult.images,
       skipped: importResult.skipped,
+      failed: importResult.failed,
       zipName: zipFile.name
     });
   } catch (error) {

@@ -144,7 +144,7 @@ export default function ImagesPage() {
 
   useEffect(() => {
     setSelectedIds([]);
-  }, [viewMode]);
+  }, [viewMode, page, imageName, hasQuestions, hasDatasets]);
 
   // 处理导入成功
   const handleImportSuccess = () => {

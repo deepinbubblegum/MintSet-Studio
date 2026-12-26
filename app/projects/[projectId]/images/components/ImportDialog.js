@@ -54,9 +54,11 @@ export default function ImportDialog({ open, projectId, onClose, onSuccess }) {
     setDirectories(directories.filter((_, i) => i !== index));
   };
 
-  const warnAboutSkipped = ({ skipped = [] }) => {
-    if (skipped.length > 0)
-      toast.warning(t('images.importSkipped', { count: skipped.length, names: skipped.slice(0, 5).join(', ') }));
+  const warnAboutSkipped = ({ skipped = [], failed = [] }) => {
+    const warn = (key, names) =>
+      names.length > 0 && toast.warning(t(key, { count: names.length, names: names.slice(0, 5).join(', ') }));
+    warn('images.importSkipped', skipped);
+    warn('images.importUnreadable', failed);
   };
 
   const handleImport = async () => {

@@ -249,10 +249,10 @@ export default function TaskSettings({ projectId }) {
                     />
 
                     <Typography id="chunk-overlap-slider" gutterBottom sx={{ mt: 3 }}>
-                      {t('settings.chunkOverlap')}: {taskSettings.chunkOverlap || 200}
+                      {t('settings.chunkOverlap')}: {taskSettings.chunkOverlap ?? 200}
                     </Typography>
                     <Slider
-                      value={taskSettings.chunkOverlap || 200}
+                      value={taskSettings.chunkOverlap ?? 200}
                       onChange={handleSliderChange('chunkOverlap')}
                       aria-labelledby="chunk-overlap-slider"
                       valueLabelDisplay="auto"

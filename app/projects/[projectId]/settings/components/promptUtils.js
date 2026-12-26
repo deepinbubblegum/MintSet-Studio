@@ -2,6 +2,14 @@
  * 提示词设置相关工具函数
  */
 
+import { promptLanguage } from '@/lib/llm/common/prompt-language';
+
+/** The language of the prompts that are used with a language of the app, as custom prompts are saved with it */
+export const settingsLanguage = language => {
+  const code = promptLanguage(language);
+  return code === 'zh' ? 'zh-CN' : code;
+};
+
 /**
  * 从提示词键名解析语言
  * @param {string} promptKey 提示词键名

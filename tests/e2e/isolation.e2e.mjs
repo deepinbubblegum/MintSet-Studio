@@ -184,7 +184,7 @@ const ROWS = {
   },
   [`GET ${P}/default-prompts`]: { request: () => ({ query: PROMPT }) },
   [`GET ${P}/custom-prompts`]: { request: () => ({}) },
-  [`POST ${P}/custom-prompts`]: { request: () => ({ json: { prompts: [{ ...PROMPT, content: 'New' }] } }) },
+  [`POST ${P}/custom-prompts`]: { request: () => ({ json: { ...PROMPT, content: 'New' } }) },
   [`DELETE ${P}/custom-prompts`]: { request: () => ({ query: PROMPT }) },
   [`GET ${P}/model-config`]: { request: () => ({}) },
   [`POST ${P}/model-config`]: {
@@ -251,7 +251,10 @@ const ROWS = {
   },
   [`POST ${P}/chunks/[chunkId]/clean`]: { request: ids => chunkRequest({ modelConfigId: ids.model })(ids) },
   [`POST ${P}/chunks/[chunkId]/eval-questions`]: {
-    replies: ['[{"question":"Is it?","correctAnswer":"yes"}]'],
+    // The type is chosen at random, and one of these fits every type
+    replies: [
+      '[{"question":"Is it?","options":["yes","no"],"correctAnswer":"A"},{"question":"Is it?","correctAnswer":"✅"}]'
+    ],
     request: ids => chunkRequest({ modelConfigId: ids.model, language: 'en' })(ids)
   },
   [`GET ${P}/chunks/[chunkId]/questions`]: { request: chunkRequest() },

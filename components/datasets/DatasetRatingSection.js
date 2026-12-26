@@ -233,18 +233,16 @@ export default function DatasetRatingSection({ dataset, projectId, onUpdate, cur
         body: JSON.stringify({ items: itemsToSave })
       });
 
-      if (!response.ok) {
-        throw new Error('Failed to save eval dataset');
-      }
-
       const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+
       toast.success(t('datasets.saveVariantSuccess', '已保存到评估数据集'));
 
       // 关闭对话框
       setVariantDialog({ open: false, data: null });
     } catch (error) {
       console.error('保存变体失败:', error);
-      toast.error(t('datasets.saveVariantFailed', '保存失败'));
+      toast.error(t('datasets.saveVariantFailed', '保存失败'), { description: error.message });
     }
   };
 

@@ -71,6 +71,8 @@ export default function ProjectList({ projects, onCreateProject }) {
     } catch (error) {
       console.error('删除项目失败:', error);
       alert(error.message || t('projects.deleteFailed'));
+      // The project itself can be gone, although its files are not
+      window.location.reload();
     } finally {
       setLoading(false);
       handleCloseDeleteDialog();

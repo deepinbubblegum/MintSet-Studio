@@ -42,7 +42,7 @@ export const POST = withAuth({ scope: 'user' }, async (request, { user }) => {
       headers.Authorization = `Bearer ${key}`;
     }
 
-    const response = await axios.get(url, { headers });
+    const response = await axios.get(url, { headers, timeout: 30000 });
 
     // Format response per provider
     let formattedModels = [];

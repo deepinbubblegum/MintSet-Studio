@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getDatasetsById, updateDataset } from '@/lib/db/datasets';
+import { getDatasetsById, updateUnchangedDataset } from '@/lib/db/datasets';
 import { getChunkOfQuestion } from '@/lib/db/questions';
 import LLMClient from '@/lib/llm/core/index';
 import { getNewAnswerPrompt } from '@/lib/llm/prompts/newAnswer';
@@ -64,16 +64,22 @@ export const POST = withAuth(
 
       // 更新数据集
       // Only these: the rest may have changed while the AI was answering
-      const updatedDataset = await updateDataset({
-        id: datasetId,
-        answer: optimizedResult.answer,
-        cot: cot ? optimizedResult.cot || cot : '' // 如果没有提供思考过程，则不更新
-      });
+      const saved = await updateUnchangedDataset(
+        { id: datasetId, answer, cot },
+        { answer: optimizedResult.answer, cot: cot ? optimizedResult.cot || cot : '' } // 如果没有提供思考过程，则不更新
+      );
+      if (!saved)
+        return NextResponse.json(
+          {
+            error: 'The dataset was changed while the AI was working on it, and the change was kept. Please try again'
+          },
+          { status: 409 }
+        );
 
       // 返回优化后的数据集
       return NextResponse.json({
         success: true,
-        dataset: updatedDataset
+        dataset: await getDatasetsById(datasetId)
       });
     } catch (error) {
       console.error('Failed to optimize answer:', String(error));

@@ -581,6 +581,8 @@ test('an image reaches the AI also when the answer is streamed', async () => {
 });
 
 test('one unusable test question of the AI does not cost the others', async () => {
+  // Otherwise the type is chosen at random
+  fs.writeFileSync(path.join(project, 'task-config.json'), '{"evalQuestionTypeRatios":{"single_choice":1}}');
   // Enough for one question, and so for one request
   await db.chunks.update({ where: { id: 'c1' }, data: { content: 'x'.repeat(300) } });
   const item = { question: 'one', correctAnswer: 'A', options: ['x', 'y'] };
@@ -605,7 +607,9 @@ test('test questions that are not a list are reported as that', async () => {
 
 test('a block that is shorter than the length for one question gets one', async () => {
   await db.chunks.update({ where: { id: 'c1' }, data: { content: 'Short but useful.' } });
-  ai.reply = () => '[{"question":"q","label":"l","correctAnswer":"A"}]';
+  const config = { questionGenerationLength: 240, evalQuestionTypeRatios: { open_ended: 1 } };
+  fs.writeFileSync(path.join(project, 'task-config.json'), JSON.stringify(config));
+  ai.reply = () => '[{"question":"q","correctAnswer":"a"}]';
   assert.equal((await runTask('eval-generation')).status, 1);
   assert.equal(await db.evalDatasets.count(), 1);
   ai.reply = () => '["q"]';
@@ -987,7 +991,8 @@ test('a file task with one bad file says which one and why', async () => {
 
 test('a comment in a code block is no heading, and a block that is never closed hides none', async () => {
   const { default: splitter } = await import('@/lib/file/split-markdown/index');
-  const headings = text => splitter.extractTableOfContents(text, { flatList: true }).map(({ title }) => title);
+  const titles = items => items.flatMap(({ title, children }) => [title, ...titles(children)]);
+  const headings = text => titles(splitter.extractTableOfContents(text));
   const code = '# One\n\n```bash\n# no\n#\n```\n## Two\n~~~~\n# no\n~~~\n```\n# no\n~~~~\n```x``` y\n# Three\n';
   assert.deepEqual(headings(code), ['One', 'Two', 'Three']);
   assert.deepEqual(headings(code.replaceAll('\n', '\r\n')), ['One', 'Two', 'Three']);
@@ -1133,6 +1138,7 @@ test('a chosen file: endings in capitals are read, other types and other encodin
 });
 
 test('the questions of a block are saved for all of its GA pairs or for none', async () => {
+  fs.writeFileSync(path.join(project, 'task-config.json'), '{"questionMaskRemovingProbability":0}');
   await db.uploadFiles.create({
     data: { id: 'f', projectId, fileName: 'doc.md', fileExt: '.md', path: '', size: 1, md5: '' }
   });
@@ -1357,4 +1363,290 @@ describe('a picture', () => {
       ['a', 'c', undefined]
     );
   });
+});
+
+test('a language without prompts of its own gets the English ones, never the Chinese ones', async () => {
+  const { promptLanguage } = await import('@/lib/llm/common/prompt-language');
+  for (const [language, code] of Object.entries({ en: 'en', it: 'en', 'pt-BR': 'en', tr: 'tr', th: 'th' }))
+    assert.equal(promptLanguage(language), code);
+  for (const language of ['zh', 'zh-CN', '中文', '', undefined]) assert.equal(promptLanguage(language), 'zh');
+
+  const chinese = /[\u4e00-\u9fff]/;
+  const { getQuestionPrompt } = await import('@/lib/llm/prompts/question');
+  const { getEnhancedAnswerPrompt } = await import('@/lib/llm/prompts/enhancedAnswer');
+  const { distillTagsPrompt } = await import('@/lib/llm/prompts/distillTags');
+  const { distillQuestionsPrompt } = await import('@/lib/llm/prompts/distillQuestions');
+  const { getLabelRevisePrompt } = await import('@/lib/llm/prompts/labelRevise');
+  const { getAssistantReplyPrompt } = await import('@/lib/llm/prompts/multiTurnConversation');
+  const { getDefaultScoreAnchors } = await import('@/lib/llm/prompts/scoreAnchors');
+  const { getQuestionTemplate } = await import('@/lib/llm/common/question-template');
+  const activeGaPair = { genre: 'g', audience: 'a', active: true };
+  const texts = async language => [
+    await getQuestionPrompt(language, { text: 't', number: 1, activeGaPair }),
+    await getEnhancedAnswerPrompt(language, { text: 't', question: 'q', activeGaPair }),
+    await distillTagsPrompt(language, { tagPath: 'a', parentTag: 'a', existingTags: ['b'], count: 1 }),
+    await distillQuestionsPrompt(language, { tagPath: 'a', currentTag: 'a', existingQuestions: ['b'], count: 1 }),
+    await getLabelRevisePrompt(language, { text: 't', existingTags: [], newContent: 'n', deletedContent: 'd' }),
+    await getAssistantReplyPrompt(language, { chunkContent: '', conversationHistory: '' }),
+    JSON.stringify(getDefaultScoreAnchors('open_ended', language)),
+    getQuestionTemplate({ answerType: 'label', labels: 'x' }, language).outputFormatPrompt
+  ];
+  const english = await texts('en');
+  for (const language of ['it', 'pt-BR']) assert.deepEqual(await texts(language), english);
+  for (const text of await texts('zh-CN')) assert.match(text, chinese);
+  // Turkish has no text of its own here
+  assert.doesNotMatch(getQuestionTemplate({ answerType: 'label', labels: 'x' }, 'tr').outputFormatPrompt, chinese);
+
+  // A custom prompt is found under the key that the settings save it with
+  const data = { promptType: 'question', promptKey: 'QUESTION_PROMPT_EN', language: 'en', content: 'mine {{text}}' };
+  await call('POST', 'custom-prompts', data);
+  assert.equal(await getQuestionPrompt('it', { text: 't', number: 1 }, projectId), 'mine t');
+});
+
+test('the answer with the labels cannot lose or change the questions', async () => {
+  fs.writeFileSync(path.join(project, 'task-config.json'), '{"questionMaskRemovingProbability":0}');
+  const generate = async (questions, labelled) => {
+    await db.questions.deleteMany();
+    const replies = [questions, labelled].map(reply => JSON.stringify(reply));
+    ai.reply = () => replies.shift();
+    await call(
+      'POST',
+      'chunks/[chunkId]/questions',
+      { modelConfigId: 'm', language: 'en' },
+      { params: { chunkId: 'c1' } }
+    );
+    return (await db.questions.findMany({ orderBy: { question: 'asc' } })).map(q => [q.question, q.label]);
+  };
+  const both = [
+    ['a?', 'x'],
+    ['b?', '']
+  ];
+  const a = { question: 'a?', label: 'x' };
+  assert.deepEqual(await generate(['a?', 'b?'], [a]), both, 'left out');
+  assert.deepEqual(await generate(['a?', 'b?'], [a, { question: 'b?', label: null }]), both, 'no label');
+  assert.deepEqual(await generate(['a?', 'b?'], [a, { label: ['z'] }]), both, 'no question');
+  assert.deepEqual(await generate([{ question: 'a?' }, 'b?', null, ' ', 3], [a]), both, 'odd items');
+  assert.deepEqual(await generate(['a?'], [{ question: 'A', label: 'x' }]), [['a?', 'x']], 'changed');
+  assert.deepEqual(await generate(['a?'], 'I cannot do that'), [['a?', '']], 'no list');
+  await assert.rejects(generate([{}, ''], []), /no usable questions/);
+});
+
+test('test questions are only saved with an answer that can be graded', async () => {
+  const generate = async (type, items) => {
+    const config = { questionGenerationLength: 240, evalQuestionTypeRatios: { [type]: 1 } };
+    fs.writeFileSync(path.join(project, 'task-config.json'), JSON.stringify(config));
+    await db.evalDatasets.deleteMany();
+    ai.reply = () => JSON.stringify(items);
+    await call(
+      'POST',
+      'chunks/[chunkId]/eval-questions',
+      { modelConfigId: 'm', language: 'en' },
+      { params: { chunkId: 'c1' } }
+    );
+    return (await db.evalDatasets.findMany({ orderBy: { question: 'asc' } })).map(q => q.correctAnswer);
+  };
+  const ask = (...answers) => answers.map((correctAnswer, i) => ({ question: `q${i}`, correctAnswer }));
+  const choose = (...answers) => ask(...answers).map(item => ({ ...item, options: ['cat', 'dog', 'A'] }));
+  assert.deepEqual(await generate('true_false', ask(true, false, '✅', 'maybe')), ['✅', '❌', '✅']);
+  assert.deepEqual(await generate('single_choice', choose('dog', 'b', 'A', 'cow', 'Z')), ['B', 'B', 'A']);
+  assert.deepEqual(await generate('multiple_choice', choose(['cat', 'B'], 'C', [])), ['["A","B"]', '["C"]']);
+  assert.deepEqual(await generate('short_answer', ask(42, 'x', null)), ['42', 'x']);
+  await assert.rejects(generate('single_choice', ask('A')), /no usable questions/);
+
+  // What the AI makes of a dataset is shown to a person first
+  await db.evalDatasets.deleteMany();
+  await addDataset({ id: 'd' });
+  ai.reply = () => JSON.stringify(ask(true, false));
+  const body = { datasetId: 'd', questionType: 'true_false', modelConfigId: 'm', language: 'en' };
+  const { data } = await call('POST', 'datasets/generate-eval-variant', body);
+  assert.deepEqual(
+    data.map(({ correctAnswer }) => correctAnswer),
+    ['✅', '❌']
+  );
+  const items = data.map(item => ({ ...item, questionType: 'true_false' }));
+  assert.equal((await call('POST', 'eval-datasets', { items })).count, 2);
+  const wrong = [items[0], { ...items[1], correctAnswer: 'no' }];
+  await assert.rejects(call('POST', 'eval-datasets', { items: wrong }), /Item 2: .*correctAnswer/);
+  assert.equal(await db.evalDatasets.count(), 2, 'all or none');
+
+  for (const [questionType, answer, saved] of [
+    ['single_choice', 'dog', 'B'],
+    ['multiple_choice', ['cat', 'dog'], '["A","B"]']
+  ]) {
+    await db.evalDatasets.deleteMany();
+    ai.reply = () => JSON.stringify(choose(answer));
+    const variants = await call('POST', 'datasets/generate-eval-variant', { ...body, questionType });
+    await call('POST', 'eval-datasets', { items: variants.data.map(item => ({ ...item, questionType })) });
+    const { correctAnswer, options } = await db.evalDatasets.findFirst();
+    assert.deepEqual([correctAnswer, options], [saved, '["cat","dog","A"]']);
+  }
+
+  await call('POST', 'eval-datasets', { items });
+  const ids = (await db.evalDatasets.findMany({ where: { questionType: 'true_false' } })).map(({ id }) => id);
+  assert.equal((await call('DELETE', 'eval-datasets', { ids })).deleted, 2);
+  assert.equal(await db.evalDatasets.count(), 1);
+});
+
+test('the AI does not write over what a person changed meanwhile', async () => {
+  const waitForAi = () => {
+    let release;
+    const gate = new Promise(resolve => (release = resolve));
+    return { gate, release };
+  };
+  const edit = (id, data) => call('PATCH', 'datasets', data, { query: `?id=${id}` });
+
+  await addQuestion({ id: 'q1' });
+  let { gate, release } = waitForAi();
+  let calls = 0;
+  ai.reply = async () => (calls++ === 0 ? '<think>raw</think>the answer' : (await gate, 'better'));
+  const { dataset } = await call('POST', 'datasets', { questionId: 'q1', modelConfigId: 'm', language: 'en' });
+  await ai.waitFor(2);
+  await edit(dataset.id, { cot: 'mine' });
+  release();
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.equal((await datasetRow(dataset.id)).cot, 'mine');
+
+  await addDataset({ id: 'd', answer: 'old' });
+  const optimize = () =>
+    call('POST', 'datasets/optimize', { datasetId: 'd', modelConfigId: 'm', advice: 'x', language: 'en' });
+  ({ gate, release } = waitForAi());
+  ai.reply = async () => (await gate, '{"answer":"of the AI"}');
+  const asked = ai.requests.length;
+  const optimizing = assert.rejects(optimize(), /changed while the AI/);
+  await ai.waitFor(asked + 1);
+  await edit('d', { answer: 'mine' });
+  release();
+  await optimizing;
+  assert.equal((await datasetRow('d')).answer, 'mine');
+  assert.equal((await optimize()).dataset.answer, 'of the AI');
+});
+
+test('a project whose files cannot all be deleted says so, and is no missing project', async t => {
+  const { deleteProject } = await import('@/lib/db/projects');
+  t.mock.method(fs.promises, 'rm', async () => {
+    throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+  });
+  await assert.rejects(deleteProject(projectId), /was deleted, but not all of its files.*EBUSY.*local-db.p$/);
+  assert.equal(await db.projects.count(), 0);
+  assert.equal(await deleteProject(projectId), false);
+});
+
+test('blocks can be cut without an overlap', async () => {
+  const words = Array.from({ length: 400 }, (_, i) => `word${i}`);
+  fs.writeFileSync(path.join(project, 'files', 'a.md'), words.join(' '));
+  const cut = async chunkOverlap => {
+    await db.chunks.deleteMany();
+    const config = { splitType: 'recursive', chunkSize: 1000, chunkOverlap, separators: [' '] };
+    fs.writeFileSync(path.join(project, 'task-config.json'), JSON.stringify(config));
+    const { chunks } = await splitProjectFile(projectId, { fileName: 'a.md', fileId: 'f' });
+    return chunks.flatMap(({ content }) => content.trim().split(/\s+/));
+  };
+  assert.deepEqual(await cut(0), words);
+  assert.ok((await cut(200)).length > words.length);
+});
+
+test('a save in several steps that fails leaves nothing behind', async () => {
+  /** Does something while the database refuses one row, and then again without that */
+  const twice = async (write, condition, act, check) => {
+    await db.$executeRawUnsafe(
+      `CREATE TRIGGER refuse BEFORE ${write} WHEN ${condition} BEGIN SELECT RAISE(ABORT, 'refused'); END`
+    );
+    try {
+      await assert.rejects(act());
+    } finally {
+      await db.$executeRawUnsafe('DROP TRIGGER refuse');
+    }
+    await check(0);
+    await act();
+  };
+
+  await addChunk('c2');
+  const text = { position: 'end', content: 'added', chunkIds: ['c1', 'c2'] };
+  const added = async count =>
+    assert.equal(await db.chunks.count({ where: { content: { endsWith: 'x\n\nadded' } } }), count);
+  await twice('UPDATE ON Chunks', "NEW.id = 'c2'", () => call('POST', 'chunks/batch-edit', text), added);
+  await added(2);
+
+  await db.images.create({ data: { id: 'i', projectId, imageName: 'a.png', path: '', size: 1 } });
+  await addQuestion({ id: 'q1', imageId: 'i' });
+  const annotation = { imageId: 'i', questionId: 'q1', question: 'q', answerType: 'text', answer: 'a' };
+  const answered = async count => {
+    assert.equal(await db.imageDatasets.count(), count);
+    assert.equal(await db.questions.count({ where: { answered: true } }), count);
+  };
+  await twice('INSERT ON ImageDatasets', '1', () => call('POST', 'images/annotations', annotation), answered);
+  await answered(1);
+
+  const { POST } = await import('@/app/api/projects/[projectId]/eval-datasets/import/route');
+  const rows = Array.from({ length: 5000 }, (_, i) => ({ question: `q${i}`, correctAnswer: 'a' }));
+  const importRows = async () => {
+    const form = new FormData();
+    form.set('file', new File([JSON.stringify(rows)], 'a.json'));
+    form.set('questionType', 'open_ended');
+    const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+    const request = new Request('http://localhost/x', { method: 'POST', headers, body: form });
+    const response = await POST(request, { params: { projectId } });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).data.total, rows.length);
+  };
+  const imported = async count => assert.equal(await db.evalDatasets.count(), count);
+  await twice('INSERT ON EvalDatasets', "NEW.question = 'q4900'", importRows, imported);
+  await imported(rows.length);
+});
+
+test('an image that cannot be read is named, and the others are imported', async t => {
+  const { importImagesFromDirectories } = await import('@/lib/services/images/index');
+  const { default: files } = await import('node:fs/promises');
+  const folder = path.join(dir, 'pictures');
+  fs.mkdirSync(folder, { recursive: true });
+  for (const name of ['a.png', 'b.png', 'c.png']) fs.writeFileSync(path.join(folder, name), name);
+  const copy = files.copyFile;
+  t.mock.method(files, 'copyFile', async (from, to) => {
+    if (from.endsWith('b.png')) throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    return copy(from, to);
+  });
+  const { count, failed, skipped } = await importImagesFromDirectories(projectId, [folder]);
+  assert.deepEqual({ count, failed, skipped }, { count: 2, failed: ['b.png'], skipped: [] });
+  await assert.rejects(importImagesFromDirectories(projectId, [folder, path.join(dir, 'nowhere')]), /ENOENT.*nowhere/);
+});
+
+test('the numbers of the monitoring page are the same for days and for hours', async () => {
+  const { GET } = await import('@/app/api/monitoring/summary/route');
+  const today = new Date().toISOString().slice(0, 10);
+  const log = data => ({ projectId, provider: 'openai', model: 'a', dateString: today, ...data });
+  await db.llmUsageLogs.deleteMany();
+  await db.llmUsageLogs.createMany({
+    data: [
+      log({ inputTokens: 1, outputTokens: 2, totalTokens: 3, latency: 100 }),
+      log({ inputTokens: 10, outputTokens: 20, totalTokens: 30, latency: 300 }),
+      log({ model: 'b', status: 'FAILED', latency: 9999, provider: 'ollama' })
+    ]
+  });
+  for (const range of ['24h', '7d', '30d']) {
+    const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+    const { summary, trend, modelDistribution, providers } = await (
+      await GET(new Request(`http://localhost/x?timeRange=${range}`, { headers }))
+    ).json();
+    assert.deepEqual(summary, {
+      totalTokens: 33,
+      inputTokens: 11,
+      outputTokens: 22,
+      totalCalls: 3,
+      successCalls: 2,
+      failedCalls: 1,
+      totalLatency: 400,
+      avgLatency: 200,
+      avgTokensPerCall: 11,
+      failureRate: 1 / 3
+    });
+    assert.deepEqual(
+      trend.map(({ input, output }) => [input, output]),
+      [[11, 22]]
+    );
+    assert.deepEqual(modelDistribution, [
+      { name: 'a', value: 33 },
+      { name: 'b', value: 0 }
+    ]);
+    assert.deepEqual(providers.sort(), ['ollama', 'openai']);
+  }
 });

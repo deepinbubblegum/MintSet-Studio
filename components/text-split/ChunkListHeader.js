@@ -26,8 +26,6 @@ export default function ChunkListHeader({
   onBatchGenerateQuestions,
   onBatchEditChunks,
   onBatchDeleteChunks,
-  questionFilter,
-  setQuestionFilter,
   chunks = [], // 添加chunks参数，用于导出文本块
   selectedModel = {},
   onFilterChange = null,

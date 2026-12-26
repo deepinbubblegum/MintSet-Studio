@@ -1318,6 +1318,7 @@
     "selectedDirectories": "已选择的目录",
     "selectAtLeastOne": "请至少选择一个目录",
     "importSkipped": "已跳过 {{count}} 张图片，因为项目中已有同名的其他图片：{{names}}",
+    "importUnreadable": "{{count}} 张图片无法导入，因为文件无法读取：{{names}}",
     "importSuccess": "成功导入 {{count}} 张图片",
     "importFailed": "导入失败",
     "startImport": "开始导入",

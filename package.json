@@ -74,7 +74,6 @@
     "pdf2md-js": "1.0.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-dropzone": "^12.1.0",
     "react-i18next": "^15.4.1",
     "react-markdown": "^10.0.1",
     "recharts": "^3.6.0",

@@ -18,34 +18,30 @@ export default function useChunks(projectId, currentFilter = 'all') {
 
   /**
    * 获取文本块列表
-   * @param {string} filter - 筛选条件
    */
-  const fetchChunks = useCallback(
-    async (filter = 'all') => {
-      try {
-        setLoading(true);
-        const response = await fetch(`/api/projects/${projectId}/split?filter=${filter}`);
+  const fetchChunks = useCallback(async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`/api/projects/${projectId}/split`);
 
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || t('textSplit.fetchChunksFailed'));
-        }
-
-        const data = await response.json();
-        setChunks(data.chunks || []);
-
-        if (data.toc) {
-          // 如果有目录结构，设置目录数据
-          setTocData(data.toc);
-        }
-      } catch (error) {
-        toast.error(error.message);
-      } finally {
-        setLoading(false);
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || t('textSplit.fetchChunksFailed'));
       }
-    },
-    [projectId, t, setLoading, setChunks, setTocData]
-  );
+
+      const data = await response.json();
+      setChunks(data.chunks || []);
+
+      if (data.toc) {
+        // 如果有目录结构，设置目录数据
+        setTocData(data.toc);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId, t, setLoading, setChunks, setTocData]);
 
   /**
    * 处理删除文本块
@@ -95,11 +91,7 @@ export default function useChunks(projectId, currentFilter = 'all') {
           throw new Error(errorData.error || t('textSplit.editChunkFailed'));
         }
 
-        // 更新成功后使用当前筛选条件刷新文本块列表
-        // 直接从 URL 获取当前筛选参数，确保获取到的是最新的值
-        const url = new URL(window.location.href);
-        const filterParam = url.searchParams.get('filter') || 'all';
-        await fetchChunks(filterParam);
+        await fetchChunks();
 
         toast.success(t('textSplit.editChunkSuccess'));
       } catch (error) {

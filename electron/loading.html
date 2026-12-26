@@ -81,12 +81,6 @@
           transform: scale(1);
         }
       }
-      .version {
-        position: fixed;
-        bottom: 20px;
-        font-size: 12px;
-        color: #999;
-      }
     </style>
   </head>
   <body>
@@ -109,16 +103,5 @@
         <div class="loading-dot"></div>
       </div>
     </div>
-    <div class="version" id="version"></div>
-
-    <script>
-      // 获取版本信息
-      window.addEventListener('DOMContentLoaded', () => {
-        if (window.electronAPI) {
-          const version = window.electronAPI.getAppVersion();
-          document.getElementById('version').textContent = `版本: v${version}`;
-        }
-      });
-    </script>
   </body>
 </html>

@@ -1318,6 +1318,7 @@
     "selectedDirectories": "ไดเรกทอรีที่เลือก",
     "selectAtLeastOne": "กรุณาเลือกอย่างน้อยหนึ่งไดเรกทอรี",
     "importSkipped": "ข้ามรูปภาพ {{count}} รูป เพราะในโปรเจกต์มีรูปอื่นที่ใช้ชื่อเดียวกันอยู่แล้ว: {{names}}",
+    "importUnreadable": "นำเข้ารูปภาพ {{count}} รูปไม่ได้ เพราะเปิดอ่านไฟล์ไม่ได้: {{names}}",
     "importSuccess": "นำเข้ารูปภาพสำเร็จ {{count}} รูป",
     "importFailed": "นำเข้าไม่สำเร็จ",
     "startImport": "เริ่มนำเข้า",
