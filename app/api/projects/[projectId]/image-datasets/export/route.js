@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getImageDatasetsForExport } from '@/lib/db/imageDatasets';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * 导出图像数据集
  */
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const body = await request.json();
@@ -29,4 +30,4 @@ export async function POST(request, { params }) {
       { status: 500 }
     );
   }
-}
+});

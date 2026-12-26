@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getUsedCustomTags } from '@/lib/db/datasets';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * 获取项目中使用过的自定义标签
  */
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
 
@@ -25,4 +26,4 @@ export async function GET(request, { params }) {
       { status: 500 }
     );
   }
-}
+});

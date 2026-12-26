@@ -7,39 +7,47 @@ import {
   updateDataset
 } from '@/lib/db/datasets';
 import datasetService from '@/lib/services/datasets';
+import { withAuth } from '@/lib/auth/guard';
 
 // 优化思维链函数已移至服务层
 
 /**
  * 生成数据集（为单个问题生成答案）
  */
-export async function POST(request, { params }) {
-  try {
-    const { projectId } = params;
-    const { questionId, model, language } = await request.json();
+export const POST = withAuth(
+  { scope: 'project', ids: { body: { questionId: 'questions' } } },
+  async (request, { params }) => {
+    try {
+      const { projectId } = params;
+      const { questionId, model, language } = await request.json();
 
-    // 使用数据集生成服务
-    const result = await datasetService.generateDatasetForQuestion(projectId, questionId, {
-      model,
-      language
-    });
+      if (!questionId || !model) {
+        return NextResponse.json({ error: '缺少必要参数' }, { status: 400 });
+      }
 
-    return NextResponse.json(result);
-  } catch (error) {
-    console.error('Failed to generate dataset:', String(error));
-    return NextResponse.json(
-      {
-        error: error.message || 'Failed to generate dataset'
-      },
-      { status: 500 }
-    );
+      // 使用数据集生成服务
+      const result = await datasetService.generateDatasetForQuestion(projectId, questionId, {
+        model: { ...model, projectId },
+        language
+      });
+
+      return NextResponse.json(result);
+    } catch (error) {
+      console.error('Failed to generate dataset:', String(error));
+      return NextResponse.json(
+        {
+          error: error.message || 'Failed to generate dataset'
+        },
+        { status: 500 }
+      );
+    }
   }
-}
+);
 
 /**
  * 获取项目的所有数据集
  */
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
@@ -106,12 +114,12 @@ export async function GET(request, { params }) {
       { status: 500 }
     );
   }
-}
+});
 
 /**
  * 删除数据集
  */
-export async function DELETE(request) {
+export const DELETE = withAuth({ scope: 'project', ids: { query: { id: 'datasets' } } }, async request => {
   try {
     const { searchParams } = new URL(request.url);
     const datasetId = searchParams.get('id');
@@ -139,12 +147,12 @@ export async function DELETE(request) {
       { status: 500 }
     );
   }
-}
+});
 
 /**
  * 编辑数据集
  */
-export async function PATCH(request) {
+export const PATCH = withAuth({ scope: 'project', ids: { query: { id: 'datasets' } } }, async request => {
   try {
     const { searchParams } = new URL(request.url);
     const datasetId = searchParams.get('id');
@@ -167,14 +175,14 @@ export async function PATCH(request) {
         { status: 404 }
       );
     }
-    let data = { id: datasetId };
-    if (confirmed !== undefined) data.confirmed = confirmed;
-    if (answer) data.answer = answer;
-    if (cot) data.cot = cot;
-    if (question) data.question = question;
-
-    // 保存更新后的数据集列表
-    await updateDataset(data);
+    // 保存更新后的数据集列表，undefined 的字段不会更新
+    await updateDataset({
+      id: datasetId,
+      confirmed,
+      answer: answer || undefined,
+      cot: cot || undefined,
+      question: question || undefined
+    });
 
     return NextResponse.json({
       success: true,
@@ -190,4 +198,4 @@ export async function PATCH(request) {
       { status: 500 }
     );
   }
-}
+});

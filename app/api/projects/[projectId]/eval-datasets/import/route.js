@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { nanoid } from 'nanoid';
 import * as XLSX from 'xlsx';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * Validate true/false item schema
@@ -231,7 +232,7 @@ function parseJSON(content) {
 /**
  * POST - Import evaluation datasets
  */
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const formData = await request.formData();
@@ -377,4 +378,4 @@ export async function POST(request, { params }) {
       { status: 500 }
     );
   }
-}
+});

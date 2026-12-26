@@ -73,6 +73,7 @@ const GA = JSON.stringify([
   { genre: { title: 'New', description: 'New' }, audience: { title: 'New', description: 'New' } }
 ]);
 const PAIR = { genreTitle: 'New', genreDesc: 'New', audienceTitle: 'New', audienceDesc: 'New' };
+const EVALUATION = '{"score":4,"evaluation":"fine"}';
 /** Gives a person their own default model */
 const setDefault = (ids, defaultModelConfigId = ids.model) =>
   app.db.projectMembers.updateMany({
@@ -351,7 +352,181 @@ const ROWS = {
       json: { gaPairId: ids.gaPair, isActive: false, genreTitle: 'Not here' }
     }),
     saves: ids => ({ [`GaPairs ${ids.gaPair}`]: { isActive: false } })
-  }
+  },
+
+  [`GET ${P}/datasets`]: { finds: true, request: () => ({}) },
+  [`POST ${P}/datasets`]: {
+    request: ids => ({ json: { questionId: ids.question, model: model(), language: 'en' } })
+  },
+  [`DELETE ${P}/datasets`]: { request: ids => ({ query: { id: ids.dataset } }) },
+  [`PATCH ${P}/datasets`]: {
+    request: ids => ({
+      query: { id: ids.dataset },
+      json: { answer: 'New', cot: 'New', question: 'New', confirmed: true, questionId: FORGED, note: 'Not here' }
+    }),
+    saves: ids => ({ [`Datasets ${ids.dataset}`]: { answer: 'New', cot: 'New', question: 'New', confirmed: true } })
+  },
+  [`GET ${P}/datasets/[datasetId]`]: { finds: true, request: ids => ({ params: { datasetId: ids.dataset } }) },
+  [`PATCH ${P}/datasets/[datasetId]`]: {
+    request: ids => ({
+      params: { datasetId: ids.dataset },
+      json: { score: 3, tags: ['New'], note: 'New', answer: 'Not here', questionId: FORGED }
+    }),
+    saves: ids => ({ [`Datasets ${ids.dataset}`]: { score: 3, tags: '["New"]', note: 'New' } })
+  },
+  [`POST ${P}/datasets/[datasetId]/copy-to-eval`]: { request: ids => ({ params: { datasetId: ids.dataset } }) },
+  [`POST ${P}/datasets/[datasetId]/evaluate`]: {
+    replies: [EVALUATION],
+    request: ids => ({ params: { datasetId: ids.dataset }, json: { model: model(), language: 'en' } })
+  },
+  // Without text, because the encoding for the count is downloaded from the internet
+  [`GET ${P}/datasets/[datasetId]/token-count`]: {
+    setup: ids => app.db.datasets.update({ where: { id: ids.dataset }, data: { answer: '', cot: '' } }),
+    request: ids => ({ params: { datasetId: ids.dataset } })
+  },
+  [`POST ${P}/datasets/batch-evaluate`]: {
+    replies: [EVALUATION],
+    request: () => ({ json: { model: model(), language: 'en' } })
+  },
+  [`GET ${P}/datasets/export`]: { finds: true, request: () => ({ query: { confirmed: 'false' } }) },
+  [`POST ${P}/datasets/export`]: { finds: true, request: ids => ({ json: { selectedIds: [ids.dataset] } }) },
+  [`POST ${P}/datasets/generate-eval-variant`]: {
+    replies: ['[{"question":"q","correctAnswer":"a"}]'],
+    request: ids => ({ json: { datasetId: ids.dataset, model: model(), language: 'en', count: 1 } })
+  },
+  [`POST ${P}/datasets/import`]: {
+    request: () => ({ json: { datasets: [{ question: 'New', answer: 'New', tags: ['New'], questionId: FORGED }] } })
+  },
+  [`POST ${P}/datasets/optimize`]: {
+    replies: ['{"answer":"New","cot":"New"}'],
+    request: ids => ({ json: { datasetId: ids.dataset, model: model(), advice: 'x', language: 'en' } })
+  },
+  [`GET ${P}/datasets/tags`]: { finds: true, request: () => ({}) },
+
+  [`GET ${P}/dataset-conversations`]: { finds: true, request: () => ({}) },
+  [`POST ${P}/dataset-conversations`]: {
+    request: ids => ({ json: { questionId: ids.question, rounds: 1, model: model(), language: 'en' } })
+  },
+  [`GET ${P}/dataset-conversations/[conversationId]`]: {
+    finds: true,
+    request: ids => ({ params: { conversationId: ids.conversation } })
+  },
+  [`PUT ${P}/dataset-conversations/[conversationId]`]: {
+    request: ids => ({
+      params: { conversationId: ids.conversation },
+      json: {
+        score: 3,
+        tags: 'New',
+        note: 'New',
+        confirmed: true,
+        aiEvaluation: 'New',
+        messages: [{ role: 'user', content: 'New' }],
+        question: 'Not here',
+        questionId: FORGED,
+        rawMessages: 'Not here'
+      }
+    }),
+    saves: ids => ({
+      [`DatasetConversations ${ids.conversation}`]: {
+        score: 3,
+        tags: 'New',
+        note: 'New',
+        confirmed: true,
+        aiEvaluation: 'New',
+        rawMessages: '[{"role":"user","content":"New"}]'
+      }
+    })
+  },
+  [`DELETE ${P}/dataset-conversations/[conversationId]`]: {
+    request: ids => ({ params: { conversationId: ids.conversation } })
+  },
+  [`GET ${P}/dataset-conversations/export`]: { finds: true, request: () => ({}) },
+  [`GET ${P}/dataset-conversations/tags`]: { finds: true, request: () => ({}) },
+
+  [`GET ${P}/image-datasets`]: { finds: true, request: () => ({}) },
+  [`GET ${P}/image-datasets/[datasetId]`]: {
+    finds: true,
+    request: ids => ({ params: { datasetId: ids.imageDataset } })
+  },
+  [`PUT ${P}/image-datasets/[datasetId]`]: {
+    request: ids => ({
+      params: { datasetId: ids.imageDataset },
+      json: {
+        answer: 'New',
+        confirmed: true,
+        score: 3,
+        tags: '["New"]',
+        note: 'New',
+        imageName: '../x.png',
+        imageId: FORGED,
+        questionId: FORGED
+      }
+    }),
+    saves: ids => ({
+      [`ImageDatasets ${ids.imageDataset}`]: {
+        answer: 'New',
+        confirmed: true,
+        score: 3,
+        tags: '["New"]',
+        note: 'New'
+      }
+    })
+  },
+  [`DELETE ${P}/image-datasets/[datasetId]`]: { request: ids => ({ params: { datasetId: ids.imageDataset } }) },
+  [`POST ${P}/image-datasets/export`]: { finds: true, request: () => ({ json: { confirmedOnly: false } }) },
+  // What is in the archive is checked below
+  [`GET ${P}/image-datasets/export-zip`]: { request: () => ({}) },
+  [`GET ${P}/image-datasets/tags`]: { finds: true, request: () => ({}) },
+
+  [`GET ${P}/eval-datasets`]: {
+    finds: true,
+    request: ids => ({ query: { chunkId: ids.chunk, includeStats: 'true' } })
+  },
+  [`POST ${P}/eval-datasets`]: {
+    request: ids => ({
+      json: { chunkId: ids.chunk, items: [{ question: 'New', correctAnswer: 'New', chunkId: ids.chunk }] }
+    })
+  },
+  [`DELETE ${P}/eval-datasets`]: { request: ids => ({ json: { ids: [ids.evalDataset] } }) },
+  [`GET ${P}/eval-datasets/[evalId]`]: { finds: true, request: ids => ({ params: { evalId: ids.evalDataset } }) },
+  [`PUT ${P}/eval-datasets/[evalId]`]: {
+    request: ids => ({
+      params: { evalId: ids.evalDataset },
+      json: {
+        question: 'New',
+        options: '["New"]',
+        correctAnswer: 'New',
+        tags: 'New',
+        note: 'New',
+        chunkId: FORGED,
+        questionType: 'x'
+      }
+    }),
+    saves: ids => ({
+      [`EvalDatasets ${ids.evalDataset}`]: {
+        question: 'New',
+        options: '["New"]',
+        correctAnswer: 'New',
+        tags: 'New',
+        note: 'New'
+      }
+    })
+  },
+  [`DELETE ${P}/eval-datasets/[evalId]`]: { request: ids => ({ params: { evalId: ids.evalDataset } }) },
+  [`GET ${P}/eval-datasets/count`]: { request: ids => ({ query: { chunkId: ids.chunk } }) },
+  [`GET ${P}/eval-datasets/export`]: { request: () => ({}) },
+  [`POST ${P}/eval-datasets/export`]: { finds: true, request: () => ({ json: { format: 'csv' } }) },
+  [`POST ${P}/eval-datasets/import`]: {
+    request: () => ({
+      form: {
+        file: ['new.json', JSON.stringify([{ question: 'New', correctAnswer: 'New', projectId: FORGED, id: FORGED }])],
+        questionType: 'open_ended',
+        tags: 'New'
+      }
+    })
+  },
+  [`POST ${P}/eval-datasets/sample`]: { request: ids => ({ json: { chunkId: ids.chunk, limit: 1 } }) },
+  [`GET ${P}/eval-datasets/tags`]: { finds: true, request: () => ({}) }
 };
 
 const handlers = routes
@@ -1051,6 +1226,112 @@ test('rows of another project are not reached through a row of the own project',
     assert.equal((await b.send('POST', url('chunks'), { json: { array } })).status, 400, JSON.stringify(array));
 });
 
+describe('rows that already point to another project', () => {
+  const url = part => `/api/projects/${idsA.project}/${part}`;
+  const update = (table, id, data) => app.db[table].update({ where: { id }, data });
+  /** Sends a request as B and checks that neither the answer nor the AI gets anything of C */
+  async function own(method, part, json, status = 200) {
+    const asked = app.ai.requests.length;
+    const answer = await people.b.send(method, url(part), { json });
+    assert.equal(answer.status, status, `${part}: ${answer.text}`);
+    const toAi = app.ai.requests.slice(asked);
+    for (const text of [answer.text, JSON.stringify(toAi)])
+      assert.ok(!text.includes(secretOf(idsC)), `${method} ${part}: ${text}`);
+    return { ...answer, toAi };
+  }
+
+  // Older versions could link a dataset to the same question of another project
+  test('a dataset of a question of another project', async () => {
+    await update('datasets', idsA.dataset, { questionId: idsC.question, chunkContent: '' });
+    await update('questions', idsC.question, { answered: true });
+    await app.db.datasets.delete({ where: { id: idsC.dataset } });
+    const part = `datasets/${idsA.dataset}`;
+
+    const { json } = await own('POST', `${part}/copy-to-eval`);
+    assert.equal(json.evalDataset.chunkId, null);
+    app.ai.reply = () => EVALUATION;
+    assert.equal((await own('POST', `${part}/evaluate`, { model: model(), language: 'en' })).toAi.length, 1);
+    app.ai.reply = () => '{"answer":"New","cot":"New"}';
+    const optimize = { datasetId: idsA.dataset, model: model(), advice: 'x', language: 'en' };
+    assert.equal((await own('POST', 'datasets/optimize', optimize)).toAi.length, 1);
+
+    const before = await snapshot();
+    await own('DELETE', `datasets?id=${idsA.dataset}`);
+    assert.deepEqual(changes(before, await snapshot()), { [`Datasets ${idsA.dataset}`]: null });
+  });
+
+  test('a question of a chunk of another project', async () => {
+    await update('questions', idsA.question, { chunkId: idsC.chunk });
+    const json = { questionId: idsA.question, model: model(), rounds: 1, language: 'en' };
+    for (const part of ['datasets', 'dataset-conversations'])
+      assert.equal((await own('POST', part, json, 500)).toAi.length, 0);
+  });
+
+  test('images and tests', async () => {
+    await update('imageDatasets', idsA.imageDataset, { questionId: idsC.imageQuestion });
+    const { json } = await own('GET', `image-datasets/${idsA.imageDataset}`);
+    assert.deepEqual(json.questionData, { id: 'x', question: 'an answered one' });
+    await update('imageDatasets', idsA.imageDataset, { questionId: idsA.imageQuestion });
+    await update('questions', idsA.imageQuestion, { templateId: idsC.template });
+    assert.equal((await own('GET', `image-datasets/${idsA.imageDataset}`)).json.questionTemplate, undefined);
+
+    await update('evalDatasets', idsA.evalDataset, { chunkId: idsC.chunk });
+    assert.equal((await own('GET', `eval-datasets/${idsA.evalDataset}`)).json.chunks, null);
+    assert.equal((await own('GET', 'eval-datasets')).json.items[0].chunks, null);
+  });
+
+  test('counts leave the other project out', async () => {
+    const count = async () => {
+      const { data } = (await own('GET', 'questions?page=1&size=10')).json;
+      const { templates } = (await own('GET', 'questions/templates')).json;
+      const { template } = (await own('GET', `questions/templates/${idsA.template}`)).json;
+      const byTag = (await own('GET', `questions/tree?tag=${secretOf(idsA)}`)).json;
+      const datasets = Object.fromEntries([...data, ...byTag].map(({ id, datasetCount }) => [id, datasetCount]));
+      return [datasets, templates[0].usageCount, template.usageCount];
+    };
+    const before = await count();
+    assert.deepEqual([before[0][idsA.question], before[1], before[2]], [2, 1, 1]);
+    await update('datasets', idsC.dataset, { questionId: idsA.question });
+    await update('datasetConversations', idsC.conversation, { questionId: idsA.question });
+    await update('imageDatasets', idsC.imageDataset, { imageId: idsA.image, question: 'q' });
+    await update('questions', idsC.imageQuestion, { templateId: idsA.template });
+    assert.deepEqual(await count(), before);
+  });
+
+  test('the next and the previous item stay in the project', async () => {
+    // Both projects have one row each, so any neighbour is of the other project
+    for (const part of [
+      `datasets/${idsA.dataset}`,
+      `dataset-conversations/${idsA.conversation}`,
+      `eval-datasets/${idsA.evalDataset}`
+    ])
+      for (const type of ['prev', 'next']) assert.equal((await own('GET', `${part}?operateType=${type}`)).json, null);
+  });
+
+  test('pictures are only read from the folder of the project', async () => {
+    const zipped = async () => {
+      const answer = await fetch(app.baseUrl + url('image-datasets/export-zip'), {
+        headers: { cookie: people.b.cookie }
+      });
+      assert.equal(answer.status, 200);
+      const zip = new AdmZip(Buffer.from(await answer.arrayBuffer()));
+      return zip.getEntries().map(entry => [entry.entryName, entry.getData()]);
+    };
+    assert.deepEqual(await zipped(), [['pic.png', pictureOf(idsA)]]);
+    const { json } = await own('GET', `image-datasets/${idsA.imageDataset}`);
+    assert.equal(json.base64, `data:image/png;base64,${pictureOf(idsA).toString('base64')}`);
+
+    const row = await app.db.imageDatasets.findUnique({ where: { id: idsA.imageDataset } });
+    const imageName = `../../${idsC.project}/images/pic.png`;
+    await app.db.imageDatasets.create({ data: { ...row, id: 'bad-name', imageName } });
+    assert.deepEqual(await zipped(), [['pic.png', pictureOf(idsA)]]);
+    assert.equal((await own('GET', 'image-datasets/bad-name')).json.base64, null);
+    assert.equal((await own('PUT', 'image-datasets/bad-name', { note: 'New' })).json.base64, null);
+    const list = (await own('GET', 'image-datasets')).json.data;
+    assert.equal(list.find(({ id }) => id === 'bad-name').base64, null);
+  });
+});
+
 test('GA pairs are made with the default model of the person who asks', async () => {
   const { b } = people;
   const url = part => `/api/projects/${idsA.project}/${part}`;
@@ -1090,4 +1371,60 @@ test('GA pairs are made with the default model of the person who asks', async ()
     );
   }
   assert.equal(await app.db.gaPairs.count({ where: { projectId: idsA.project } }), 3);
+});
+
+test('a request without the id that it needs changes nothing', async () => {
+  const before = await snapshot();
+  const { question, chunk, evalDataset } = idsA;
+  for (const [method, part, json] of [
+    ['PUT', 'questions', { question: 'New' }],
+    ['PUT', 'questions', { id: '', question: 'New' }],
+    ['PUT', 'questions', { id: { not: '' }, question: 'New' }],
+    ['POST', 'questions', { question: 'New', label: 'l' }],
+    ['POST', 'questions', { question: 'New', label: 'l', chunkId: { not: '' } }],
+    ...[undefined, [], question, [{ not: '' }], [null]].map(questionIds => [
+      'DELETE',
+      'questions/batch-delete',
+      { questionIds }
+    ]),
+    ['POST', 'questions/export', { selectedIds: [{ not: '' }] }],
+    ['POST', 'tags', {}],
+    ['POST', 'tags', { tagName: { not: '' } }],
+    ['PUT', 'tags', { tags: 'x' }],
+    ['PUT', 'tags', { tags: { id: { not: '' }, label: 'New' } }],
+    ['DELETE', 'tags'],
+    ['GET', 'distill/questions/by-tag'],
+    ['DELETE', 'datasets'],
+    ['PATCH', 'datasets', { answer: 'New' }],
+    ['POST', 'datasets', { model: model() }],
+    ['POST', 'datasets', { questionId: question }],
+    ['POST', 'datasets/optimize', { model: model(), advice: 'x' }],
+    ['POST', 'datasets/generate-eval-variant', { model: model() }],
+    ['POST', 'datasets/batch-evaluate', {}],
+    ['POST', 'dataset-conversations', { model: model() }],
+    ['PUT', `dataset-conversations/${idsA.conversation}`, { messages: 'x' }],
+    ['POST', 'batch-add-manual-ga', { gaPair: PAIR }],
+    ['POST', 'batch-generateGA', { fileIds: [idsA.file] }],
+    ['PATCH', `files/${idsA.file}/ga-pairs`, { isActive: false }],
+    ...[undefined, [], evalDataset, [{ not: '' }]].map(ids => ['DELETE', 'eval-datasets', { ids }]),
+    ['POST', 'eval-datasets', [{ question: 'New', correctAnswer: 'New', chunkId: chunk }]],
+    ['POST', 'eval-datasets', { items: [{ question: 'New', correctAnswer: 'New', chunkId: { not: '' } }] }]
+  ]) {
+    const { status, text } = await people.b.send(method, `/api/projects/${idsA.project}/${part}`, { json });
+    assert.equal(status, 400, `${method} ${part} ${JSON.stringify(json)}: ${text}`);
+  }
+  assert.deepEqual(changes(before, await snapshot()), {});
+});
+
+test('a new tag and a new question for an image', async () => {
+  const send = (method, part, json) => people.b.send(method, `/api/projects/${idsA.project}/${part}`, { json });
+  const { json } = await send('PUT', 'tags', { tags: { label: 'New', parentId: idsA.tag } });
+  assert.deepEqual([json.tags.parentId, json.tags.projectId], [idsA.tag, idsA.project]);
+  const refused = await send('PUT', 'tags', { tags: { label: 'New', parentId: idsC.tag } });
+  assert.equal(refused.status, 404);
+
+  const question = { question: 'New', chunkId: '', label: '', imageId: idsA.image, imageName: '../x.png' };
+  assert.equal((await send('POST', 'questions', question)).status, 200);
+  const saved = await app.db.questions.findFirst({ where: { question: 'New' }, include: { chunk: true } });
+  assert.deepEqual([saved.imageName, saved.label, saved.chunk.name], ['pic.png', 'image', 'Image Chunk']);
 });

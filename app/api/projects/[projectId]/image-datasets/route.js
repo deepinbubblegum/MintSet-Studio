@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getImageDatasetsByProject } from '@/lib/db/imageDatasets';
-import { getProjectPath } from '@/lib/db/base';
+import { projectFile } from '@/lib/util/project-file';
 import fs from 'fs/promises';
 import path from 'path';
+import { withAuth } from '@/lib/auth/guard';
 
 // 获取图片数据集列表
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
@@ -44,14 +45,11 @@ export async function GET(request, { params }) {
       });
     }
 
-    // 获取项目路径
-    const projectPath = await getProjectPath(projectId);
-
     // 为每个数据集添加图片 base64
     const datasetsWithImages = await Promise.all(
       result.data.map(async dataset => {
         try {
-          const imagePath = path.join(projectPath, 'images', dataset.imageName);
+          const imagePath = await projectFile(projectId, 'images', dataset.imageName);
           const imageBuffer = await fs.readFile(imagePath);
           const base64 = imageBuffer.toString('base64');
           const ext = path.extname(dataset.imageName).toLowerCase();
@@ -79,4 +77,4 @@ export async function GET(request, { params }) {
     console.error('Failed to get image datasets:', error);
     return NextResponse.json({ error: error.message || 'Failed to get image datasets' }, { status: 500 });
   }
-}
+});

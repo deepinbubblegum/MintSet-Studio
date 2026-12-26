@@ -5,11 +5,12 @@
 
 import { NextResponse } from 'next/server';
 import { getAllDatasetConversations } from '@/lib/db/dataset-conversations';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * 导出多轮对话数据集
  */
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
@@ -65,4 +66,4 @@ export async function GET(request, { params }) {
       { status: 500 }
     );
   }
-}
+});

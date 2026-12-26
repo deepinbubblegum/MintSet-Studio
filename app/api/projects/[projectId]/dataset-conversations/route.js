@@ -9,11 +9,12 @@ import {
   createDatasetConversation
 } from '@/lib/db/dataset-conversations';
 import { generateMultiTurnConversation } from '@/lib/services/multi-turn/index';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * 获取多轮对话数据集列表（支持分页和筛选）
  */
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
@@ -62,74 +63,77 @@ export async function GET(request, { params }) {
       { status: 500 }
     );
   }
-}
+});
 
 /**
  * 创建多轮对话数据集
  */
-export async function POST(request, { params }) {
-  try {
-    const { projectId } = params;
-    const body = await request.json();
+export const POST = withAuth(
+  { scope: 'project', ids: { body: { questionId: 'questions' } } },
+  async (request, { params }) => {
+    try {
+      const { projectId } = params;
+      const body = await request.json();
 
-    const { questionId, systemPrompt, scenario, rounds, roleA, roleB, model, language = '中文' } = body;
+      const { questionId, systemPrompt, scenario, rounds, roleA, roleB, model, language = '中文' } = body;
 
-    if (!questionId) {
+      if (!questionId) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: '问题ID不能为空'
+          },
+          { status: 400 }
+        );
+      }
+
+      if (!model || !model.modelId) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: '模型配置不能为空'
+          },
+          { status: 400 }
+        );
+      }
+
+      // 构建配置
+      const config = {
+        systemPrompt: systemPrompt || '',
+        scenario: scenario || '',
+        rounds: rounds || 3,
+        roleA: roleA || '用户',
+        roleB: roleB || '助手',
+        model: { ...model, projectId },
+        language
+      };
+
+      // 生成多轮对话
+      const result = await generateMultiTurnConversation(projectId, questionId, config);
+
+      if (!result.success) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: result.error
+          },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        data: result.data
+      });
+    } catch (error) {
+      console.error('创建多轮对话数据集失败:', error);
       return NextResponse.json(
         {
           success: false,
-          message: '问题ID不能为空'
-        },
-        { status: 400 }
-      );
-    }
-
-    if (!model || !model.modelId) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: '模型配置不能为空'
-        },
-        { status: 400 }
-      );
-    }
-
-    // 构建配置
-    const config = {
-      systemPrompt: systemPrompt || '',
-      scenario: scenario || '',
-      rounds: rounds || 3,
-      roleA: roleA || '用户',
-      roleB: roleB || '助手',
-      model,
-      language
-    };
-
-    // 生成多轮对话
-    const result = await generateMultiTurnConversation(projectId, questionId, config);
-
-    if (!result.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: result.error
+          message: error.message
         },
         { status: 500 }
       );
     }
-
-    return NextResponse.json({
-      success: true,
-      data: result.data
-    });
-  } catch (error) {
-    console.error('创建多轮对话数据集失败:', error);
-    return NextResponse.json(
-      {
-        success: false,
-        message: error.message
-      },
-      { status: 500 }
-    );
   }
-}
+);

@@ -4,11 +4,13 @@ import archiver from 'archiver';
 import { getProjectPath } from '@/lib/db/base';
 import path from 'path';
 import fs from 'fs';
+import { withAuth } from '@/lib/auth/guard';
+import { projectFile } from '@/lib/util/project-file';
 
 /**
  * 导出图片文件压缩包
  */
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
@@ -52,8 +54,9 @@ export async function GET(request, { params }) {
 
     let addedCount = 0;
     for (const imageName of imageNames) {
-      const imagePath = path.join(imageDir, imageName);
-      if (fs.existsSync(imagePath)) {
+      // One bad name in an older row must not stop the export
+      const imagePath = await projectFile(projectId, 'images', imageName).catch(() => null);
+      if (imagePath && fs.existsSync(imagePath)) {
         archive.file(imagePath, { name: imageName });
         addedCount++;
       }
@@ -82,4 +85,4 @@ export async function GET(request, { params }) {
       { status: 500 }
     );
   }
-}
+});

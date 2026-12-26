@@ -6,11 +6,13 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { processTask } from '@/lib/services/tasks/index';
+import { withAuth } from '@/lib/auth/guard';
+import { pickFields } from '@/lib/util/pick-fields';
 
 /**
  * 创建批量数据集评估任务
  */
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { model, language = 'zh-CN' } = await request.json();
@@ -23,13 +25,27 @@ export async function POST(request, { params }) {
       return NextResponse.json({ success: false, message: '模型配置不能为空' }, { status: 400 });
     }
 
+    const modelInfo = pickFields(model, [
+      'providerId',
+      'providerName',
+      'endpoint',
+      'apiKey',
+      'modelId',
+      'modelName',
+      'type',
+      'temperature',
+      'maxTokens',
+      'topP',
+      'topK'
+    ]);
+
     // 创建批量评估任务
     const newTask = await db.task.create({
       data: {
         projectId,
         taskType: 'dataset-evaluation',
         status: 0, // 初始状态: 处理中
-        modelInfo: JSON.stringify(model),
+        modelInfo: JSON.stringify({ ...modelInfo, projectId }),
         language: language || 'zh-CN',
         detail: '',
         totalCount: 0,
@@ -52,4 +68,4 @@ export async function POST(request, { params }) {
     console.error('创建批量评估任务失败:', error);
     return NextResponse.json({ success: false, message: `创建任务失败: ${error.message}` }, { status: 500 });
   }
-}
+});

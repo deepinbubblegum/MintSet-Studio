@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createDataset } from '@/lib/db/datasets';
 import { nanoid } from 'nanoid';
+import { withAuth } from '@/lib/auth/guard';
 
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { datasets, sourceInfo } = await request.json();
@@ -106,4 +107,4 @@ export async function POST(request, { params }) {
     console.error('Import datasets error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});
