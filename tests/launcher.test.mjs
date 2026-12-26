@@ -12,7 +12,7 @@ const nextPath = require.resolve('next');
 const open = [];
 
 beforeEach(() => {
-  delete process.env.TRUST_PROXY;
+  for (const name of ['TRUST_PROXY', 'ADMIN_USERNAME', 'ADMIN_PASSWORD']) delete process.env[name];
 });
 
 afterEach(() => {
@@ -53,9 +53,25 @@ async function stampedHeaders(lines, trustProxy) {
   return [req.headers['x-client-ip'], req.headers['x-client-proto']];
 }
 
-/** Puts a stand-in for Next where the launcher loads it */
-function fakeNext(app) {
-  const seen = {};
+/**
+ * Puts a stand-in for Next where the launcher loads it. `answers` holds what the app's own routes
+ * reply to the launcher, as [status, body]; by default an account exists.
+ */
+function fakeNext(app, answers = {}) {
+  const seen = { calls: [] };
+  const routes = { '/api/internal/auth-check': [200, { status: 'login' }], ...answers };
+  const { getRequestHandler } = app;
+  if (getRequestHandler)
+    app.getRequestHandler = () => {
+      const handle = getRequestHandler();
+      return async (req, res) => {
+        if (!routes[req.url]) return handle(req, res);
+        const [status, answer] = routes[req.url];
+        const body = JSON.parse((await req.toArray()).join(''));
+        seen.calls.push({ url: req.url, method: req.method, secret: req.headers['x-internal-secret'], body });
+        res.writeHead(status).end(JSON.stringify(answer));
+      };
+    };
   const next = options => {
     const { NODE_ENV, PORT, INTERNAL_AUTH_SECRET, SETUP_TOKEN } = process.env;
     Object.assign(seen, { options, env: { NODE_ENV, PORT, INTERNAL_AUTH_SECRET, SETUP_TOKEN } });
@@ -120,6 +136,12 @@ test('a request whose client already left does not keep the forged address', () 
   assert.deepEqual(req.headers, { 'x-client-ip': '', 'x-client-proto': 'http' });
 });
 
+test('the header that makes Next skip middleware never gets through', () => {
+  const req = { headers: { 'x-prerender-revalidate': 'the id in .next/prerender-manifest.json' }, socket: {} };
+  stampRequest(req);
+  assert.equal('x-prerender-revalidate' in req.headers, false);
+});
+
 test('startServer holds and stamps requests and upgrades until Next is ready', async () => {
   let finishPrepare;
   const upgrades = [];
@@ -178,7 +200,7 @@ test('startServer rejects on a busy or invalid port without loading Next', async
   await once(busy, 'listening');
   await assert.rejects(startServer({ dev: false, port: busy.address().port }), { code: 'EADDRINUSE' });
   await assert.rejects(startServer({ dev: false, port: NaN }), { code: 'ERR_SOCKET_BAD_PORT' });
-  assert.deepEqual(seen, {});
+  assert.deepEqual(seen, { calls: [] });
 });
 
 for (const address of ['127.0.0.1', '0.0.0.0'])
@@ -190,7 +212,7 @@ for (const address of ['127.0.0.1', '0.0.0.0'])
     const { port } = holder.address();
     await assert.rejects(startServer({ dev: false, port }), { code: 'EADDRINUSE' });
     assert.equal(await checkPort(port), true);
-    assert.deepEqual(seen, {});
+    assert.deepEqual(seen, { calls: [] });
     assert.equal(await (await fetch(`http://127.0.0.1:${port}/`)).text(), 'holder');
   });
 
@@ -239,4 +261,76 @@ test('startServer frees the port when Next cannot start', async () => {
   const again = track(http.createServer());
   again.listen(port);
   await once(again, 'listening');
+});
+
+/** An app that is ready at once and has nothing else to say */
+const readyApp = () => ({
+  prepare: async () => {},
+  getRequestHandler: () => (req, res) => res.end(),
+  upgradeHandler() {}
+});
+const setup = [200, { status: 'setup' }];
+const output = log => log.mock.calls.map(call => call.arguments.join(' ')).join('\n');
+
+test('the setup token is printed only while there is no account', async t => {
+  const log = t.mock.method(console, 'log', () => {});
+  let seen = fakeNext(readyApp());
+  track(await startServer({ dev: false, port: 0 }));
+  assert.equal(output(log), '');
+  assert.deepEqual(seen.calls, [
+    {
+      url: '/api/internal/auth-check',
+      method: 'POST',
+      secret: process.env.INTERNAL_AUTH_SECRET,
+      body: { path: '/', starting: true }
+    }
+  ]);
+
+  seen = fakeNext(readyApp(), { '/api/internal/auth-check': setup });
+  track(await startServer({ dev: false, port: 0 }));
+  assert.match(output(log), new RegExp(process.env.SETUP_TOKEN));
+  assert.ok(!output(log).includes(process.env.INTERNAL_AUTH_SECRET));
+  assert.equal(seen.calls.length, 1);
+});
+
+test('ADMIN_USERNAME and ADMIN_PASSWORD create the first admin, and are ignored once an account exists', async t => {
+  const log = t.mock.method(console, 'log', () => {});
+  const answers = { '/api/internal/auth-check': setup, '/api/auth/setup': [201, {}] };
+  process.env.ADMIN_USERNAME = 'admin';
+  process.env.ADMIN_PASSWORD = 'private password';
+  let seen = fakeNext(readyApp(), answers);
+  track(await startServer({ dev: false, port: 0 }));
+  assert.equal(seen.calls[1].url, '/api/auth/setup');
+  assert.deepEqual(seen.calls[1].body, {
+    token: process.env.SETUP_TOKEN,
+    username: 'admin',
+    password: 'private password'
+  });
+  assert.doesNotMatch(output(log), /private/);
+  assert.ok(!output(log).includes(process.env.SETUP_TOKEN));
+
+  seen = fakeNext(readyApp(), { '/api/auth/setup': [500, {}] });
+  track(await startServer({ dev: false, port: 0 }));
+  assert.equal(seen.calls.length, 1);
+});
+
+test('a refused admin stops the start and frees the port', async () => {
+  const port = await freePort();
+  const answers = { '/api/internal/auth-check': setup, '/api/auth/setup': [400, { error: 'Too short' }] };
+  for (const env of [{ ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: 'secret' }, { ADMIN_PASSWORD: 'secret' }]) {
+    delete process.env.ADMIN_USERNAME;
+    Object.assign(process.env, env);
+    fakeNext(readyApp(), answers);
+    await assert.rejects(startServer({ dev: false, port }), error => {
+      assert.match(error.message, /ADMIN_USERNAME.*Too short/);
+      assert.doesNotMatch(error.stack, /secret/);
+      return true;
+    });
+  }
+  assert.equal(await checkPort(port), false);
+});
+
+test('an app that cannot read its accounts does not start', async () => {
+  fakeNext(readyApp(), { '/api/internal/auth-check': [500, {}] });
+  await assert.rejects(startServer({ dev: false, port: 0 }), /accounts/);
 });

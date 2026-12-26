@@ -17,6 +17,8 @@
     "start": "node electron/scripts/start.cjs",
     "lint": "next lint",
     "test": "node --import ./tests/hook.mjs --test tests/*.test.mjs",
+    "test:e2e": "node tests/e2e/harness.mjs",
+    "reset-password": "node electron/scripts/reset-password.cjs",
     "electron": "electron .",
     "electron-dev": "concurrently \"pnpm dev\" \"wait-on http://localhost:1717 && electron .\"",
     "electron-pack": "electron-builder --dir",

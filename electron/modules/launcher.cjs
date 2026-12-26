@@ -21,6 +21,7 @@ const plainIp = address => address?.replace(/^::ffff:(?=\d+\.)/i, '');
 /**
  * Writes the caller's real address and protocol to `x-client-ip` and `x-client-proto`, over
  * whatever the caller sent. Only the last proxy's entry is trusted, and only with TRUST_PROXY=1.
+ * Also drops the one header that lets a caller skip middleware.
  * @param {http.IncomingMessage} req
  */
 function stampRequest(req) {
@@ -32,6 +33,8 @@ function stampRequest(req) {
   req.headers['x-client-ip'] = net.isIP(ip) ? ip : (plainIp(req.socket.remoteAddress) ?? '');
   // This server only speaks plain HTTP
   req.headers['x-client-proto'] = proto === 'https' ? 'https' : 'http';
+  // Next runs no middleware when this holds the build's preview id, which every copy of a release shares
+  delete req.headers['x-prerender-revalidate'];
 }
 
 /**
@@ -83,13 +86,41 @@ async function listen(server, port, hostname) {
   throw Object.assign(new Error(`Port in use: ${address} does not lead to this server`), { code: 'EADDRINUSE' });
 }
 
+/**
+ * Runs once the app answers: creates the first admin from the environment or prints the setup
+ * token, but only while no account exists. Throws when the environment's admin is refused.
+ */
+async function openAccounts(port) {
+  const post = (path, body) =>
+    fetch(`http://127.0.0.1:${port}${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-internal-secret': process.env.INTERNAL_AUTH_SECRET },
+      body: JSON.stringify(body),
+      redirect: 'manual'
+    });
+
+  const check = await post('/api/internal/auth-check', { path: '/', starting: true });
+  if (!check.ok) throw new Error(`Could not read the accounts: the app answered ${check.status}`);
+  if ((await check.json()).status !== 'setup') return;
+
+  const { ADMIN_USERNAME: username, ADMIN_PASSWORD: password, SETUP_TOKEN: token } = process.env;
+  if (!username && !password) {
+    console.log(`There is no account yet. Open the app and enter this setup token: ${token}`);
+    return;
+  }
+  const created = await post('/api/auth/setup', { token, username, password });
+  if (created.ok) return;
+  const { error } = await created.json().catch(() => ({}));
+  throw new Error(`ADMIN_USERNAME and ADMIN_PASSWORD were refused: ${error ?? created.status}`);
+}
+
 // The stack only: other fields of an error may hold request headers
 function logFailure(req, error) {
   console.error(`Failed to handle ${req.method} ${req.url}: ${error?.stack ?? error}`);
 }
 
 /**
- * Starts the app. Resolves once it is listening and ready, rejects if either fails.
+ * Starts the app. Resolves once it is listening and ready, rejects if that or the first admin's creation fails.
  * @param {{ dev: boolean, port: number, hostname?: string, dir?: string }} options All interfaces without `hostname`
  * @returns {Promise<http.Server>}
  */
@@ -147,6 +178,7 @@ async function startServer({ dev, port, hostname, dir = path.join(__dirname, '..
     // Not a public method: a Next upgrade may rename it
     if (typeof app.upgradeHandler !== 'function') throw new Error('This Next version has no upgradeHandler');
     settle.resolve();
+    await openAccounts(port);
   } catch (error) {
     settle.reject(error);
     closeServer(server);

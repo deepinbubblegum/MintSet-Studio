@@ -1,0 +1,242 @@
+// Runs the real app on a throwaway database and folder, with an AI that only pretends.
+// As a script (`npm run test:e2e [-- files]`) it builds the app once and then runs the e2e tests.
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const { PrismaClient } = require('@prisma/client');
+const { hashPassword } = require('../../electron/modules/password.cjs');
+
+export const root = path.resolve(import.meta.dirname, '../..');
+export const PASSWORD = 'e2e test password';
+const NEXT = path.join(root, 'node_modules/next/dist/bin/next');
+
+const databaseUrl = dir => `file:${path.join(dir, 'e2e.sqlite').replaceAll('\\', '/')}`;
+const makeDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-e2e-'));
+const removeDir = dir => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+
+/** The environment of a child process: this one's, less whatever would change how the app behaves */
+function cleanEnv(dir, extra) {
+  const env = { ...process.env, DATABASE_URL: databaseUrl(dir), NEXT_TELEMETRY_DISABLED: '1' };
+  for (const name of ['ADMIN_USERNAME', 'ADMIN_PASSWORD', 'TRUST_PROXY', 'COOKIE_SECURE', 'NODE_ENV', 'NODE_OPTIONS'])
+    delete env[name];
+  return { ...env, ...extra };
+}
+
+function run(args, options) {
+  const { status, stdout, stderr } = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', ...options });
+  if (status !== 0) throw new Error(`${args.join(' ')} failed\n${stdout ?? ''}${stderr ?? ''}`);
+}
+
+function createDatabase(dir) {
+  run([require.resolve('prisma/build/index.js'), 'db', 'push', '--skip-generate'], { env: cleanEnv(dir) });
+}
+
+async function until(condition, what) {
+  for (let i = 0; i < 200; i++) {
+    if (condition()) return;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+/**
+ * An OpenAI-compatible chat server.
+ * requests: one entry per call, { key, endpoint, path, body, at, closedAt }; closedAt is set only when the
+ * caller hung up before the answer was complete.
+ */
+export async function startAi() {
+  const requests = [];
+  let gate = Promise.resolve();
+  const ai = {
+    requests,
+    /** What the AI says; may be replaced */
+    reply: () => 'mock answer',
+    /** Keeps every answer back until the returned function is called */
+    hold() {
+      let release;
+      gate = new Promise(resolve => (release = resolve));
+      return release;
+    },
+    waitFor: count => until(() => requests.length >= count, `${count} AI requests`),
+    closed: count => until(() => requests.filter(r => r.closedAt).length >= count, `${count} closed AI requests`)
+  };
+
+  const server = http.createServer(async (req, res) => {
+    const body = JSON.parse((await req.toArray()).join('') || '{}');
+    const key = req.headers.authorization?.replace(/^Bearer /, '');
+    const entry = { key, endpoint: `http://${req.headers.host}`, path: req.url, body, at: Date.now() };
+    requests.push(entry);
+    res.on('close', () => {
+      if (!res.writableFinished) entry.closedAt = Date.now();
+    });
+    await gate;
+    if (res.destroyed) return;
+
+    const content = ai.reply(body);
+    const base = { id: 'mock', created: 0, model: body.model };
+    const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };
+    if (body.stream) {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const send = data =>
+        res.write(`data: ${JSON.stringify({ ...base, object: 'chat.completion.chunk', ...data })}\n\n`);
+      for (const part of content.match(/.{1,5}/gs) ?? [])
+        send({ choices: [{ index: 0, delta: { role: 'assistant', content: part }, finish_reason: null }] });
+      send({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage });
+      return res.end('data: [DONE]\n\n');
+    }
+    const message = { role: 'assistant', content };
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        ...base,
+        object: 'chat.completion',
+        choices: [{ index: 0, message, finish_reason: 'stop' }],
+        usage
+      })
+    );
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  ai.url = `http://127.0.0.1:${server.address().port}/v1`;
+  ai.stop = () => {
+    server.close();
+    server.closeAllConnections();
+  };
+  return ai;
+}
+
+/**
+ * Sends a request exactly as written: unlike fetch, it leaves the path alone and allows any header.
+ * @returns {Promise<{ status: number, headers: object, text: string, json: any }>} json is undefined for other content
+ */
+export async function send(baseUrl, method, requestPath, { headers = {}, json, body } = {}) {
+  const { hostname, port } = new URL(baseUrl);
+  const all = { ...(json === undefined ? {} : { 'content-type': 'application/json' }), ...headers };
+  const req = http.request({ hostname, port, method, path: requestPath, headers: all, agent: false });
+  req.end(json === undefined ? body : JSON.stringify(json));
+  const [res] = await once(req, 'response');
+  const text = Buffer.concat(await res.toArray()).toString();
+  const isJson = res.headers['content-type']?.includes('application/json');
+  return { status: res.statusCode, headers: res.headers, text, json: isJson ? JSON.parse(text) : undefined };
+}
+
+/** Waits until the app is ready; rejects with its output when it exits first */
+async function untilReady(child, output) {
+  await until(() => /is ready on|Ready in/.test(output()) || child.exitCode !== null, 'the app to start');
+  if (child.exitCode !== null)
+    throw Object.assign(new Error(`The app exited\n${output()}`), { exitCode: child.exitCode, output: output() });
+}
+
+function start(args, options) {
+  const child = spawn(process.execPath, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
+  let text = '';
+  for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', part => (text += part));
+  const kill = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    child.kill();
+    await once(child, 'exit');
+  };
+  return { child, output: () => text, kill };
+}
+
+/**
+ * Starts the app the way `npm start` does. Needs a build.
+ * @param {{ dataDir?: string, admin?: boolean, env?: object }} options dataDir of an app that was stopped with
+ *   { keep: true }; admin: false leaves the app without any account
+ * @returns {Promise<{ baseUrl: string, dataDir: string, db: PrismaClient, ai: object, output: () => string,
+ *   send: Function, login: Function, stop: Function }>}
+ */
+export async function startApp({ dataDir, admin = true, env = {} } = {}) {
+  const dir = dataDir ?? makeDir();
+  if (!dataDir) createDatabase(dir);
+  const adminEnv = admin ? { ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: PASSWORD } : {};
+  const { child, output, kill } = start([path.join(root, 'electron/scripts/start.cjs')], {
+    cwd: dir,
+    env: cleanEnv(dir, { PORT: '0', ...adminEnv, ...env })
+  });
+  try {
+    await untilReady(child, output);
+  } catch (error) {
+    await kill();
+    if (!dataDir) removeDir(dir);
+    throw error;
+  }
+
+  const baseUrl = `http://127.0.0.1:${output().match(/is ready on http:\/\/localhost:(\d+)/)[1]}`;
+  const db = new PrismaClient({ datasourceUrl: databaseUrl(dir) });
+  const ai = await startAi();
+  return {
+    baseUrl,
+    dataDir: dir,
+    db,
+    ai,
+    output,
+    send: (...args) => send(baseUrl, ...args),
+
+    /**
+     * Logs in, after creating the account when there is none with that name.
+     * @returns {Promise<{ user: object, cookie: string, send: Function }>}
+     */
+    async login(name, { role = 'user' } = {}) {
+      if (!(await db.users.findUnique({ where: { username: name } })))
+        await db.users.create({ data: { username: name, passwordHash: await hashPassword(PASSWORD), role } });
+      const answer = await send(baseUrl, 'POST', '/api/auth/login', { json: { username: name, password: PASSWORD } });
+      if (answer.status !== 200) throw new Error(`Login as ${name} answered ${answer.status}: ${answer.text}`);
+      const cookie = answer.headers['set-cookie'][0].split(';')[0];
+      return {
+        user: answer.json,
+        cookie,
+        send: (method, requestPath, options = {}) =>
+          send(baseUrl, method, requestPath, { ...options, headers: { cookie, ...options.headers } })
+      };
+    },
+
+    async stop({ keep = false } = {}) {
+      await kill();
+      ai.stop();
+      await db.$disconnect();
+      if (!keep) removeDir(dir);
+    }
+  };
+}
+
+/** Starts Next without the launcher, which nobody should do */
+export async function startBareNext(port) {
+  const dir = makeDir();
+  const { child, output, kill } = start([NEXT, 'start', root, '-p', String(port)], { cwd: dir, env: cleanEnv(dir) });
+  const stop = async () => {
+    await kill();
+    removeDir(dir);
+  };
+  try {
+    await untilReady(child, output);
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return { baseUrl: `http://127.0.0.1:${port}`, output, stop };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const dir = makeDir();
+  try {
+    createDatabase(dir);
+    run([NEXT, 'build', root], { env: cleanEnv(dir), stdio: 'inherit' });
+  } finally {
+    removeDir(dir);
+  }
+  const files = process.argv.slice(2);
+  if (files.length === 0) files.push('tests/e2e/*.e2e.mjs');
+  const { status } = spawnSync(process.execPath, ['--import', './tests/hook.mjs', '--test', ...files], {
+    cwd: root,
+    stdio: 'inherit'
+  });
+  process.exitCode = status ?? 1;
+}
