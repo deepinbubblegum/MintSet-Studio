@@ -33,14 +33,16 @@ export default function ImageDatasetHeader({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Button
             startIcon={<NavigateBeforeIcon />}
-            onClick={() => router.push(`/projects/${projectId}/image-datasets`)}
-          >
+            onClick={() => router.push(`/projects/${projectId}/image-datasets`)}>
             {t('imageDatasets.title', '图片数据集')}
           </Button>
           <Divider orientation="vertical" flexItem />
           <Typography variant="body2" color="text.secondary">
-            共 {datasetsAllCount} 个数据集，已确认 {datasetsConfirmCount} 个 (
-            {datasetsAllCount > 0 ? ((datasetsConfirmCount / datasetsAllCount) * 100).toFixed(2) : 0}%)
+            {t('datasets.stats', {
+              total: datasetsAllCount,
+              confirmed: datasetsConfirmCount,
+              percentage: datasetsAllCount > 0 ? ((datasetsConfirmCount / datasetsAllCount) * 100).toFixed(2) : 0
+            })}
           </Typography>
         </Box>
 
@@ -62,8 +64,7 @@ export default function ImageDatasetHeader({
               disabled={unconfirming}
               onClick={onUnconfirm}
               startIcon={unconfirming ? <CircularProgress size={16} /> : <UndoIcon />}
-              sx={{ mr: 1 }}
-            >
+              sx={{ mr: 1 }}>
               {unconfirming ? t('common.unconfirming', '取消中...') : t('datasets.unconfirm', '取消确认')}
             </Button>
           ) : (

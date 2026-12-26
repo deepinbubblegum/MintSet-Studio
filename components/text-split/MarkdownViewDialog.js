@@ -154,27 +154,27 @@ export default function MarkdownViewDialog({ open, text, onClose, projectId, onS
     });
 
     if (!text) {
-      setError(t('textSplit.missingRequiredData') + ': text 为空');
+      setError(t('textSplit.missingRequiredData') + ': text');
       return;
     }
 
     if (!text.fileId) {
-      setError(t('textSplit.missingRequiredData') + ': fileId 不存在');
+      setError(t('textSplit.missingRequiredData') + ': fileId');
       return;
     }
 
     if (!text.fileName) {
-      setError(t('textSplit.missingRequiredData') + ': fileName 不存在');
+      setError(t('textSplit.missingRequiredData') + ': fileName');
       return;
     }
 
     if (!text.content) {
-      setError(t('textSplit.missingRequiredData') + ': content 不存在');
+      setError(t('textSplit.missingRequiredData') + ': content');
       return;
     }
 
     if (!projectId) {
-      setError(t('textSplit.missingRequiredData') + ': projectId 不存在');
+      setError(t('textSplit.missingRequiredData') + ': projectId');
       return;
     }
 
@@ -279,8 +279,7 @@ export default function MarkdownViewDialog({ open, text, onClose, projectId, onS
                     borderRadius: 1,
                     border: '1px dashed',
                     borderColor: 'divider'
-                  }}
-                >
+                  }}>
                   <Typography variant="subtitle2" gutterBottom>
                     {t('textSplit.chunksPreview')}
                   </Typography>
@@ -307,8 +306,7 @@ export default function MarkdownViewDialog({ open, text, onClose, projectId, onS
               startIcon={<SaveIcon />}
               disabled={splitPoints.length === 0 || saving}
               onClick={handleConfirmSave}
-              size="small"
-            >
+              size="small">
               {saving ? t('common.saving') : t('textSplit.saveSplitPoints')}
             </Button>
           </Box>
@@ -344,8 +342,7 @@ export default function MarkdownViewDialog({ open, text, onClose, projectId, onS
               }
             }}
             onMouseUp={handleTextSelection}
-            ref={contentRef}
-          >
+            ref={contentRef}>
             {/* 渲染带有分割点标记的内容 */}
             {customSplitMode && splitPoints.length > 0 ? (
               <Box>
@@ -365,8 +362,7 @@ export default function MarkdownViewDialog({ open, text, onClose, projectId, onS
                               marginTop: '8px',
                               marginBottom: '8px',
                               position: 'relative'
-                            }}
-                          >
+                            }}>
                             <span
                               style={{
                                 position: 'absolute',
@@ -377,8 +373,7 @@ export default function MarkdownViewDialog({ open, text, onClose, projectId, onS
                                 padding: '0 6px',
                                 borderRadius: '4px',
                                 fontSize: '12px'
-                              }}
-                            >
+                              }}>
                               {splitPointIndex + 1}
                             </span>
                           </span>
@@ -414,8 +409,7 @@ export default function MarkdownViewDialog({ open, text, onClose, projectId, onS
         open={confirmDialogOpen}
         onClose={handleCancelSave}
         aria-labelledby="alert-dialog-title"
-        aria-describedby="alert-dialog-description"
-      >
+        aria-describedby="alert-dialog-description">
         <DialogTitle id="alert-dialog-title">{t('textSplit.confirmCustomSplitTitle')}</DialogTitle>
         <DialogContent>
           <DialogContentText id="alert-dialog-description">

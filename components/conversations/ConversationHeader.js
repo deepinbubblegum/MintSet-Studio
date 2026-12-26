@@ -40,7 +40,8 @@ export default function ConversationHeader({
             <Typography variant="body2" color="text.secondary">
               {conversation.scenario && (
                 <>
-                  {conversation.scenario} • {conversation.turnCount}/{conversation.maxTurns} 轮
+                  {conversation.scenario} • {t('datasets.conversationRounds')}: {conversation.turnCount}/
+                  {conversation.maxTurns}
                 </>
               )}
             </Typography>
@@ -65,8 +66,7 @@ export default function ConversationHeader({
                 variant="contained"
                 startIcon={saving ? <CircularProgress size={16} /> : <SaveIcon />}
                 onClick={onSave}
-                disabled={saving}
-              >
+                disabled={saving}>
                 {saving ? t('datasets.saving') : t('common.save')}
               </Button>
             </>

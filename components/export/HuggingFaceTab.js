@@ -69,7 +69,7 @@ const HuggingFaceTab = ({
     }
 
     if (!datasetName) {
-      setError('请输入数据集名称');
+      setError(t('import.enterDatasetName'));
       return;
     }
 
@@ -138,8 +138,7 @@ const HuggingFaceTab = ({
             <Button
               variant="outlined"
               size="small"
-              onClick={() => (window.location.href = `/projects/${projectId}/settings`)}
-            >
+              onClick={() => (window.location.href = `/projects/${projectId}/settings`)}>
               {t('export.goToSettings')}
             </Button>
           </Box>
@@ -228,8 +227,7 @@ const HuggingFaceTab = ({
           variant="contained"
           onClick={handleUpload}
           disabled={uploading || !hasToken || !datasetName}
-          sx={{ borderRadius: 2 }}
-        >
+          sx={{ borderRadius: 2 }}>
           {uploading ? <CircularProgress size={24} /> : t('export.uploadToHuggingFace')}
         </Button>
       </Box>

@@ -7,11 +7,13 @@ import { selectedModelInfoAtom } from '@/lib/store';
 import axios from 'axios';
 import { toast } from 'sonner';
 import i18n from '@/lib/i18n';
+import { useTranslation } from 'react-i18next';
 
 /**
  * 数据集详情页面业务逻辑 Hook
  */
 export default function useDatasetDetails(projectId, datasetId) {
+  const { t } = useTranslation();
   const router = useRouter();
   const [datasets, setDatasets] = useState([]);
   const [currentDataset, setCurrentDataset] = useState(null);
@@ -118,14 +120,14 @@ export default function useDatasetDetails(projectId, datasetId) {
       });
 
       if (!response.ok) {
-        throw new Error('操作失败');
+        throw new Error(t('questions.operationFailed'));
       }
 
       setCurrentDataset(prev => ({ ...prev, confirmed: true }));
 
       setSnackbar({
         open: true,
-        message: '操作成功',
+        message: t('questions.operationSuccess'),
         severity: 'success'
       });
 
@@ -134,7 +136,7 @@ export default function useDatasetDetails(projectId, datasetId) {
     } catch (error) {
       setSnackbar({
         open: true,
-        message: error.message || '操作失败',
+        message: error.message || t('questions.operationFailed'),
         severity: 'error'
       });
     } finally {
@@ -157,20 +159,20 @@ export default function useDatasetDetails(projectId, datasetId) {
       });
 
       if (!response.ok) {
-        throw new Error('操作失败');
+        throw new Error(t('questions.operationFailed'));
       }
 
       setCurrentDataset(prev => ({ ...prev, confirmed: false }));
 
       setSnackbar({
         open: true,
-        message: '已取消确认',
+        message: t('questions.operationSuccess'),
         severity: 'success'
       });
     } catch (error) {
       setSnackbar({
         open: true,
-        message: error.message || '取消确认失败',
+        message: error.message || t('questions.operationFailed'),
         severity: 'error'
       });
     } finally {
@@ -227,7 +229,7 @@ export default function useDatasetDetails(projectId, datasetId) {
     if (response.data) {
       router.push(`/projects/${projectId}/datasets/${response.data.id}`);
     } else {
-      toast.warning(`已经是${direction === 'next' ? '最后' : '第'}一条数据了`);
+      toast.warning(t(direction === 'next' ? 'common.lastItem' : 'common.firstItem'));
     }
   };
 
@@ -245,7 +247,7 @@ export default function useDatasetDetails(projectId, datasetId) {
       });
 
       if (!response.ok) {
-        throw new Error('保存失败');
+        throw new Error(t('datasets.saveFailed'));
       }
 
       const data = await response.json();
@@ -253,7 +255,7 @@ export default function useDatasetDetails(projectId, datasetId) {
 
       setSnackbar({
         open: true,
-        message: '保存成功',
+        message: t('datasets.saveSuccess'),
         severity: 'success'
       });
 
@@ -264,7 +266,7 @@ export default function useDatasetDetails(projectId, datasetId) {
     } catch (error) {
       setSnackbar({
         open: true,
-        message: error.message || '保存失败',
+        message: error.message || t('datasets.saveFailed'),
         severity: 'error'
       });
     }
@@ -272,7 +274,7 @@ export default function useDatasetDetails(projectId, datasetId) {
 
   // 删除数据集
   const handleDelete = async () => {
-    if (!confirm('确定要删除这条数据吗？此操作不可撤销。')) return;
+    if (!confirm(t('common.confirmDeleteDescription'))) return;
 
     try {
       // 尝试获取下一个数据集，在删除前先确保有可导航的目标
@@ -287,7 +289,7 @@ export default function useDatasetDetails(projectId, datasetId) {
       });
 
       if (!deleteResponse.ok) {
-        throw new Error('删除失败');
+        throw new Error(t('datasets.deleteFailed'));
       }
 
       // 导航逻辑：有下一个就跳转下一个，没有则返回列表页
@@ -298,11 +300,11 @@ export default function useDatasetDetails(projectId, datasetId) {
         router.push(`/projects/${projectId}/datasets`);
       }
 
-      toast.success('删除成功');
+      toast.success(t('datasets.deleteSuccess'));
     } catch (error) {
       setSnackbar({
         open: true,
-        message: error.message || '删除失败',
+        message: error.message || t('datasets.deleteFailed'),
         severity: 'error'
       });
     }
@@ -334,7 +336,7 @@ export default function useDatasetDetails(projectId, datasetId) {
     if (!model) {
       setSnackbar({
         open: true,
-        message: '请先选择模型，可以在顶部导航栏选择',
+        message: t('datasets.selectModelFirst'),
         severity: 'error'
       });
       return;
@@ -349,7 +351,7 @@ export default function useDatasetDetails(projectId, datasetId) {
       return newState;
     });
 
-    toast.info('已开始优化，请稍候...');
+    toast.info(t('datasets.optimizeStarted'));
 
     // 异步后台处理，不等待结果
     (async () => {
@@ -370,7 +372,7 @@ export default function useDatasetDetails(projectId, datasetId) {
 
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.error || '优化失败');
+          throw new Error(errorData.error || t('questions.operationFailed'));
         }
 
         // 优化成功后，重新查询数据以获取最新状态
@@ -378,7 +380,7 @@ export default function useDatasetDetails(projectId, datasetId) {
         // 优化可能改变了文本内容，重新获取Token计数
         fetchTokenCount();
 
-        toast.success('AI智能优化成功');
+        toast.success(t('datasets.optimizeSuccess'));
       } catch (error) {
         toast.error(error.message);
       } finally {

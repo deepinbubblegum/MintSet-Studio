@@ -79,7 +79,6 @@ export default function useQuestionGeneration(projectId) {
             taskType: 'question-generation',
             modelConfigId: selectedModelInfo?.id,
             language: i18n.language,
-            detail: '批量生成问题任务',
             note: { chunkIds }
           })
         });
@@ -94,7 +93,7 @@ export default function useQuestionGeneration(projectId) {
           throw new Error(data?.message || t('tasks.createFailed'));
         }
 
-        toast.success(`${t('tasks.createSuccess')}，${t('tasks.title')}查看进度`);
+        toast.success(t('tasks.createSuccess'));
       } catch (error) {
         toast.error(error.message);
       } finally {

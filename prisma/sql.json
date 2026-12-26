@@ -124,5 +124,10 @@
     "version": "1.8.0",
     "description": "创建 ProjectMembers 表",
     "sql": "CREATE TABLE IF NOT EXISTS ProjectMembers (\n  projectId TEXT NOT NULL,\n  userId TEXT NOT NULL,\n  defaultModelConfigId TEXT,\n  huggingfaceToken TEXT NOT NULL DEFAULT '',\n  minerUToken TEXT NOT NULL DEFAULT '',\n  PRIMARY KEY (projectId, userId),\n  CONSTRAINT ProjectMembers_projectId_fkey FOREIGN KEY (projectId) REFERENCES Projects(id) ON DELETE CASCADE ON UPDATE CASCADE,\n  CONSTRAINT ProjectMembers_userId_fkey FOREIGN KEY (userId) REFERENCES Users(id) ON DELETE CASCADE ON UPDATE CASCADE\n);"
+  },
+  {
+    "version": "1.8.0",
+    "description": "按文本块查找问题的索引",
+    "sql": "CREATE INDEX IF NOT EXISTS Questions_chunkId_idx ON Questions(chunkId);"
   }
 ]

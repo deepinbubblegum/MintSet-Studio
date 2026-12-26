@@ -36,6 +36,7 @@ import { useAnnotation } from './hooks/useAnnotation';
 import { useQuestionEdit } from '../questions/hooks/useQuestionEdit';
 import QuestionEditDialog from '../questions/components/QuestionEditDialog';
 import TemplateFormDialog from '../questions/components/template/TemplateFormDialog';
+import { taskError } from '@/lib/util/task-error';
 
 export default function ImagesPage() {
   const { projectId } = useParams();
@@ -282,7 +283,7 @@ export default function ImagesPage() {
       }
     } catch (error) {
       console.error('Failed to create auto-generate task:', error);
-      toast.error(t('images.taskCreateFailed'));
+      toast.error(taskError(t, error));
     }
   };
 
@@ -325,8 +326,7 @@ export default function ImagesPage() {
               color="error"
               startIcon={<DeleteIcon />}
               onClick={handleBatchDelete}
-              sx={imageStyles.actionButton}
-            >
+              sx={imageStyles.actionButton}>
               {t('images.batchDelete', { defaultValue: '批量删除' })} ({selectedIds.length})
             </Button>
           )}
@@ -334,16 +334,14 @@ export default function ImagesPage() {
             variant="outlined"
             startIcon={<AutoAwesomeIcon />}
             onClick={handleAutoGenerateQuestions}
-            sx={imageStyles.actionButton}
-          >
+            sx={imageStyles.actionButton}>
             {t('images.autoGenerateQuestions', { defaultValue: 'AI 批量生成问题' })}
           </Button>
           <Button
             variant="contained"
             startIcon={<AddPhotoAlternateIcon />}
             onClick={() => setImportDialogOpen(true)}
-            sx={imageStyles.actionButton}
-          >
+            sx={imageStyles.actionButton}>
             {t('images.importImages', { defaultValue: '导入图片' })}
           </Button>
         </Box>

@@ -53,7 +53,7 @@ const UpdateChecker = () => {
       await window.electron.updater.downloadUpdate();
     } catch (error) {
       console.error('下载更新失败:', error);
-      setUpdateError(error.message || '下载更新失败');
+      setUpdateError(error.message || t('update.updateError'));
       setDownloading(false);
     }
   };
@@ -160,8 +160,7 @@ const UpdateChecker = () => {
         open={open}
         autoHideDuration={null}
         onClose={handleClose}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-      >
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
         <Alert onClose={handleClose} severity="info" sx={{ width: '100%', maxWidth: 400 }}>
           <Box sx={{ p: 1 }}>
             <Typography variant="h6">{t('update.newVersionAvailable')}</Typography>

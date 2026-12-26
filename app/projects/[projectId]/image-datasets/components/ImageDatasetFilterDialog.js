@@ -41,8 +41,7 @@ export default function ImageDatasetFilterDialog({
             onChange={e => onStatusChange(e.target.value)}
             fullWidth
             size="small"
-            sx={{ mt: 1 }}
-          >
+            sx={{ mt: 1 }}>
             <MenuItem value="all">{t('common.all', '全部')}</MenuItem>
             <MenuItem value="confirmed">{t('imageDatasets.confirmed', { defaultValue: '已确认' })}</MenuItem>
             <MenuItem value="unconfirmed">{t('imageDatasets.unconfirmed', { defaultValue: '未确认' })}</MenuItem>
@@ -55,7 +54,7 @@ export default function ImageDatasetFilterDialog({
             {t('imageDatasets.scoreRange', { defaultValue: '评分范围' })}
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-            {scoreFilter[0]} - {scoreFilter[1]} 分
+            {t('datasets.scoreRange', { min: scoreFilter[0], max: scoreFilter[1] })}
           </Typography>
           <Slider
             value={scoreFilter}

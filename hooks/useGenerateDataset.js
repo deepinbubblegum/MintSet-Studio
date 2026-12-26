@@ -35,11 +35,9 @@ export function useGenerateDataset() {
           }),
           {
             loading: t('datasets.generating'),
-            description: `图片：【${imageName}】\n问题：【${questionInfo}】`,
+            description: `${imageName}\n${questionInfo}`,
             position: 'top-right',
-            success: data => {
-              return '生成数据集成功';
-            },
+            success: t('common.success'),
             error: error => {
               return t('datasets.generateFailed', { error: error.response?.data?.error });
             }
@@ -55,11 +53,9 @@ export function useGenerateDataset() {
           }),
           {
             loading: t('datasets.generating'),
-            description: `问题：【${questionInfo}】`,
+            description: questionInfo,
             position: 'top-right',
-            success: data => {
-              return '生成数据集成功';
-            },
+            success: t('common.success'),
             error: error => {
               return t('datasets.generateFailed', { error: error.response?.data?.error });
             }
@@ -70,66 +66,5 @@ export function useGenerateDataset() {
     [model, t]
   );
 
-  const generateMultipleDataset = useCallback(
-    async (projectId, questions) => {
-      let completed = 0;
-      const total = questions.length;
-      // 显示带进度的Loading
-      const loadingToastId = toast.loading(`正在处理请求 (${completed}/${total})...`, { position: 'top-right' });
-
-      // 处理每个请求
-      const processRequest = async question => {
-        try {
-          const isImageQuestion = !!question.imageId;
-          let response;
-
-          if (isImageQuestion) {
-            // 图片问题
-            response = await axios.post(`/api/projects/${projectId}/images/datasets`, {
-              imageName: question.imageName,
-              question,
-              modelConfigId: model?.id,
-              language: i18n.language
-            });
-          } else {
-            // 文本问题
-            response = await axios.post(`/api/projects/${projectId}/datasets`, {
-              questionId: question.id,
-              modelConfigId: model?.id,
-              language: i18n.language
-            });
-          }
-
-          const data = response.data;
-          completed++;
-          toast.success(`${question.question} 完成`, { position: 'top-right' });
-          toast.loading(`正在处理请求 (${completed}/${total})...`, { id: loadingToastId });
-          return data;
-        } catch (error) {
-          completed++;
-          toast.error(`${question.question} 失败`, {
-            description: error.message,
-            position: 'top-right'
-          });
-          toast.loading(`正在处理请求 (${completed}/${total})...`, { id: loadingToastId });
-          throw error;
-        }
-      };
-
-      try {
-        const results = await Promise.allSettled(questions.map(req => processRequest(req)));
-        // 全部完成后更新Loading为完成状态
-        toast.success(`全部请求处理完成 (成功: ${results.filter(r => r.status === 'fulfilled').length}/${total})`, {
-          id: loadingToastId,
-          position: 'top-right'
-        });
-        return results;
-      } catch {
-        // Promise.allSettled不会进入catch，这里只是保险
-      }
-    },
-    [model, t]
-  );
-
-  return { generateSingleDataset, generateMultipleDataset };
+  return { generateSingleDataset };
 }

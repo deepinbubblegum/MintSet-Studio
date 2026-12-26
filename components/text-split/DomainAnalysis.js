@@ -110,8 +110,7 @@ function TreeNode({ node, level = 0, onEdit, onDelete, onAddChild }) {
           borderRadius: '4px',
           mb: 0.5,
           pr: 1
-        }}
-      >
+        }}>
         <ListItemText
           primary={node.label}
           primaryTypographyProps={{
@@ -126,8 +125,7 @@ function TreeNode({ node, level = 0, onEdit, onDelete, onAddChild }) {
             sx={{
               color: level === 0 ? 'inherit' : theme.palette.text.secondary,
               '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.1)' }
-            }}
-          >
+            }}>
             <MoreVertIcon fontSize="small" />
           </IconButton>
           {hasChildren && (open ? <ExpandLess /> : <ExpandMore />)}
@@ -323,7 +321,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
       console.error('保存标签失败:', error);
       setSnackbar({
         open: true,
-        message: error.message || '保存标签失败',
+        message: error.message || t('domain.errors.saveFailed'),
         severity: 'error'
       });
     } finally {
@@ -336,7 +334,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
     if (!labelValue.label.trim()) {
       setSnackbar({
         open: true,
-        message: '标签名称不能为空',
+        message: t('domain.dialog.emptyLabel'),
         severity: 'error'
       });
       return;
@@ -377,8 +375,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
           textAlign: 'center',
           border: `1px solid ${theme.palette.divider}`,
           borderRadius: 2
-        }}
-      >
+        }}>
         <Typography variant="body1" color="textSecondary">
           {t('domain.noToc')}
         </Typography>
@@ -395,8 +392,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
           border: `1px solid ${theme.palette.divider}`,
           borderRadius: 2,
           overflow: 'hidden'
-        }}
-      >
+        }}>
         <Tabs
           value={activeTab}
           onChange={handleTabChange}
@@ -408,8 +404,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
             bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.03)',
             borderTopLeftRadius: 2,
             borderTopRightRadius: 2
-          }}
-        >
+          }}>
           <Tab label={t('domain.tabs.tree')} />
           <Tab label={t('domain.tabs.structure')} />
         </Tabs>
@@ -421,13 +416,12 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
             borderBottomLeftRadius: 2,
             borderBottomRightRadius: 2,
             boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.03)'
-          }}
-        >
+          }}>
           <TabPanel value={activeTab} index={0}>
             <Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                 <Typography variant="h6">{t('domain.tabs.tree')}</Typography>
-                <Tooltip title="添加一级标签">
+                <Tooltip title={t('domain.addRootTag')}>
                   <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={handleAddTag}>
                     {t('domain.addRootTag')}
                   </Button>
@@ -441,8 +435,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
                   borderRadius: 1,
                   maxHeight: '800px',
                   overflow: 'auto'
-                }}
-              >
+                }}>
                 {tags && tags.length > 0 ? (
                   <DomainTree
                     tags={tags}
@@ -460,8 +453,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
                       size="small"
                       startIcon={<AddIcon />}
                       onClick={handleAddTag}
-                      sx={{ mt: 1 }}
-                    >
+                      sx={{ mt: 1 }}>
                       {t('domain.addFirstTag')}
                     </Button>
                   </Box>
@@ -482,8 +474,7 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
                   borderRadius: 1,
                   maxHeight: '600px',
                   overflow: 'auto'
-                }}
-              >
+                }}>
                 <div className="markdown-body">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
@@ -494,13 +485,11 @@ export default function DomainAnalysis({ projectId, toc = '', loading = false })
                             fontFamily: 'monospace',
                             whiteSpace: 'pre-wrap',
                             wordBreak: 'break-word'
-                          }}
-                        >
+                          }}>
                           {children}
                         </div>
                       )
-                    }}
-                  >
+                    }}>
                     {toc}
                   </ReactMarkdown>
                 </div>

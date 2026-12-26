@@ -7,7 +7,10 @@
     "chineseSimplified": "简体中文",
     "turkish": "Türkçe",
     "en": "EN",
-    "zh": "中"
+    "zh": "中",
+    "portugues": "Português",
+    "italian": "Italiano",
+    "thai": "ไทย"
   },
   "theme": {
     "switchToLight": "切换到亮色模式",
@@ -252,12 +255,16 @@
       "autoGenerateWarning": "此操作可能会创建大量问题，请确认后继续。",
       "autoGenerateSuccess": "成功为 {{count}} 个数据源创建了问题",
       "autoGeneratePartialFail": "成功创建 {{success}} 个问题，{{fail}} 个失败",
-      "autoGenerateFailed": "自动生成问题失败"
+      "autoGenerateFailed": "自动生成问题失败",
+      "confirmAutoGenerateEditTextMessage": "您选择了自动生成问题。系统将为所有还未创建此模板问题的文本块创建问题。",
+      "confirmAutoGenerateEditImageMessage": "您选择了自动生成问题。系统将为所有还未创建此模板问题的图片创建问题。"
     },
     "noTagSelected": "请选择标签",
     "deleteConfirm": "确认要删除这个问题吗？",
     "generateMultiTurn": "生成多轮对话",
-    "multiTurnGenerated": "多轮对话数据集生成成功！"
+    "multiTurnGenerated": "多轮对话数据集生成成功！",
+    "batchDeleteConfirm": "您确定要删除选中的 {{count}} 个问题吗？此操作不可恢复。",
+    "selectModelFirst": "请先选择模型"
   },
   "common": {
     "pageNotFound": "找不到页面",
@@ -328,7 +335,20 @@
     "contextNavigation": "上下文导航",
     "retry": "重试",
     "help": "帮助",
-    "projectIdRequired": "缺少项目 ID"
+    "projectIdRequired": "缺少项目 ID",
+    "firstItem": "已经是第一条了",
+    "lastItem": "已经是最后一条了",
+    "select": "请选择",
+    "ready": "就绪",
+    "prev": "上一条",
+    "next": "下一条",
+    "clickToReplace": "点击更换文件",
+    "creating": "创建中...",
+    "unconfirming": "取消中...",
+    "navigationFailed": "导航失败",
+    "comingSoon": "功能开发中...",
+    "none": "无",
+    "unknown": "未知"
   },
   "home": {
     "title": "Easy Dataset",
@@ -535,7 +555,15 @@
       "rebuildDesc": "基于所有文件的目录信息重新生成完整的领域树",
       "keepOption": "保持不变",
       "keepDesc": "保持当前领域树结构不变，不做任何修改"
-    }
+    },
+    "expandFileList": "扩展文件列表",
+    "fetchChunkFailed": "获取文本块失败",
+    "fetchChunkError": "获取文本块失败",
+    "pdfStrategy": "PDF 处理方式",
+    "defaultStrategy": "默认",
+    "visionStrategy": "视觉模型",
+    "visionModel": "视觉模型",
+    "viewDetails": "查看详情"
   },
   "domain": {
     "title": "领域知识树",
@@ -639,7 +667,11 @@
     "sampleAnalysis": "模型的思维链内容",
     "sampleFinal": "模型回答",
     "sampleThinking": "模型的思维链内容",
-    "fetchLabelStatsError": "获取标签统计失败:"
+    "fetchLabelStatsError": "获取标签统计失败:",
+    "reasoningLanguage": "推理语言",
+    "balancedExport": {
+      "atLeastOneTag": "请至少为一个标签设置大于0的数量"
+    }
   },
   "datasets": {
     "loadingDataset": "正在加载数据集详情...",
@@ -820,7 +852,19 @@
     "maxScore": "最高评分",
     "unconfirmed": "未确认",
     "multiTurnGenerateSuccess": "多轮对话数据集生成成功",
-    "multiTurnGenerateError": "生成多轮对话数据集失败"
+    "multiTurnGenerateError": "生成多轮对话数据集失败",
+    "optimizeStarted": "已开始优化，请稍候...",
+    "optimizeSuccess": "AI 智能优化成功",
+    "noDataToExport": "没有符合条件的数据可导出",
+    "deletingProgress": "正在删除 {{completed}}/{{total}} 个数据集...",
+    "deleting": "正在删除...",
+    "exporting": "正在导出...",
+    "noDataToDelete": "没有可删除的数据",
+    "pleaseSelectData": "请先选择数据",
+    "batchDeletePartialSuccess": "删除成功 {{success}} 个，失败 {{fail}} 个",
+    "batchDeleteFailed": "批量删除失败",
+    "multiTurnConversations": "多轮对话",
+    "confirmationStatus": "确认状态"
   },
   "rating": {
     "veryPoor": "很差",
@@ -917,7 +961,8 @@
     "answerArrayHint": "多选题答案请输入数组，如 [\"A\", \"C\"]",
     "answerBoolHint": "判断题答案请输入 ✅ 或 ❌",
     "evalVariantPreviewTitle": "确认生成的题目",
-    "generate": "生成"
+    "generate": "生成",
+    "skipped": "跳过: {{count}}"
   },
   "update": {
     "newVersion": "新版本",
@@ -987,7 +1032,9 @@
     "streamingOutput": "流式输出",
     "clearConversation": "清空对话",
     "selectModelMax3": "选择模型（最多3个）",
-    "reasoningProcess": "推理过程"
+    "reasoningProcess": "推理过程",
+    "describeImage": "请描述这个图片",
+    "uploadImage": "上传图片"
   },
   "chunks": {
     "title": "文本块",
@@ -1043,7 +1090,8 @@
     "healthy": "健康",
     "reachable": "可达",
     "unhealthy": "异常",
-    "notChecked": "未检查"
+    "notChecked": "未检查",
+    "maxTokensPositiveError": "Max Tokens 必须为正整数"
   },
   "stats": {
     "ongoingProjects": "正在运行的项目",
@@ -1232,7 +1280,8 @@
       "datasetSummary": "已处理 {{processed}}/{{total}}，成功 {{succeeded}}，失败 {{failed}}，生成数据集 {{generated}}",
       "cleaningSummary": "已处理 {{processed}}/{{total}}，成功 {{succeeded}}，失败 {{failed}}，原文长度 {{original}}，清洗后 {{cleaned}}",
       "genericSummary": "已处理 {{processed}}/{{total}}，成功 {{succeeded}}，失败 {{failed}}"
-    }
+    },
+    "alreadyRunning": "此项目中已有同类任务正在运行。请等待其完成，或先中断该任务。"
   },
   "gaPairs": {
     "title": "文体-受众对管理",
@@ -1328,7 +1377,8 @@
     "applyToChunks": "应用到 {{count}} 个文本块",
     "editSuccess": "成功编辑了 {{count}} 个文本块",
     "editFailed": "批量编辑失败",
-    "previewNote": "以上是第一个选中文本块的预览效果，所有选中的文本块都将进行相同的修改"
+    "previewNote": "以上是第一个选中文本块的预览效果，所有选中的文本块都将进行相同的修改",
+    "originalContent": "[原始文本块内容...]"
   },
   "errors": {
     "projectIdRequired": "项目ID不能为空",
@@ -1597,7 +1647,8 @@
         "customFormatRequired": "请输入自定义格式",
         "invalidJson": "JSON 格式不正确"
       }
-    }
+    },
+    "pendingAnswer": "待标注"
   },
   "monitoring": {
     "title": "资源监控看板",
@@ -1697,7 +1748,12 @@
       "multiple_choice": "多选题",
       "short_answer": "简答题",
       "open_ended": "开放题"
-    }
+    },
+    "questionPlaceholder": "请输入题目",
+    "answerPlaceholder": "请输入答案",
+    "notePlaceholder": "请输入备注",
+    "moreOptions": "更多选项",
+    "deleteSelectedCount": "删除选中 ({{count}})"
   },
   "evalDatasets": {
     "import": {
@@ -1901,7 +1957,8 @@
     "stoppedHint": "此盲测在完成前已停止。此前的评判结果均已保留。",
     "answerFailed": "此模型未能给出回答。",
     "answersIncomplete": "两个回答都生成后才能评判。请让两个模型重新回答，或中断此盲测。",
-    "askAgain": "重新回答"
+    "askAgain": "重新回答",
+    "voteFailed": "提交投票失败"
   },
   "auth": {
     "username": "用户名",

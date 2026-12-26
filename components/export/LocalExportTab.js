@@ -215,6 +215,51 @@ const LocalExportTab = ({
     setBalanceDialogOpen(false);
   };
 
+  // The preview of the formats: one row as JSON, or two as JSONL
+  const getFormatExample = () => {
+    const system = t('export.sampleSystem');
+    const user = t('export.sampleUserMessage');
+    const assistant = t('export.sampleAssistantMessage');
+    const thinking = t('export.sampleThinking');
+    const alpaca = [
+      {
+        instruction: t('export.sampleInstruction'),
+        input: t('export.sampleInputOptional'),
+        output: t('export.sampleOutput'),
+        system
+      },
+      { instruction: t('export.sampleInstruction2'), input: '', output: t('export.sampleOutput2'), system }
+    ];
+    const sharegpt = [
+      [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+        { role: 'assistant', content: assistant }
+      ],
+      [
+        { role: 'user', content: t('export.sampleInput2') },
+        { role: 'assistant', content: t('export.sampleOutput2') }
+      ]
+    ].map(messages => ({ messages }));
+    const multilingual = {
+      reasoning_language: 'English',
+      developer: system,
+      user,
+      analysis: thinking,
+      final: assistant,
+      messages: [
+        { role: 'system', content: system, thinking: null },
+        { role: 'user', content: user, thinking: null },
+        { role: 'assistant', content: assistant, thinking }
+      ]
+    };
+    if (formatType === 'multilingualthinking') return JSON.stringify(multilingual, null, fileFormat === 'json' ? 2 : 0);
+    const rows = formatType === 'alpaca' ? alpaca : sharegpt;
+    return fileFormat === 'json'
+      ? JSON.stringify(rows.slice(0, 1), null, 2)
+      : rows.map(row => JSON.stringify(row)).join('\n');
+  };
+
   // 自定义格式的示例
   const getCustomFormatExample = () => {
     const { questionField, answerField, cotField, includeLabels, includeChunk } = customFields;
@@ -325,18 +370,18 @@ const LocalExportTab = ({
               messages: [
                 {
                   role: 'system',
-                  content: '系统提示词（选填）',
+                  content: t('export.sampleSystem'),
                   thinking: 'null'
                 },
                 {
                   role: 'user',
-                  content: '人类指令', // 映射到 question 字段
+                  content: t('export.sampleUserMessage'), // 映射到 question 字段
                   thinking: 'null'
                 },
                 {
                   role: 'assistant',
-                  content: '模型回答', // 映射到 answer 字段
-                  thinking: '模型的思维链内容' // 映射到 cot 字段
+                  content: t('export.sampleAssistantMessage'), // 映射到 answer 字段
+                  thinking: t('export.sampleThinking') // 映射到 cot 字段
                 }
               ]
             },
@@ -395,8 +440,7 @@ const LocalExportTab = ({
             name="fileFormat"
             value={fileFormat}
             onChange={handleFileFormatChange}
-            row
-          >
+            row>
             <FormControlLabel value="json" control={<Radio />} label="JSON" />
             <FormControlLabel value="jsonl" control={<Radio />} label="JSONL" />
             {/* <FormControlLabel value="csv" control={<Radio />} label="CSV" /> */}
@@ -444,8 +488,7 @@ const LocalExportTab = ({
               name="alpacaFieldType"
               value={alpacaFieldType}
               onChange={handleAlpacaFieldTypeChange}
-              row
-            >
+              row>
               <FormControlLabel
                 value="instruction"
                 control={<Radio />}
@@ -570,82 +613,8 @@ const LocalExportTab = ({
               p: 2,
               backgroundColor: theme.palette.mode === 'dark' ? theme.palette.grey[900] : theme.palette.grey[100],
               overflowX: 'auto'
-            }}
-          >
-            <pre style={{ margin: 0 }}>
-              {formatType === 'custom'
-                ? getCustomFormatExample()
-                : formatType === 'multilingualthinking'
-                  ? fileFormat === 'json'
-                    ? JSON.stringify(
-                        {
-                          reasoning_language: 'English',
-                          developer: '系统提示词（选填）',
-                          user: '人类指令', // 映射到 question 字段
-                          analysis: '模型的思维链内容', // 映射到 cot 字段
-                          final: '模型回答', // 映射到 answer 字段
-                          messages: [
-                            {
-                              content: t('export.sampleSystem', '系统提示词（选填）'),
-                              role: 'system',
-                              thinking: null
-                            },
-                            {
-                              content: t('export.sampleUserMessage', '人类指令'),
-                              role: 'user',
-                              thinking: null
-                            },
-                            {
-                              content: t('export.sampleAssistantMessage', '模型回答'),
-                              role: 'assistant',
-                              thinking: t('export.sampleThinking', '模型的思维链内容')
-                            }
-                          ]
-                        },
-                        null,
-                        2
-                      )
-                    : '{"reasoning_language": "English","developer": "系统提示词（选填）", "user": "人类指令", "analysis": "模型的思维链内容", "final": "模型回答", "messages": [{"role": "user", "content": "人类指令", "thinking": "null"}, {"role": "assistant", "content": "模型回答", "thinking": "模型的思维链内容"}]}'
-                  : formatType === 'alpaca'
-                    ? fileFormat === 'json'
-                      ? JSON.stringify(
-                          [
-                            {
-                              instruction: t('export.sampleInstruction', '人类指令（必填）'), // 映射到 question 字段
-                              input: t('export.sampleInputOptional', '人类输入（选填）'),
-                              output: t('export.sampleOutput', '模型回答（必填）'), // 映射到 cot+answer 字段
-                              system: t('export.sampleSystem', '系统提示词（选填）')
-                            }
-                          ],
-                          null,
-                          2
-                        )
-                      : '{"instruction": "人类指令（必填）", "input": "人类输入（选填）", "output": "模型回答（必填）", "system": "系统提示词（选填）"}\n{"instruction": "第二个指令", "input": "", "output": "第二个回答", "system": "系统提示词"}'
-                    : fileFormat === 'json'
-                      ? JSON.stringify(
-                          [
-                            {
-                              messages: [
-                                {
-                                  role: 'system',
-                                  content: t('export.sampleSystem', '系统提示词（选填）')
-                                },
-                                {
-                                  role: 'user',
-                                  content: t('export.sampleUserMessage', '人类指令') // 映射到 question 字段
-                                },
-                                {
-                                  role: 'assistant',
-                                  content: t('export.sampleAssistantMessage', '模型回答') // 映射到 cot+answer 字段
-                                }
-                              ]
-                            }
-                          ],
-                          null,
-                          2
-                        )
-                      : '{"messages": [{"role": "system", "content": "系统提示词（选填）"}, {"role": "user", "content": "人类指令"}, {"role": "assistant", "content": "模型回答"}]}\n{"messages": [{"role": "user", "content": "第二个问题"}, {"role": "assistant", "content": "第二个回答"}]}'}
-            </pre>
+            }}>
+            <pre style={{ margin: 0 }}>{formatType === 'custom' ? getCustomFormatExample() : getFormatExample()}</pre>
           </Paper>
         )}
       </Box>
@@ -712,8 +681,7 @@ const LocalExportTab = ({
           sx: {
             borderRadius: 2
           }
-        }}
-      >
+        }}>
         <DialogTitle>{t('exportDialog.balancedExportTitle')}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" gutterBottom sx={{ mb: 3 }}>

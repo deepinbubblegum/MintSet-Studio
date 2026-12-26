@@ -10,7 +10,9 @@
     "en": "EN",
     "zh": "中",
     "switchToTurkish": "Türkçe'ye Geç",
-    "tr": "TR"
+    "tr": "TR",
+    "italian": "Italiano",
+    "thai": "ไทย"
   },
   "theme": {
     "switchToLight": "Açık Moda Geç",
@@ -252,7 +254,9 @@
       "autoGenerateWarning": "Bu işlem çok sayıda soru oluşturabilir. Devam etmek için lütfen onaylayın.",
       "autoGenerateSuccess": "{{count}} veri kaynağı için başarıyla soru oluşturuldu",
       "autoGeneratePartialFail": "{{success}} soru başarıyla oluşturuldu, {{fail}} başarısız",
-      "autoGenerateFailed": "Otomatik soru oluşturma başarısız"
+      "autoGenerateFailed": "Otomatik soru oluşturma başarısız",
+      "confirmAutoGenerateEditTextMessage": "Bu şablondan henüz sorusu olmayan her metin bloğu için soru oluşturulacak.",
+      "confirmAutoGenerateEditImageMessage": "Bu şablondan henüz sorusu olmayan her görsel için soru oluşturulacak."
     },
     "generateSingleTurnDataset": "Tek Turlu Veri Seti Oluştur",
     "generateSingleTurnDatasetDesc": "Sorulara dayalı S&C veri seti oluştur",
@@ -267,7 +271,9 @@
     "searchModeExclude": "Hariç tut",
     "searchTargetAll": "Soru+Etiket",
     "searchTargetQuestion": "Soru",
-    "searchTargetTag": "Etiket"
+    "searchTargetTag": "Etiket",
+    "batchDeleteConfirm": "Seçilen {{count}} soru silinsin mi? Bu işlem geri alınamaz.",
+    "selectModelFirst": "Lütfen önce bir model seçin"
   },
   "common": {
     "pageNotFound": "Sayfa bulunamadı",
@@ -338,7 +344,20 @@
     "contextNavigation": "Bağlam navigasyonu",
     "retry": "Tekrar dene",
     "help": "Yardım",
-    "projectIdRequired": "Proje kimliği eksik"
+    "projectIdRequired": "Proje kimliği eksik",
+    "firstItem": "Bu ilk öğe",
+    "lastItem": "Bu son öğe",
+    "select": "Lütfen seçin",
+    "ready": "Hazır",
+    "prev": "Önceki",
+    "next": "Sonraki",
+    "clickToReplace": "Başka bir dosya seçmek için tıklayın",
+    "creating": "Oluşturuluyor...",
+    "unconfirming": "İptal ediliyor...",
+    "navigationFailed": "Sonraki öğe açılamadı",
+    "comingSoon": "Yakında...",
+    "none": "Yok",
+    "unknown": "Bilinmiyor"
   },
   "home": {
     "title": "Easy Dataset",
@@ -546,7 +565,14 @@
       "rebuildDesc": "Tüm belge içeriklerine göre tamamen yeni bir alan ağacı oluştur",
       "keepOption": "Değiştirme",
       "keepDesc": "Mevcut alan ağacı yapısını değiştirmeden koru"
-    }
+    },
+    "expandFileList": "Dosya listesini genişlet",
+    "fetchChunkFailed": "Metin bloğu yüklenemedi",
+    "fetchChunkError": "Metin bloğu yüklenemedi",
+    "pdfStrategy": "PDF dönüştürme",
+    "defaultStrategy": "Varsayılan",
+    "visionStrategy": "Görsel model",
+    "visionModel": "Görsel model"
   },
   "domain": {
     "title": "Alan Bilgi Ağacı",
@@ -650,7 +676,11 @@
     "viewOnHuggingFace": "HuggingFace'de Görüntüle",
     "noTokenWarning": "Hugging Face Token bulunamadı. Lütfen proje ayarlarında yapılandırın.",
     "goToSettings": "Ayarlara Git",
-    "tokenHelp": "Token'ınızı HuggingFace ayarlar sayfasından alabilirsiniz"
+    "tokenHelp": "Token'ınızı HuggingFace ayarlar sayfasından alabilirsiniz",
+    "reasoningLanguage": "Akıl Yürütme Dili",
+    "balancedExport": {
+      "atLeastOneTag": "En az bir etiket için 0'dan büyük bir sayı girin"
+    }
   },
   "import": {
     "title": "İçe Aktar",
@@ -740,7 +770,8 @@
     "answerArrayHint": "Çok seçimli için lütfen bir dizi girin, örn. [\"A\", \"C\"]",
     "answerBoolHint": "Doğru/Yanlış için lütfen ✅ veya ❌ girin",
     "evalVariantPreviewTitle": "Oluşturulan Soruları Onayla",
-    "generate": "Oluştur"
+    "generate": "Oluştur",
+    "skipped": "Atlanan: {{count}}"
   },
   "export_extended": {
     "answerFieldName": "Cevap Alanı Adı",
@@ -948,7 +979,19 @@
     "maxScore": "Max Puan",
     "unconfirmed": "Onaylanmadı",
     "multiTurnGenerateSuccess": "Çok turlu konuşma oluşturuldu",
-    "multiTurnGenerateError": "Çok turlu konuşma oluşturulamadı"
+    "multiTurnGenerateError": "Çok turlu konuşma oluşturulamadı",
+    "optimizeStarted": "Yapay zekâ yanıtı iyileştiriyor. Lütfen bekleyin...",
+    "optimizeSuccess": "Yapay zekâ yanıtı iyileştirdi",
+    "noDataToExport": "Eşleşen veri yok, dışa aktarılacak bir şey yok",
+    "deletingProgress": "{{completed}}/{{total}} veri kümesi siliniyor...",
+    "deleting": "Siliniyor...",
+    "exporting": "Dışa aktarılıyor...",
+    "noDataToDelete": "Silinecek veri yok",
+    "pleaseSelectData": "Lütfen önce veri seçin",
+    "batchDeletePartialSuccess": "Silinen: {{success}}, başarısız: {{fail}}",
+    "batchDeleteFailed": "Seçilen veriler silinemedi",
+    "multiTurnConversations": "Çok Turlu Konuşmalar",
+    "confirmationStatus": "Onay Durumu"
   },
   "rating": {
     "veryPoor": "Çok Zayıf",
@@ -1038,7 +1081,9 @@
     "streamingOutput": "Akış Çıktısı",
     "clearConversation": "Konuşmayı Temizle",
     "selectModelMax3": "Test için en fazla 3 model seçin",
-    "reasoningProcess": "Akıl Yürütme Zinciri"
+    "reasoningProcess": "Akıl Yürütme Zinciri",
+    "describeImage": "Bu görseli açıkla",
+    "uploadImage": "Görsel yükle"
   },
   "chunks": {
     "title": "Metin Bloğu",
@@ -1094,7 +1139,8 @@
     "healthy": "Sağlıklı",
     "reachable": "Erişilebilir",
     "unhealthy": "Sağlıksız",
-    "notChecked": "Kontrol edilmedi"
+    "notChecked": "Kontrol edilmedi",
+    "maxTokensPositiveError": "Max Tokens pozitif bir tam sayı olmalıdır"
   },
   "stats": {
     "ongoingProjects": "Devam Eden Projeler",
@@ -1285,7 +1331,8 @@
       "datasetSummary": "İşlenen {{processed}}/{{total}}, başarılı {{succeeded}}, başarısız {{failed}}, oluşturulan veri setleri {{generated}}",
       "cleaningSummary": "İşlenen {{processed}}/{{total}}, başarılı {{succeeded}}, başarısız {{failed}}, orijinal uzunluk {{original}}, temizlenmiş uzunluk {{cleaned}}",
       "genericSummary": "İşlenen {{processed}}/{{total}}, başarılı {{succeeded}}, başarısız {{failed}}"
-    }
+    },
+    "alreadyRunning": "Bu projede bu türde bir görev zaten çalışıyor. Bitmesini bekleyin veya önce durdurun."
   },
   "gaPairs": {
     "title": "Tür-Kitle Çiftleri Yönetimi",
@@ -1381,7 +1428,8 @@
     "applyToChunks": "{{count}} bloğa uygula",
     "editSuccess": "{{count}} metin bloğu başarıyla düzenlendi",
     "editFailed": "Toplu düzenleme başarısız",
-    "previewNote": "Yukarıdaki, seçilen ilk metin bloğunun önizlemesidir. Tüm seçilen metin blokları aynı değişikliği alacaktır"
+    "previewNote": "Yukarıdaki, seçilen ilk metin bloğunun önizlemesidir. Tüm seçilen metin blokları aynı değişikliği alacaktır",
+    "originalContent": "[Bloğun özgün metni...]"
   },
   "errors": {
     "projectIdRequired": "Proje ID'si boş olamaz",
@@ -1650,7 +1698,8 @@
         "customFormatRequired": "Lütfen özel format girin",
         "invalidJson": "Geçersiz JSON formatı"
       }
-    }
+    },
+    "pendingAnswer": "Etiketlenmedi"
   },
   "monitoring": {
     "title": "Kaynak İzleme Paneli",
@@ -1750,7 +1799,12 @@
       "multiple_choice": "Çok Seçimli",
       "short_answer": "Kısa Cevap",
       "open_ended": "Açık Uçlu"
-    }
+    },
+    "questionPlaceholder": "Soruyu girin",
+    "answerPlaceholder": "Yanıtı girin",
+    "notePlaceholder": "Not girin",
+    "moreOptions": "diğer seçenekler",
+    "deleteSelectedCount": "Seçilenleri Sil ({{count}})"
   },
   "evalDatasets": {
     "import": {
@@ -1954,7 +2008,8 @@
     "stoppedHint": "Bu test bitmeden durduruldu. Önceki oylar korunur.",
     "answerFailed": "Bu model yanıt veremedi.",
     "answersIncomplete": "Oy vermek için iki yanıt da gerekir. İki modele de yeniden sorun veya testi durdurun.",
-    "askAgain": "Yeniden sor"
+    "askAgain": "Yeniden sor",
+    "voteFailed": "Oy kaydedilemedi"
   },
   "auth": {
     "username": "Kullanıcı adı",

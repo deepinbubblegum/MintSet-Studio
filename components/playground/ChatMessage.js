@@ -28,8 +28,7 @@ export default function ChatMessage({ message, modelName }) {
           display: 'flex',
           justifyContent: 'flex-end',
           mb: 2
-        }}
-      >
+        }}>
         <Paper
           elevation={1}
           sx={{
@@ -38,8 +37,7 @@ export default function ChatMessage({ message, modelName }) {
             maxWidth: '80%',
             bgcolor: theme.palette.primary.main,
             color: 'white'
-          }}
-        >
+          }}>
           {typeof message.content === 'string' ? (
             <Typography variant="body1">{message.content}</Typography>
           ) : (
@@ -58,7 +56,7 @@ export default function ChatMessage({ message, modelName }) {
                       <Box key={i} sx={{ mt: 1, mb: 1 }}>
                         <img
                           src={item.image_url.url}
-                          alt="上传图片"
+                          alt={t('imageDatasets.image')}
                           style={{ maxWidth: '100%', borderRadius: '4px' }}
                         />
                       </Box>
@@ -83,8 +81,7 @@ export default function ChatMessage({ message, modelName }) {
           display: 'flex',
           justifyContent: 'flex-start',
           mb: 2
-        }}
-      >
+        }}>
         <Paper
           elevation={1}
           sx={{
@@ -93,8 +90,7 @@ export default function ChatMessage({ message, modelName }) {
             maxWidth: '80%',
             width: hasThinking ? '80%' : 'auto',
             bgcolor: theme.palette.mode === 'dark' ? theme.palette.grey[800] : theme.palette.grey[100]
-          }}
-        >
+          }}>
           {modelName && (
             <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mb: 0.5 }}>
               {modelName}
@@ -111,8 +107,7 @@ export default function ChatMessage({ message, modelName }) {
                   alignItems: 'center',
                   mb: 1,
                   borderBottom: `1px solid ${theme.palette.divider}`
-                }}
-              >
+                }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                   {message.isStreaming ? (
                     <AutoFixHighIcon
@@ -147,8 +142,7 @@ export default function ChatMessage({ message, modelName }) {
                     borderRadius: 1,
                     fontFamily: 'monospace',
                     fontSize: '0.85rem'
-                  }}
-                >
+                  }}>
                   <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', color: theme.palette.text.secondary }}>
                     {message.thinking}
                   </Typography>
@@ -174,7 +168,11 @@ export default function ChatMessage({ message, modelName }) {
                     } else if (item.type === 'image_url') {
                       return (
                         <Box key={i} sx={{ mt: 1, mb: 1 }}>
-                          <img src={item.image_url.url} alt="图片" style={{ maxWidth: '100%', borderRadius: '4px' }} />
+                          <img
+                            src={item.image_url.url}
+                            alt={t('imageDatasets.image')}
+                            style={{ maxWidth: '100%', borderRadius: '4px' }}
+                          />
                         </Box>
                       );
                     }
@@ -197,8 +195,7 @@ export default function ChatMessage({ message, modelName }) {
           display: 'flex',
           justifyContent: 'flex-start',
           mb: 2
-        }}
-      >
+        }}>
         <Alert severity="error" sx={{ maxWidth: '80%' }}>
           {modelName && (
             <Typography variant="caption" sx={{ display: 'block', mb: 0.5 }}>

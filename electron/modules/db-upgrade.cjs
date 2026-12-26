@@ -19,6 +19,9 @@ function readStatements(sqlPath) {
       if (column) return { sql, adds: `${column[1]}.${column[2]}`.toLowerCase() };
       const table = sql.match(/^CREATE TABLE IF NOT EXISTS (\w+)/i);
       if (table) return { sql, adds: table[1].toLowerCase() };
+      // The other indexes come with their table. This one is for a table that is there already
+      const named = sql.match(/^CREATE INDEX IF NOT EXISTS (\w+) ON \w+/i);
+      if (named) return { sql, adds: named[1].toLowerCase() };
       const index = sql.match(/^CREATE (?:UNIQUE )?INDEX \w+ ON (\w+)/i);
       if (index) return { sql, indexOn: index[1].toLowerCase() };
       throw new Error(`Unsupported statement in ${sqlPath}: ${sql}`);
@@ -31,7 +34,9 @@ async function readStructure(db) {
     `SELECT m.name AS "table", p.name AS "column"
      FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table'`
   );
-  return new Set(rows.flatMap(row => [row.table, `${row.table}.${row.column}`]).map(name => name.toLowerCase()));
+  const indexes = await db.$queryRawUnsafe(`SELECT name FROM sqlite_master WHERE type = 'index'`);
+  const names = [...rows.flatMap(row => [row.table, `${row.table}.${row.column}`]), ...indexes.map(({ name }) => name)];
+  return new Set(names.map(name => name.toLowerCase()));
 }
 
 async function hashFile(file) {
@@ -107,7 +112,7 @@ async function backupDatabase(backupDir, execute) {
 }
 
 /**
- * Adds the tables and columns from sql.json that the database lacks, after backing it up.
+ * Adds the tables, columns and indexes from sql.json that the database lacks, after backing it up.
  * @param {{ dbPath: string, sqlPath: string, backupDir: string, log?: (message: string) => void }} options
  * @returns {Promise<{ backupPath: string|null, applied: number }>} throws when the backup or the upgrade fails
  */

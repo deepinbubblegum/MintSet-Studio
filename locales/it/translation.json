@@ -237,7 +237,9 @@
       "autoGenerateWarning": "Questo processo può generare molte domande. Conferma per continuare.",
       "autoGenerateSuccess": "Domanda creata per l'origine dati {{count}}",
       "autoGeneratePartialFail": "Placeholder0} domanda creata correttamente, Placeholder1} non riuscita",
-      "autoGenerateFailed": "Creazione automatica della domanda non riuscita"
+      "autoGenerateFailed": "Creazione automatica della domanda non riuscita",
+      "confirmAutoGenerateEditTextMessage": "Verranno create domande per ogni blocco di testo che non ha ancora una domanda di questo modello.",
+      "confirmAutoGenerateEditImageMessage": "Verranno create domande per ogni immagine che non ha ancora una domanda di questo modello."
     },
     "generateSingleTurnDataset": "Crea Dataset di round singolo",
     "generateSingleTurnDatasetDesc": "Crea un Dataset di domande e risposte basato sulle domande",
@@ -245,7 +247,9 @@
     "generateImageDataset": "Crea un Dataset visivi di domande e risposte",
     "generateMultiTurnDatasetDesc": "Crea un Dataset di conversazioni a più round basato su domande",
     "deleteConfirm": "Are you sure you want to delete this question? Questa azione non può essere annullata.",
-    "multiTurnNotConfigured": "Configura prima i parametri delle conversazioni a più turni nelle impostazioni del progetto"
+    "multiTurnNotConfigured": "Configura prima i parametri delle conversazioni a più turni nelle impostazioni del progetto",
+    "batchDeleteConfirm": "Eliminare le {{count}} domande selezionate? L’operazione non può essere annullata.",
+    "selectModelFirst": "Seleziona prima un modello"
   },
   "monitoring": {
     "title": "Dashboard di monitoraggio delle risorse",
@@ -358,7 +362,20 @@
     "menu": "Menu",
     "retry": "Riprova",
     "help": "Aiuto",
-    "projectIdRequired": "Manca l'ID del progetto"
+    "projectIdRequired": "Manca l'ID del progetto",
+    "firstItem": "Questo è il primo elemento",
+    "lastItem": "Questo è l’ultimo elemento",
+    "select": "Seleziona",
+    "ready": "Pronto",
+    "prev": "Precedente",
+    "next": "Successivo",
+    "clickToReplace": "Fai clic per scegliere un altro file",
+    "creating": "Creazione in corso...",
+    "unconfirming": "Annullamento in corso...",
+    "navigationFailed": "Impossibile aprire l’elemento successivo",
+    "comingSoon": "In arrivo...",
+    "none": "Nessuno",
+    "unknown": "Sconosciuto"
   },
   "home": {
     "title": "Easy Dataset",
@@ -537,7 +554,14 @@
       "rebuildDesc": "Crea un nuovo albero basato su tutti i documenti",
       "keepOption": "Mantieni invariato",
       "keepDesc": "Mantieni l'attuale struttura dell'albero del dominio"
-    }
+    },
+    "expandFileList": "Espandi l’elenco dei file",
+    "fetchChunkFailed": "Impossibile caricare il blocco di testo",
+    "fetchChunkError": "Impossibile caricare il blocco di testo",
+    "pdfStrategy": "Conversione PDF",
+    "defaultStrategy": "Predefinita",
+    "visionStrategy": "Modello visivo",
+    "visionModel": "Modello visivo"
   },
   "domain": {
     "title": "Albero della conoscenza del campo",
@@ -616,7 +640,11 @@
     "sampleAnalysis": "Il contenuto della catena di pensiero del modello",
     "sampleFinal": "Risposta del modello",
     "sampleThinking": "Il contenuto della catena di pensiero del modello",
-    "fetchLabelStatsError": "Impossibile recuperare le statistiche dei tag:"
+    "fetchLabelStatsError": "Impossibile recuperare le statistiche dei tag:",
+    "reasoningLanguage": "Lingua del ragionamento",
+    "balancedExport": {
+      "atLeastOneTag": "Imposta un numero maggiore di 0 per almeno un’etichetta"
+    }
   },
   "import": {
     "title": "Importare",
@@ -679,7 +707,8 @@
     "importSuccess": "Importazione del Dataset completata!",
     "enterDatasetName": "Inserisci il nome del Dataset",
     "noDatasetFound": "Nessun Dataset corrispondente trovato",
-    "complete": "completare"
+    "complete": "completare",
+    "skipped": "Saltati: {{count}}"
   },
   "export_extended": {
     "answerFieldName": "Nome del campo di risposta",
@@ -887,7 +916,19 @@
     "maxScore": "Punteggio Max",
     "unconfirmed": "Non approvato",
     "multiTurnGenerateSuccess": "Conversazione a più turni generata",
-    "multiTurnGenerateError": "Impossibile generare la conversazione a più turni"
+    "multiTurnGenerateError": "Impossibile generare la conversazione a più turni",
+    "optimizeStarted": "L’IA sta migliorando la risposta. Attendi...",
+    "optimizeSuccess": "L’IA ha migliorato la risposta",
+    "noDataToExport": "Nessun dato corrisponde: non c’è nulla da esportare",
+    "deletingProgress": "Eliminazione di {{completed}}/{{total}} dataset...",
+    "deleting": "Eliminazione in corso...",
+    "exporting": "Esportazione in corso...",
+    "noDataToDelete": "Non ci sono dati da eliminare",
+    "pleaseSelectData": "Seleziona prima i dati",
+    "batchDeletePartialSuccess": "Eliminati: {{success}}, non riusciti: {{fail}}",
+    "batchDeleteFailed": "Impossibile eliminare i dati selezionati",
+    "multiTurnConversations": "Conversazioni multi-turno",
+    "confirmationStatus": "Stato di conferma"
   },
   "rating": {
     "veryPoor": "Molto debole",
@@ -960,7 +1001,9 @@
     "streamingOutput": "Uscita del flusso",
     "clearConversation": "Conversazione chiara",
     "selectModelMax3": "Seleziona fino a 3 modelli per il test",
-    "reasoningProcess": "Catena del ragionamento"
+    "reasoningProcess": "Catena del ragionamento",
+    "describeImage": "Descrivi questa immagine",
+    "uploadImage": "Carica un’immagine"
   },
   "chunks": {
     "title": "Blocco di testo",
@@ -995,7 +1038,8 @@
     "text": "LLM (Testuale)",
     "vision": "VLM (Vision)",
     "typeTips": "Per analizzare PDF con modelli visuali, configura almeno un VLM.",
-    "refresh": "Aggiorna Modelli"
+    "refresh": "Aggiorna Modelli",
+    "maxTokensPositiveError": "Max Tokens deve essere un numero intero positivo"
   },
   "stats": {
     "ongoingProjects": "Progetti in corso",
@@ -1168,7 +1212,8 @@
     "fetchFailed": "Impossibile recuperare l'elenco delle attività",
     "createSuccess": "Attività creata con successo",
     "createFailed": "Impossibile creare l'attività",
-    "multiTurnCreateSuccess": "Attività del Dataset vocali a più round creata correttamente"
+    "multiTurnCreateSuccess": "Attività del Dataset vocali a più round creata correttamente",
+    "alreadyRunning": "Un’attività di questo tipo è già in corso in questo progetto. Attendi che finisca oppure interrompila."
   },
   "gaPairs": {
     "title": "Gestione GA Pairs (Genere-Pubblico)",
@@ -1256,7 +1301,8 @@
     "applyToChunks": "applica per bloccare PLACEholder0}",
     "editSuccess": "PLACEholder0} blocco di testo modificato correttamente",
     "editFailed": "La modifica collettiva non è riuscita",
-    "previewNote": "Sopra c'è un'anteprima del primo blocco di testo selezionato. Tutti i blocchi di testo selezionati riceveranno la stessa modifica"
+    "previewNote": "Sopra c'è un'anteprima del primo blocco di testo selezionato. Tutti i blocchi di testo selezionati riceveranno la stessa modifica",
+    "originalContent": "[Testo originale del blocco...]"
   },
   "errors": {
     "projectIdRequired": "L'ID progetto non può essere vuoto",
@@ -1504,7 +1550,8 @@
         "customFormatRequired": "Inserisci il formato personalizzato",
         "invalidJson": "Formato JSON non valido"
       }
-    }
+    },
+    "pendingAnswer": "Da annotare"
   },
   "auth": {
     "username": "Nome utente",
@@ -1543,7 +1590,8 @@
     "stoppedHint": "Questo test è stato interrotto prima della fine. I voti precedenti sono conservati.",
     "answerFailed": "Questo modello non ha risposto.",
     "answersIncomplete": "Puoi votare solo quando ci sono entrambe le risposte. Chiedi di nuovo a entrambi i modelli oppure ferma il test.",
-    "askAgain": "Chiedi di nuovo"
+    "askAgain": "Chiedi di nuovo",
+    "voteFailed": "Impossibile salvare il voto"
   },
   "sharing": {
     "menu": "Menu del progetto {{name}}",
@@ -1588,5 +1636,12 @@
     "setPasswordText": "{{username}} verrà disconnesso da tutti i dispositivi e dovrà accedere con la nuova password.",
     "passwordSet": "Nuova password impostata per {{username}}",
     "loadFailed": "Impossibile caricare l'elenco degli utenti"
+  },
+  "eval": {
+    "questionPlaceholder": "Inserisci la domanda",
+    "answerPlaceholder": "Inserisci la risposta",
+    "notePlaceholder": "Inserisci una nota",
+    "moreOptions": "altre opzioni",
+    "deleteSelectedCount": "Elimina selezionati ({{count}})"
   }
 }

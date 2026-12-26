@@ -28,7 +28,7 @@ export function useQuestionDelete(projectId, onDeleteSuccess) {
   // 执行单个问题删除
   const executeDeleteQuestion = async (questionId, selectedQuestions, setSelectedQuestions) => {
     toast.promise(axios.delete(`/api/projects/${projectId}/questions/${questionId}`), {
-      loading: '数据删除中',
+      loading: t('common.deleting'),
       success: data => {
         // 更新选中状态
         setSelectedQuestions(prev => (prev.includes(questionId) ? prev.filter(id => id !== questionId) : prev));
@@ -64,7 +64,7 @@ export function useQuestionDelete(projectId, onDeleteSuccess) {
         data: { questionIds: selectedQuestions }
       }),
       {
-        loading: `正在删除 ${selectedQuestions.length} 个问题...`,
+        loading: t('questions.batchDeleting', { count: selectedQuestions.length }),
         success: data => {
           // 调用成功回调
           if (onDeleteSuccess) {
@@ -72,7 +72,7 @@ export function useQuestionDelete(projectId, onDeleteSuccess) {
           }
           // 清空选中状态
           setSelectedQuestions([]);
-          return `成功删除 ${selectedQuestions.length} 个问题`;
+          return t('questions.batchDeleteSuccess', { count: selectedQuestions.length });
         },
         error: error => handleDeleteError(error, setSelectedQuestions, t('questions.batchDeleteFailed'))
       }
@@ -82,14 +82,14 @@ export function useQuestionDelete(projectId, onDeleteSuccess) {
   // 确认批量删除问题
   const confirmBatchDeleteQuestions = (selectedQuestions, setSelectedQuestions) => {
     if (selectedQuestions.length === 0) {
-      toast.warning('请先选择问题');
+      toast.warning(t('questions.noQuestionsSelected'));
       return;
     }
 
     setConfirmDialog({
       open: true,
-      title: '确认批量删除问题',
-      content: `您确定要删除选中的 ${selectedQuestions.length} 个问题吗？此操作不可恢复。`,
+      title: t('questions.batchDeleteTitle'),
+      content: t('questions.batchDeleteConfirm', { count: selectedQuestions.length }),
       confirmAction: () => executeBatchDeleteQuestions(selectedQuestions, setSelectedQuestions)
     });
   };

@@ -54,7 +54,7 @@ export default function DatasetMetadata({ currentDataset, onViewChunk }) {
                 // 即使API请求失败，也尝试调用查看方法
                 onViewChunk({
                   name: currentDataset.chunkName,
-                  content: '内容加载失败，请重试'
+                  content: t('datasets.fetchDataFailed')
                 });
               }
             }}

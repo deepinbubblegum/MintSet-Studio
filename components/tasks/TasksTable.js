@@ -225,7 +225,9 @@ export default function TasksTable({
               </TableRow>
             ) : (
               tasks.map(task => {
-                const noteText = formatTaskNote(task);
+                // The numbers alone do not say what to repair, such as a wrong key
+                const errors = task.note?.match(/^Processed: .*?, errors: (.+)$/s)?.[1];
+                const noteText = formatTaskNote(task) + (errors ? ` · ${errors}` : '');
                 return (
                   <TableRow key={task.id}>
                     <TableCell>{getLocalizedTaskType(task.taskType)}</TableCell>
@@ -247,8 +249,7 @@ export default function TasksTable({
                             sx={{
                               cursor: 'pointer',
                               '&:hover': { color: 'primary.main' }
-                            }}
-                          >
+                            }}>
                             {truncateNote(noteText)}
                           </Typography>
                         </Tooltip>

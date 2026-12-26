@@ -615,8 +615,7 @@ export default function ModelSettings({ projectId }) {
             boxShadow: 3,
             transform: 'translateY(-2px)'
           }
-        }}
-      >
+        }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Box
@@ -642,8 +641,7 @@ export default function ModelSettings({ projectId }) {
                   py: 0.2,
                   borderRadius: 1,
                   display: 'inline-block'
-                }}
-              >
+                }}>
                 {model.providerName}
               </Typography>
             </Box>
@@ -676,8 +674,7 @@ export default function ModelSettings({ projectId }) {
                   size="small"
                   color="success"
                   onClick={() => checkModelEndpointHealth(model)}
-                  disabled={healthStatusMap[model.id]?.status === 'checking'}
-                >
+                  disabled={healthStatusMap[model.id]?.status === 'checking'}>
                   <HealthAndSafetyIcon fontSize="small" />
                 </IconButton>
               </span>
@@ -696,8 +693,7 @@ export default function ModelSettings({ projectId }) {
               <IconButton
                 size="small"
                 onClick={() => router.push(`/projects/${projectId}/playground?modelId=${model.id}`)}
-                color="secondary"
-              >
+                color="secondary">
                 <ScienceIcon fontSize="small" />
               </IconButton>
             </Tooltip>
@@ -713,8 +709,7 @@ export default function ModelSettings({ projectId }) {
                 size="small"
                 onClick={() => handleDeleteModel(model.id)}
                 disabled={modelConfigList.length <= 1}
-                color="error"
-              >
+                color="error">
                 <DeleteIcon fontSize="small" />
               </IconButton>
             </Tooltip>
@@ -743,8 +738,7 @@ export default function ModelSettings({ projectId }) {
               onClick={checkAllConfiguredModelHealth}
               size="small"
               disabled={batchCheckingHealth || configuredModelList.length === 0}
-              sx={{ textTransform: 'none' }}
-            >
+              sx={{ textTransform: 'none' }}>
               {batchCheckingHealth
                 ? t('models.checking', { defaultValue: 'Checking...' })
                 : t('models.checkAllEndpointHealth', { defaultValue: 'Check all endpoints' })}
@@ -755,8 +749,7 @@ export default function ModelSettings({ projectId }) {
               startIcon={<ScienceIcon />}
               onClick={() => router.push(`/projects/${projectId}/playground`)}
               size="small"
-              sx={{ textTransform: 'none' }}
-            >
+              sx={{ textTransform: 'none' }}>
               {t('playground.title')}
             </Button>
             <Button
@@ -765,8 +758,7 @@ export default function ModelSettings({ projectId }) {
               startIcon={<AddIcon />}
               onClick={() => handleOpenModelDialog()}
               size="small"
-              sx={{ textTransform: 'none' }}
-            >
+              sx={{ textTransform: 'none' }}>
               {t('models.add')}
             </Button>
           </Box>
@@ -873,7 +865,7 @@ export default function ModelSettings({ projectId }) {
                 name="endpoint"
                 value={modelConfigForm.endpoint}
                 onChange={handleModelFormChange}
-                placeholder="例如: https://api.openai.com/v1"
+                placeholder="https://api.openai.com/v1"
               />
             </Grid>
             {/* API Key */}
@@ -883,7 +875,7 @@ export default function ModelSettings({ projectId }) {
                 name="apiKey"
                 value={modelConfigForm.apiKey}
                 onChange={handleModelFormChange}
-                placeholder="例如: sk-..."
+                placeholder="sk-..."
                 isSet={Boolean(editingModel?.hasKey)}
                 onRemove={handleRemoveKey}
               />
@@ -951,8 +943,7 @@ export default function ModelSettings({ projectId }) {
                   label={t('models.type')}
                   value={modelConfigForm.type || 'text'}
                   onChange={handleModelFormChange}
-                  name="type"
-                >
+                  name="type">
                   <MenuItem value="text">{t('models.text')}</MenuItem>
                   <MenuItem value="vision">{t('models.vision')}</MenuItem>
                 </Select>
@@ -1042,8 +1033,7 @@ export default function ModelSettings({ projectId }) {
           <Button
             onClick={handleSaveModel}
             variant="contained"
-            disabled={!modelConfigForm.providerId || !modelConfigForm.providerName || !modelConfigForm.endpoint}
-          >
+            disabled={!modelConfigForm.providerId || !modelConfigForm.providerName || !modelConfigForm.endpoint}>
             {t('common.save')}
           </Button>
         </DialogActions>

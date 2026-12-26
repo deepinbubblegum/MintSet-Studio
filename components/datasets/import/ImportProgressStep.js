@@ -118,7 +118,7 @@ export default function ImportProgressStep({ projectId, rawData, fieldMapping, s
         } catch (error) {
           failed += batch.length;
           processed += batch.length;
-          errors.push(`批次 ${Math.floor(i / batchSize) + 1}: ${error.message}`);
+          errors.push(`#${Math.floor(i / batchSize) + 1}: ${error.message}`);
         }
 
         // 更新进度

@@ -1,11 +1,13 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * 盲测任务列表管理 Hook
  */
 export default function useBlindTestTasks(projectId) {
+  const { t } = useTranslation();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -28,11 +30,11 @@ export default function useBlindTestTasks(projectId) {
           setTasks(result.data.items || []);
           setTotal(result.data.total || 0);
         } else {
-          setError(result.error || '加载失败');
+          setError(result.error || t('datasets.fetchDataFailed'));
         }
       } catch (err) {
         console.error('加载盲测任务失败:', err);
-        setError('加载失败');
+        setError(t('datasets.fetchDataFailed'));
       } finally {
         if (!isRefresh) setLoading(false);
       }
@@ -58,12 +60,12 @@ export default function useBlindTestTasks(projectId) {
           loadTasks();
           return true;
         } else {
-          setError(result.error || '删除失败');
+          setError(result.error || t('settings.deleteFailed'));
           return false;
         }
       } catch (err) {
         console.error('删除任务失败:', err);
-        setError('删除失败');
+        setError(t('settings.deleteFailed'));
         return false;
       }
     },
@@ -85,12 +87,12 @@ export default function useBlindTestTasks(projectId) {
           loadTasks();
           return true;
         } else {
-          setError(result.error || '中断失败');
+          setError(result.error || t('tasks.abortFailed'));
           return false;
         }
       } catch (err) {
         console.error('中断任务失败:', err);
-        setError('中断失败');
+        setError(t('tasks.abortFailed'));
         return false;
       }
     },
@@ -112,11 +114,11 @@ export default function useBlindTestTasks(projectId) {
           loadTasks();
           return { success: true, data: result.data };
         } else {
-          return { success: false, error: result.error || '创建失败' };
+          return { success: false, error: result.error || t('tasks.createFailed') };
         }
       } catch (err) {
         console.error('创建任务失败:', err);
-        return { success: false, error: '创建失败' };
+        return { success: false, error: t('tasks.createFailed') };
       }
     },
     [projectId, loadTasks]

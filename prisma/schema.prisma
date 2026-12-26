@@ -103,6 +103,7 @@ model Questions {
   updateAt   DateTime @updatedAt
 
   @@index([projectId])
+  @@index([chunkId])
   @@index([imageId])
   @@index([templateId])
   @@index([projectId, label])

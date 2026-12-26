@@ -252,7 +252,9 @@
       "autoGenerateWarning": "การดำเนินการนี้อาจสร้างคำถามจำนวนมาก กรุณายืนยันเพื่อดำเนินการต่อ",
       "autoGenerateSuccess": "สร้างคำถามสำเร็จสำหรับแหล่งข้อมูล {{count}} รายการ",
       "autoGeneratePartialFail": "สร้างคำถามสำเร็จ {{success}} รายการ ล้มเหลว {{fail}} รายการ",
-      "autoGenerateFailed": "สร้างคำถามอัตโนมัติไม่สำเร็จ"
+      "autoGenerateFailed": "สร้างคำถามอัตโนมัติไม่สำเร็จ",
+      "confirmAutoGenerateEditTextMessage": "ระบบจะสร้างคำถามให้ทุกบล็อกข้อความที่ยังไม่มีคำถามจากเทมเพลตนี้",
+      "confirmAutoGenerateEditImageMessage": "ระบบจะสร้างคำถามให้ทุกภาพที่ยังไม่มีคำถามจากเทมเพลตนี้"
     },
     "generateSingleTurnDataset": "สร้างชุดข้อมูลรอบเดียว",
     "generateSingleTurnDatasetDesc": "สร้างชุดข้อมูลถาม-ตอบจากคำถาม",
@@ -262,7 +264,9 @@
     "multiTurnNotConfigured": "กรุณาตั้งค่าพารามิเตอร์การสนทนาหลายรอบในการตั้งค่าโปรเจกต์ก่อน",
     "generateMultiTurn": "สร้างการสนทนาหลายรอบ",
     "multiTurnGenerated": "สร้างชุดข้อมูลการสนทนาหลายรอบสำเร็จ!",
-    "deleteConfirm": "คุณแน่ใจหรือไม่ว่าต้องการลบคำถามนี้? การดำเนินการนี้ไม่สามารถย้อนกลับได้"
+    "deleteConfirm": "คุณแน่ใจหรือไม่ว่าต้องการลบคำถามนี้? การดำเนินการนี้ไม่สามารถย้อนกลับได้",
+    "batchDeleteConfirm": "ลบคำถามที่เลือก {{count}} ข้อใช่ไหม การลบนี้ย้อนกลับไม่ได้",
+    "selectModelFirst": "โปรดเลือกโมเดลก่อน"
   },
   "common": {
     "pageNotFound": "ไม่พบหน้านี้",
@@ -333,7 +337,20 @@
     "contextNavigation": "การนำทางตามบริบท",
     "retry": "ลองใหม่",
     "help": "ความช่วยเหลือ",
-    "projectIdRequired": "ไม่พบรหัสโปรเจกต์"
+    "projectIdRequired": "ไม่พบรหัสโปรเจกต์",
+    "firstItem": "นี่คือรายการแรกแล้ว",
+    "lastItem": "นี่คือรายการสุดท้ายแล้ว",
+    "select": "โปรดเลือก",
+    "ready": "พร้อม",
+    "prev": "ก่อนหน้า",
+    "next": "ถัดไป",
+    "clickToReplace": "คลิกเพื่อเปลี่ยนไฟล์",
+    "creating": "กำลังสร้าง...",
+    "unconfirming": "กำลังยกเลิก...",
+    "navigationFailed": "เปิดรายการถัดไปไม่สำเร็จ",
+    "comingSoon": "กำลังพัฒนาฟีเจอร์นี้...",
+    "none": "ไม่มี",
+    "unknown": "ไม่ทราบ"
   },
   "home": {
     "title": "Easy Dataset",
@@ -541,7 +558,14 @@
       "rebuildDesc": "สร้างแผนผังโดเมนใหม่ทั้งหมดจากเนื้อหาของเอกสารทั้งหมด",
       "keepOption": "คงไว้ตามเดิม",
       "keepDesc": "คงโครงสร้างแผนผังโดเมนปัจจุบันไว้โดยไม่เปลี่ยนแปลง"
-    }
+    },
+    "expandFileList": "ขยายรายการไฟล์",
+    "fetchChunkFailed": "โหลดบล็อกข้อความไม่สำเร็จ",
+    "fetchChunkError": "โหลดบล็อกข้อความไม่สำเร็จ",
+    "pdfStrategy": "วิธีแปลง PDF",
+    "defaultStrategy": "ค่าเริ่มต้น",
+    "visionStrategy": "โมเดลที่อ่านภาพได้",
+    "visionModel": "โมเดลที่อ่านภาพได้"
   },
   "domain": {
     "title": "แผนผังความรู้เฉพาะด้าน",
@@ -645,7 +669,11 @@
     "viewOnHuggingFace": "ดูบน HuggingFace",
     "noTokenWarning": "ไม่พบ Hugging Face Token กรุณาตั้งค่าในการตั้งค่าโปรเจกต์",
     "goToSettings": "ไปที่การตั้งค่า",
-    "tokenHelp": "คุณสามารถรับโทเค็นได้จากหน้าการตั้งค่าของ HuggingFace"
+    "tokenHelp": "คุณสามารถรับโทเค็นได้จากหน้าการตั้งค่าของ HuggingFace",
+    "reasoningLanguage": "ภาษาของเหตุผล",
+    "balancedExport": {
+      "atLeastOneTag": "กำหนดจำนวนที่มากกว่า 0 ให้อย่างน้อยหนึ่งแท็ก"
+    }
   },
   "import": {
     "title": "นำเข้า",
@@ -735,7 +763,8 @@
     "answerArrayHint": "สำหรับข้อที่เลือกตอบหลายข้อ กรุณากรอกเป็นอาร์เรย์ เช่น [\"A\", \"C\"]",
     "answerBoolHint": "สำหรับถูก/ผิด กรุณากรอก ✅ หรือ ❌",
     "evalVariantPreviewTitle": "ยืนยันคำถามที่สร้างขึ้น",
-    "generate": "สร้าง"
+    "generate": "สร้าง",
+    "skipped": "ข้าม: {{count}}"
   },
   "export_extended": {
     "answerFieldName": "ชื่อฟิลด์คำตอบ",
@@ -943,7 +972,19 @@
     "maxScore": "คะแนนสูงสุด",
     "unconfirmed": "ยังไม่ยืนยัน",
     "multiTurnGenerateSuccess": "สร้างบทสนทนาหลายรอบแล้ว",
-    "multiTurnGenerateError": "สร้างบทสนทนาหลายรอบไม่สำเร็จ"
+    "multiTurnGenerateError": "สร้างบทสนทนาหลายรอบไม่สำเร็จ",
+    "optimizeStarted": "AI กำลังปรับปรุงคำตอบ โปรดรอสักครู่...",
+    "optimizeSuccess": "AI ปรับปรุงคำตอบเรียบร้อยแล้ว",
+    "noDataToExport": "ไม่มีข้อมูลที่ตรงเงื่อนไขให้ส่งออก",
+    "deletingProgress": "กำลังลบชุดข้อมูล {{completed}}/{{total}}...",
+    "deleting": "กำลังลบ...",
+    "exporting": "กำลังส่งออก...",
+    "noDataToDelete": "ไม่มีข้อมูลให้ลบ",
+    "pleaseSelectData": "โปรดเลือกข้อมูลก่อน",
+    "batchDeletePartialSuccess": "ลบสำเร็จ {{success}} รายการ ไม่สำเร็จ {{fail}} รายการ",
+    "batchDeleteFailed": "ลบข้อมูลที่เลือกไม่สำเร็จ",
+    "multiTurnConversations": "บทสนทนาหลายรอบ",
+    "confirmationStatus": "สถานะการยืนยัน"
   },
   "rating": {
     "veryPoor": "แย่มาก",
@@ -1033,7 +1074,9 @@
     "streamingOutput": "แสดงผลแบบสตรีม",
     "clearConversation": "ล้างการสนทนา",
     "selectModelMax3": "กรุณาเลือกโมเดลไม่เกิน 3 โมเดลเพื่อทดสอบ",
-    "reasoningProcess": "ห่วงโซ่การให้เหตุผล"
+    "reasoningProcess": "ห่วงโซ่การให้เหตุผล",
+    "describeImage": "ช่วยอธิบายภาพนี้",
+    "uploadImage": "อัปโหลดภาพ"
   },
   "chunks": {
     "title": "ส่วนของข้อความ",
@@ -1089,7 +1132,8 @@
     "healthy": "ปกติ",
     "reachable": "เชื่อมต่อได้",
     "unhealthy": "ผิดปกติ",
-    "notChecked": "ยังไม่ได้ตรวจสอบ"
+    "notChecked": "ยังไม่ได้ตรวจสอบ",
+    "maxTokensPositiveError": "Max Tokens ต้องเป็นจำนวนเต็มบวก"
   },
   "stats": {
     "ongoingProjects": "โปรเจกต์ที่กำลังดำเนินการ",
@@ -1278,7 +1322,8 @@
       "datasetSummary": "ประมวลผลแล้ว {{processed}}/{{total}} สำเร็จ {{succeeded}} ล้มเหลว {{failed}} สร้างชุดข้อมูลได้ {{generated}}",
       "cleaningSummary": "ประมวลผลแล้ว {{processed}}/{{total}} สำเร็จ {{succeeded}} ล้มเหลว {{failed}} ความยาวเดิม {{original}} ความยาวหลังทำความสะอาด {{cleaned}}",
       "genericSummary": "ประมวลผลแล้ว {{processed}}/{{total}} สำเร็จ {{succeeded}} ล้มเหลว {{failed}}"
-    }
+    },
+    "alreadyRunning": "มีงานประเภทนี้กำลังทำอยู่ในโปรเจกต์นี้แล้ว โปรดรอให้เสร็จ หรือหยุดงานนั้นก่อน"
   },
   "gaPairs": {
     "title": "การจัดการคู่ประเภทเนื้อหา-กลุ่มผู้อ่าน",
@@ -1374,7 +1419,8 @@
     "applyToChunks": "นำไปใช้กับ {{count}} ส่วน",
     "editSuccess": "แก้ไขส่วนของข้อความสำเร็จ {{count}} ส่วน",
     "editFailed": "แก้ไขแบบกลุ่มไม่สำเร็จ",
-    "previewNote": "ด้านบนเป็นตัวอย่างของส่วนของข้อความแรกที่เลือก ส่วนของข้อความที่เลือกทั้งหมดจะถูกแก้ไขแบบเดียวกัน"
+    "previewNote": "ด้านบนเป็นตัวอย่างของส่วนของข้อความแรกที่เลือก ส่วนของข้อความที่เลือกทั้งหมดจะถูกแก้ไขแบบเดียวกัน",
+    "originalContent": "[เนื้อหาเดิมของบล็อก...]"
   },
   "errors": {
     "projectIdRequired": "รหัสโปรเจกต์ต้องไม่ว่างเปล่า",
@@ -1643,7 +1689,8 @@
         "customFormatRequired": "กรุณากรอกรูปแบบที่กำหนดเอง",
         "invalidJson": "รูปแบบ JSON ไม่ถูกต้อง"
       }
-    }
+    },
+    "pendingAnswer": "ยังไม่ได้ใส่คำตอบ"
   },
   "monitoring": {
     "title": "แดชบอร์ดตรวจสอบทรัพยากร",
@@ -1743,7 +1790,12 @@
       "multiple_choice": "เลือกตอบหลายข้อ",
       "short_answer": "คำตอบสั้น",
       "open_ended": "ปลายเปิด"
-    }
+    },
+    "questionPlaceholder": "กรอกคำถาม",
+    "answerPlaceholder": "กรอกคำตอบ",
+    "notePlaceholder": "กรอกหมายเหตุ",
+    "moreOptions": "ตัวเลือกเพิ่มเติม",
+    "deleteSelectedCount": "ลบที่เลือก ({{count}})"
   },
   "evalDatasets": {
     "import": {
@@ -1947,7 +1999,8 @@
     "stoppedHint": "การทดสอบนี้หยุดก่อนครบทุกข้อ ผลโหวตก่อนหน้านั้นยังอยู่ครบ",
     "answerFailed": "โมเดลนี้ตอบไม่สำเร็จ",
     "answersIncomplete": "ต้องมีคำตอบครบทั้งสองฝั่งจึงจะโหวตได้ ให้ทั้งสองโมเดลตอบใหม่ หรือหยุดการทดสอบนี้",
-    "askAgain": "ให้ตอบใหม่"
+    "askAgain": "ให้ตอบใหม่",
+    "voteFailed": "บันทึกผลโหวตไม่สำเร็จ"
   },
   "auth": {
     "username": "ชื่อผู้ใช้",

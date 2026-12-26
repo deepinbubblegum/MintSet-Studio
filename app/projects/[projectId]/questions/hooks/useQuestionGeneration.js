@@ -7,6 +7,7 @@ import axios from 'axios';
 import i18n from '@/lib/i18n';
 import request from '@/lib/util/request';
 import { processInParallel } from '@/lib/util/async';
+import { taskError } from '@/lib/util/task-error';
 
 export function useQuestionGeneration(projectId, model, taskSettings, getQuestionList) {
   const { t } = useTranslation();
@@ -144,7 +145,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       }
     } catch (error) {
       console.error('生成数据集出错:', error);
-      toast.error(error.message || '生成数据集失败');
+      toast.error(error.message || t('datasets.generateError'));
     } finally {
       // 延迟关闭处理状态，确保用户可以看到完成的进度
       setTimeout(() => {
@@ -184,7 +185,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       }
     } catch (error) {
       console.error('创建任务失败:', error);
-      toast.error(t('tasks.createFailed', { defaultValue: '创建任务失败' }) + ': ' + error.message);
+      toast.error(taskError(t, error));
     }
   };
 
@@ -215,7 +216,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       }
     } catch (error) {
       console.error('创建图片数据集任务失败:', error);
-      toast.error(t('tasks.createFailed', { defaultValue: '创建任务失败' }) + ': ' + error.message);
+      toast.error(taskError(t, error));
     }
   };
 
@@ -273,7 +274,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       }
     } catch (error) {
       console.error('创建多轮对话任务失败:', error);
-      toast.error(t('tasks.createFailed', { defaultValue: '创建任务失败' }) + ': ' + error.message);
+      toast.error(taskError(t, error));
     }
   };
 

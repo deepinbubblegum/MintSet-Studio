@@ -1,12 +1,14 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * 评估数据集导出 Hook
  * 管理导出对话框状态、筛选条件和导出逻辑
  */
 export default function useExportEvalDatasets(projectId, stats = {}) {
+  const { t } = useTranslation();
   // 对话框状态
   const [dialogOpen, setDialogOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -98,7 +100,7 @@ export default function useExportEvalDatasets(projectId, stats = {}) {
   // 执行导出
   const handleExport = useCallback(async () => {
     if (previewTotal === 0) {
-      setError('没有符合条件的数据可导出');
+      setError(t('datasets.noDataToExport'));
       return;
     }
 
@@ -119,7 +121,7 @@ export default function useExportEvalDatasets(projectId, stats = {}) {
 
       if (!response.ok) {
         const result = await response.json();
-        throw new Error(result.error || '导出失败');
+        throw new Error(result.error || t('datasets.exportFailed'));
       }
 
       // 获取文件名
@@ -149,7 +151,7 @@ export default function useExportEvalDatasets(projectId, stats = {}) {
       return true;
     } catch (err) {
       console.error('导出失败:', err);
-      setError(err.message || '导出失败');
+      setError(err.message || t('datasets.exportFailed'));
       return false;
     } finally {
       setExporting(false);

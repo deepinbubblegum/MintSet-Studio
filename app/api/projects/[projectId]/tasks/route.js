@@ -3,9 +3,8 @@ import path from 'path';
 import fs from 'fs/promises';
 import { getProjectPath, writeJsonFile } from '@/lib/db/base';
 import { getTaskConfig } from '@/lib/db/projects';
-import { processTask } from '@/lib/services/tasks';
+import { startTask } from '@/lib/services/tasks';
 import { modelNames, publicTask } from '@/lib/services/task-view';
-import { db } from '@/lib/db/index';
 import { getTokenStatus, loadModel, saveUserTokens } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 import { canConvertPdf } from '@/lib/util/model';
@@ -177,25 +176,16 @@ export const POST = withAuth(
       const model = needsModel ? await loadModel({ ...person, modelConfigId }) : null;
 
       // 创建新任务
-      const newTask = await db.task.create({
-        data: {
-          projectId,
-          userId: user.id,
-          taskType,
-          status: 0, // 初始状态: 处理中
-          modelConfigId: model?.id,
-          modelInfo: JSON.stringify(model ? modelNames(model) : {}),
-          language: String(language || 'zh-CN'),
-          detail: String(detail || ''),
-          totalCount: totalCount | 0,
-          note: note && taskNote ? JSON.stringify(taskNote) : '',
-          completedCount: 0
-        }
-      });
-
-      // 异步启动任务处理
-      processTask(newTask.id).catch(err => {
-        console.error(`Task startup failed: ${newTask.id}`, String(err));
+      const newTask = await startTask({
+        projectId,
+        userId: user.id,
+        taskType,
+        modelConfigId: model?.id,
+        modelInfo: JSON.stringify(model ? modelNames(model) : {}),
+        language: String(language || 'zh-CN'),
+        detail: String(detail || ''),
+        totalCount: totalCount | 0,
+        note: note && taskNote ? JSON.stringify(taskNote) : ''
       });
 
       return NextResponse.json({

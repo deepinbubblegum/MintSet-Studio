@@ -93,7 +93,7 @@ export default function QuestionListView({
       // 首先检查项目是否配置了多轮对话设置
       const configResponse = await fetch(`/api/projects/${projectId}/tasks`);
       if (!configResponse.ok) {
-        throw new Error('获取项目配置失败');
+        throw new Error(t('settings.fetchTasksFailed'));
       }
 
       const config = await configResponse.json();
@@ -142,14 +142,14 @@ export default function QuestionListView({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || '生成多轮对话数据集失败');
+        throw new Error(errorData.message || t('datasets.multiTurnGenerateError'));
       }
 
       const result = await response.json();
       toast.success(t('questions.multiTurnGenerated', '多轮对话数据集生成成功！'));
     } catch (error) {
       console.error('生成多轮对话数据集失败:', error);
-      toast.error(error.message || '生成多轮对话数据集失败');
+      toast.error(error.message || t('datasets.multiTurnGenerateError'));
     } finally {
       // 重置处理状态
       setProcessingQuestions(prev => ({
@@ -168,8 +168,7 @@ export default function QuestionListView({
           borderRadius: 2,
           overflow: 'hidden',
           boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
-        }}
-      >
+        }}>
         <Box sx={{ px: 2, py: 1, display: 'flex', alignItems: 'center', bgcolor: 'background.paper' }}>
           <Typography variant="body2" sx={{ fontWeight: 500, ml: 1 }}>
             {t('datasets.question')}
@@ -180,8 +179,7 @@ export default function QuestionListView({
             </Typography>
             <Typography
               variant="body2"
-              sx={{ fontWeight: 500, width: 150, mr: 2, display: { xs: 'none', md: 'block' } }}
-            >
+              sx={{ fontWeight: 500, width: 150, mr: 2, display: { xs: 'none', md: 'block' } }}>
               {t('common.dataSource')}
             </Typography>
             <Typography variant="body2" sx={{ fontWeight: 500, width: 100, textAlign: 'center' }}>
@@ -207,8 +205,7 @@ export default function QuestionListView({
                   '&:hover': {
                     bgcolor: 'action.hover'
                   }
-                }}
-              >
+                }}>
                 <Checkbox
                   checked={isSelected}
                   onChange={() => {
@@ -277,8 +274,7 @@ export default function QuestionListView({
                       size="small"
                       color="primary"
                       onClick={() => onEditQuestion(question)}
-                      disabled={processingQuestions[questionKey]}
-                    >
+                      disabled={processingQuestions[questionKey]}>
                       <EditIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
@@ -289,8 +285,7 @@ export default function QuestionListView({
                       onClick={() =>
                         handleGenerateDataset(question.id, question.question, question.imageId, question.imageName)
                       }
-                      disabled={processingQuestions[questionKey]}
-                    >
+                      disabled={processingQuestions[questionKey]}>
                       {processingQuestions[questionKey] ? (
                         <CircularProgress size={16} />
                       ) : (
@@ -305,8 +300,7 @@ export default function QuestionListView({
                         size="small"
                         color="secondary"
                         onClick={() => handleGenerateMultiTurnDataset(question.id, question.question)}
-                        disabled={processingQuestions[`${questionKey}_multi`]}
-                      >
+                        disabled={processingQuestions[`${questionKey}_multi`]}>
                         {processingQuestions[`${questionKey}_multi`] ? (
                           <CircularProgress size={16} />
                         ) : (
@@ -321,8 +315,7 @@ export default function QuestionListView({
                       size="small"
                       color="error"
                       onClick={() => onDeleteQuestion(question.id)}
-                      disabled={processingQuestions[questionKey]}
-                    >
+                      disabled={processingQuestions[questionKey]}>
                       <DeleteIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>

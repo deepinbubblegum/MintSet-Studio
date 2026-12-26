@@ -7,7 +7,10 @@
     "chineseSimplified": "Chinês Simplificado",
     "turkish": "Turco",
     "en": "EN",
-    "zh": "中"
+    "zh": "中",
+    "portugues": "Português",
+    "italian": "Italiano",
+    "thai": "ไทย"
   },
   "theme": {
     "switchToLight": "Mudar para Modo Claro",
@@ -252,12 +255,16 @@
       "autoGenerateWarning": "Esta operação pode criar um grande número de perguntas, por favor, confirme antes de continuar.",
       "autoGenerateSuccess": "Perguntas criadas com sucesso para {{count}} fontes de dados",
       "autoGeneratePartialFail": "{{success}} perguntas criadas com sucesso, {{fail}} falhas",
-      "autoGenerateFailed": "Falha na geração automática de perguntas"
+      "autoGenerateFailed": "Falha na geração automática de perguntas",
+      "confirmAutoGenerateEditTextMessage": "Serão criadas perguntas para cada bloco de texto que ainda não tem uma pergunta deste modelo.",
+      "confirmAutoGenerateEditImageMessage": "Serão criadas perguntas para cada imagem que ainda não tem uma pergunta deste modelo."
     },
     "noTagSelected": "Por favor, selecione uma tag",
     "deleteConfirm": "Tem certeza de que deseja excluir esta pergunta?",
     "generateMultiTurn": "Gerar Diálogo de Múltiplas Rodadas",
-    "multiTurnGenerated": "Conjunto de dados de diálogo de múltiplas rodadas gerado com sucesso!"
+    "multiTurnGenerated": "Conjunto de dados de diálogo de múltiplas rodadas gerado com sucesso!",
+    "batchDeleteConfirm": "Excluir as {{count}} perguntas selecionadas? Esta ação não pode ser desfeita.",
+    "selectModelFirst": "Selecione um modelo primeiro"
   },
   "common": {
     "pageNotFound": "Página não encontrada",
@@ -325,7 +332,23 @@
     "collapse": "Recolher Conteúdo",
     "retry": "Tentar novamente",
     "help": "Ajuda",
-    "projectIdRequired": "Falta o ID do projeto"
+    "projectIdRequired": "Falta o ID do projeto",
+    "firstItem": "Este é o primeiro item",
+    "lastItem": "Este é o último item",
+    "select": "Selecione",
+    "ready": "Pronto",
+    "prev": "Anterior",
+    "next": "Próximo",
+    "clickToReplace": "Clique para escolher outro arquivo",
+    "creating": "Criando...",
+    "unconfirming": "Cancelando...",
+    "navigationFailed": "Não foi possível abrir o próximo item",
+    "comingSoon": "Em breve...",
+    "none": "Nenhum",
+    "unknown": "Desconhecido",
+    "error": "Erro",
+    "contextNavigation": "Navegação do contexto",
+    "project": "Projeto"
   },
   "home": {
     "title": "Easy Dataset",
@@ -364,7 +387,9 @@
     "deleteConfirmTitle": "Confirmar Exclusão do Projeto",
     "title": "Gerenciamento de Projetos",
     "openDirectory": "Abrir Diretório do Projeto",
-    "noDescription": "Sem descrição"
+    "noDescription": "Sem descrição",
+    "projectMenu": "Menu do projeto",
+    "allProjects": "Todos os projetos"
   },
   "textSplit": {
     "dragToUpload": "Arraste arquivos para cá para fazer upload",
@@ -530,7 +555,15 @@
       "rebuildDesc": "Regenerar a árvore de domínio completa com base nas informações de diretório de todos os arquivos",
       "keepOption": "Manter Inalterado",
       "keepDesc": "Manter a estrutura atual da árvore de domínio inalterada, sem fazer modificações"
-    }
+    },
+    "expandFileList": "Expandir a lista de arquivos",
+    "fetchChunkFailed": "Não foi possível carregar o bloco de texto",
+    "fetchChunkError": "Não foi possível carregar o bloco de texto",
+    "pdfStrategy": "Conversão de PDF",
+    "defaultStrategy": "Padrão",
+    "visionStrategy": "Modelo de visão",
+    "visionModel": "Modelo de visão",
+    "viewDetails": "Ver detalhes"
   },
   "domain": {
     "title": "Árvore de Conhecimento de Domínio",
@@ -634,7 +667,11 @@
     "sampleAnalysis": "Conteúdo da cadeia de pensamento do modelo",
     "sampleFinal": "Resposta do Modelo",
     "sampleThinking": "Conteúdo da cadeia de pensamento do modelo",
-    "fetchLabelStatsError": "Falha ao obter estatísticas de tags:"
+    "fetchLabelStatsError": "Falha ao obter estatísticas de tags:",
+    "reasoningLanguage": "Idioma do raciocínio",
+    "balancedExport": {
+      "atLeastOneTag": "Defina um número maior que 0 para pelo menos uma tag"
+    }
   },
   "datasets": {
     "loadingDataset": "Carregando detalhes do conjunto de dados...",
@@ -814,7 +851,20 @@
     "maxScore": "Pontuação Máxima",
     "unconfirmed": "Não Confirmado",
     "multiTurnGenerateSuccess": "Diálogo de múltiplas rodadas gerado",
-    "multiTurnGenerateError": "Não foi possível gerar o diálogo de múltiplas rodadas"
+    "multiTurnGenerateError": "Não foi possível gerar o diálogo de múltiplas rodadas",
+    "optimizeStarted": "A IA está melhorando a resposta. Aguarde...",
+    "optimizeSuccess": "A IA melhorou a resposta",
+    "noDataToExport": "Nenhum dado corresponde, não há nada para exportar",
+    "deletingProgress": "Excluindo {{completed}}/{{total}} conjuntos de dados...",
+    "deleting": "Excluindo...",
+    "exporting": "Exportando...",
+    "noDataToDelete": "Não há dados para excluir",
+    "pleaseSelectData": "Selecione os dados primeiro",
+    "batchDeletePartialSuccess": "Excluídos: {{success}}, com falha: {{fail}}",
+    "batchDeleteFailed": "Não foi possível excluir os dados selecionados",
+    "multiTurnConversations": "Conversas de múltiplos turnos",
+    "confirmationStatus": "Status de confirmação",
+    "typeShortAnswer": "Resposta Curta"
   },
   "rating": {
     "veryPoor": "Muito Ruim",
@@ -911,7 +961,8 @@
     "answerArrayHint": "Para respostas de múltipla escolha, insira um array, como [\"A\", \"C\"]",
     "answerBoolHint": "Para questões de verdadeiro/falso, insira ✅ ou ❌",
     "evalVariantPreviewTitle": "Confirmar Questões Geradas",
-    "generate": "Gerar"
+    "generate": "Gerar",
+    "skipped": "Ignorados: {{count}}"
   },
   "update": {
     "newVersion": "Nova Versão",
@@ -964,7 +1015,9 @@
     "streamingOutput": "Saída em Streaming",
     "clearConversation": "Limpar Diálogo",
     "selectModelMax3": "Selecionar Modelo (máximo 3)",
-    "reasoningProcess": "Processo de Raciocínio"
+    "reasoningProcess": "Processo de Raciocínio",
+    "describeImage": "Descreva esta imagem",
+    "uploadImage": "Enviar uma imagem"
   },
   "chunks": {
     "title": "Blocos de Texto",
@@ -1020,7 +1073,8 @@
     "healthy": "Saudável",
     "reachable": "Acessível",
     "unhealthy": "Anormal",
-    "notChecked": "Não Verificado"
+    "notChecked": "Não Verificado",
+    "maxTokensPositiveError": "Max Tokens deve ser um número inteiro positivo"
   },
   "stats": {
     "ongoingProjects": "Projetos em Execução",
@@ -1209,7 +1263,8 @@
       "datasetSummary": "Processado {{processed}}/{{total}}, sucesso {{succeeded}}, falha {{failed}}, conjuntos de dados gerados {{generated}}",
       "cleaningSummary": "Processado {{processed}}/{{total}}, sucesso {{succeeded}}, falha {{failed}}, comprimento original {{original}}, após limpeza {{cleaned}}",
       "genericSummary": "Processado {{processed}}/{{total}}, sucesso {{succeeded}}, falha {{failed}}"
-    }
+    },
+    "alreadyRunning": "Uma tarefa deste tipo já está em execução neste projeto. Aguarde o término ou interrompa-a primeiro."
   },
   "gaPairs": {
     "title": "Gerenciamento de Pares Gênero-Público",
@@ -1305,7 +1360,8 @@
     "applyToChunks": "Aplicar a {{count}} blocos de texto",
     "editSuccess": "{{count}} blocos de texto editados com sucesso",
     "editFailed": "Falha na edição em lote",
-    "previewNote": "Acima está o efeito de pré-visualização do primeiro bloco de texto selecionado, todos os blocos de texto selecionados serão modificados da mesma forma"
+    "previewNote": "Acima está o efeito de pré-visualização do primeiro bloco de texto selecionado, todos os blocos de texto selecionados serão modificados da mesma forma",
+    "originalContent": "[Texto original do bloco...]"
   },
   "errors": {
     "projectIdRequired": "ID do projeto não pode estar vazio",
@@ -1574,7 +1630,8 @@
         "customFormatRequired": "Por favor, insira o formato personalizado",
         "invalidJson": "Formato JSON incorreto"
       }
-    }
+    },
+    "pendingAnswer": "Não anotado"
   },
   "monitoring": {
     "title": "Painel de Monitoramento de Recursos",
@@ -1674,7 +1731,12 @@
       "multiple_choice": "Múltipla Escolha (Várias Respostas)",
       "short_answer": "Resposta Curta",
       "open_ended": "Questão Aberta"
-    }
+    },
+    "questionPlaceholder": "Digite a pergunta",
+    "answerPlaceholder": "Digite a resposta",
+    "notePlaceholder": "Digite uma observação",
+    "moreOptions": "mais opções",
+    "deleteSelectedCount": "Excluir selecionados ({{count}})"
   },
   "evalDatasets": {
     "import": {
@@ -1878,7 +1940,8 @@
     "stoppedHint": "Este teste foi interrompido antes do fim. Os votos anteriores foram mantidos.",
     "answerFailed": "Este modelo não respondeu.",
     "answersIncomplete": "Você só pode votar quando houver as duas respostas. Pergunte de novo aos dois modelos ou interrompa o teste.",
-    "askAgain": "Perguntar de novo"
+    "askAgain": "Perguntar de novo",
+    "voteFailed": "Não foi possível salvar o voto"
   },
   "auth": {
     "username": "Nome de usuário",

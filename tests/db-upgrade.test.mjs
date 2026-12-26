@@ -182,6 +182,13 @@ test('new sql.json beside an old database still upgrades', async () => {
   assert.ok(columns(dbPath, 'Projects').includes('ownerId'));
 });
 
+test('a database that lacks only an index gets it', async () => {
+  const { dbPath, options } = setUp(currentTemplate);
+  exec(dbPath, 'DROP INDEX Questions_chunkId_idx');
+  assert.equal((await upgradeDatabase(options)).applied, 1);
+  assert.equal(query(dbPath, "SELECT name FROM sqlite_master WHERE name = 'Questions_chunkId_idx'").length, 1);
+});
+
 test('one existing column does not skip the rest of its entry', async () => {
   const { dbPath, options } = setUp(oldTemplate);
   // Keeps score, the first statement of the entry that adds score, tags, note, other and cleanPrompt

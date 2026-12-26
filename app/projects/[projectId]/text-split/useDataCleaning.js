@@ -79,7 +79,6 @@ export default function useDataCleaning(projectId) {
             taskType: 'data-cleaning',
             modelConfigId: selectedModelInfo?.id,
             language: i18n.language,
-            detail: '批量数据清洗任务',
             note: { chunkIds }
           })
         });
@@ -94,7 +93,7 @@ export default function useDataCleaning(projectId) {
           throw new Error(data?.message || t('tasks.createFailed'));
         }
 
-        toast.success(`${t('tasks.createSuccess')}，${t('tasks.title')}查看进度`);
+        toast.success(t('tasks.createSuccess'));
       } catch (error) {
         toast.error(error.message);
       } finally {

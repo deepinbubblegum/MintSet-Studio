@@ -1,11 +1,13 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * 评估任务详情 Hook
  */
 export default function useEvalTaskDetail(projectId, taskId) {
+  const { t } = useTranslation();
   const [task, setTask] = useState(null);
   const [results, setResults] = useState([]);
   const [stats, setStats] = useState(null);
@@ -50,11 +52,11 @@ export default function useEvalTaskDetail(projectId, taskId) {
         setTotal(result.data.total || 0);
         setStats(result.data.stats);
       } else {
-        setError(result.error || '加载失败');
+        setError(result.error || t('datasets.fetchDataFailed'));
       }
     } catch (err) {
       console.error('加载任务详情失败:', err);
-      setError('加载失败');
+      setError(t('datasets.fetchDataFailed'));
     } finally {
       setLoading(false);
     }

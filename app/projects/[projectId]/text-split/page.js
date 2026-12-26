@@ -87,7 +87,7 @@ export default function TextSplitPage() {
       setUploadedFiles(response.data);
     } catch (error) {
       console.error('Error fetching files:', error);
-      toast.error(error.message || '閼惧嘲褰囬弬鍥︽閸掓銆冩径杈Е');
+      toast.error(error.message || t('datasets.fetchDataFailed'));
     } finally {
       setLoading(false);
     }
@@ -125,12 +125,10 @@ export default function TextSplitPage() {
       await fetchUploadedFiles();
       fetchChunks();
 
-      toast.success(
-        t('textSplit.deleteSuccess', { fileName: fileToDelete.fileName }) || `删除 ${fileToDelete.fileName} 成功`
-      );
+      toast.success(t('textSplit.deleteSuccess', { fileName: fileToDelete.fileName }));
     } catch (error) {
       console.error('删除文件出错:', error);
-      toast.error(error.message || '删除文件失败');
+      toast.error(error.message || t('textSplit.deleteFailed'));
     } finally {
       setLoading(false);
       setFileToDelete(null);
@@ -261,8 +259,7 @@ export default function TextSplitPage() {
       {/* 閺傚洣娆㈡稉濠佺炊缂佸嫪娆?*/}
 
       <Box
-        sx={{ position: 'absolute', top: -18, left: '50%', transform: 'translateX(-50%)', zIndex: 1, display: 'flex' }}
-      >
+        sx={{ position: 'absolute', top: -18, left: '50%', transform: 'translateX(-50%)', zIndex: 1, display: 'flex' }}>
         <IconButton
           onClick={() => setUploaderExpanded(!uploaderExpanded)}
           sx={{
@@ -270,8 +267,7 @@ export default function TextSplitPage() {
             boxShadow: 1,
             mr: uploaderExpanded ? 1 : 0 // 鐏炴洖绱戦弮鑸靛瘻闁筋喕绠ｉ梻瀵告殌閻愬綊妫跨捄?
           }}
-          size="small"
-        >
+          size="small">
           {uploaderExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
         </IconButton>
 
@@ -285,8 +281,7 @@ export default function TextSplitPage() {
             }}
             sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
             size="small"
-            title={t('textSplit.expandFileList') || '扩展文件列表'}
-          >
+            title={t('textSplit.expandFileList')}>
             <FullscreenIcon />
           </IconButton>
         )}
@@ -323,8 +318,7 @@ export default function TextSplitPage() {
             value={activeTab}
             onChange={handleTabChange}
             variant="fullWidth"
-            sx={{ borderBottom: 1, borderColor: 'divider', flexGrow: 1 }}
-          >
+            sx={{ borderBottom: 1, borderColor: 'divider', flexGrow: 1 }}>
             <Tab label={t('textSplit.tabs.smartSplit')} />
             <Tab label={t('textSplit.tabs.domainAnalysis')} />
           </Tabs>
@@ -340,8 +334,7 @@ export default function TextSplitPage() {
               justifyContent: 'center',
               flexDirection: 'column',
               gap: 1.5
-            }}
-          >
+            }}>
             <CircularProgress size={26} />
             <Typography variant="body2" color="text.secondary">
               {t('common.loading')}
@@ -382,8 +375,7 @@ export default function TextSplitPage() {
               px: 1.5,
               py: 1,
               boxShadow: 1
-            }}
-          >
+            }}>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
               {t('textSplit.loading')}
             </Typography>
@@ -412,8 +404,7 @@ export default function TextSplitPage() {
         onClose={() => setFileListDialogOpen(false)}
         maxWidth="lg"
         fullWidth
-        sx={{ '& .MuiDialog-paper': { bgcolor: 'background.default' } }}
-      >
+        sx={{ '& .MuiDialog-paper': { bgcolor: 'background.default' } }}>
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 3, py: 1 }}>
           <Typography variant="h6">{t('textSplit.fileList')}</Typography>
           <IconButton edge="end" color="inherit" onClick={() => setFileListDialogOpen(false)} aria-label="close">

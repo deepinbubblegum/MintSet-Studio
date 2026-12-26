@@ -93,11 +93,11 @@ export default function PromptSettings() {
         setTemplates(data.templates);
         setCustomPrompts(data.customPrompts);
       } else {
-        showErrorMessage(data.message || '加载提示词数据失败');
+        showErrorMessage(data.message || t('settings.loadPromptsFailed'));
       }
     } catch (error) {
       console.error('加载提示词数据出错:', error);
-      showErrorMessage('加载提示词数据失败');
+      showErrorMessage(t('settings.loadPromptsFailed'));
     } finally {
       setLoading(false);
     }
@@ -112,7 +112,7 @@ export default function PromptSettings() {
       setPromptContent(content);
     } catch (error) {
       console.error('加载提示词内容出错:', error);
-      showErrorMessage('加载提示词内容失败');
+      showErrorMessage(t('settings.loadPromptsFailed'));
     } finally {
       setLoading(false);
     }

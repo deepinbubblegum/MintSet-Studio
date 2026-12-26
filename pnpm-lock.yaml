@@ -89,8 +89,8 @@ importers:
         specifier: ^8.0.4
         version: 8.2.0
       image-size:
-        specifier: ^2.0.2
-        version: 2.0.2
+        specifier: ~2.1.0
+        version: 2.1.0
       jotai:
         specifier: ^2.12.3
         version: 2.12.5(@types/react@19.1.8)(react@19.3.1)
@@ -3285,11 +3285,10 @@ packages:
       { integrity: sha512-bI/oTzsM5+A0ZoAToYlhqkGAsbmxf8P2umUxhZXW12h2OzBYmy5BqRITFzd7FIzbS7fK15X4t6JmyzXgzdel+g== }
     engines: { node: '>= 4' }
 
-  image-size@2.0.2:
+  image-size@2.1.0:
     resolution:
-      { integrity: sha512-IRqXKlaXwgSMAMtpNzZa1ZAe8m+Sa1770Dhk8VkSsP9LS+iHD62Zd8FQKs8fbPiagBE7BzoFX23cxFnwshpV6w== }
-    engines: { node: '>=16.x' }
-    deprecated: Use latest 2.x please
+      { integrity: sha512-6Dbisa46RsgeAh3TMSFL2i8+uIFG+/LRmz6Q2oscSJJvXo1sOw3EgNO4M8jPl1P+gR1atJLDPrpclX4IHz63sA== }
+    engines: { node: '>=18' }
     hasBin: true
 
   immediate@3.0.6:
@@ -8545,7 +8544,7 @@ snapshots:
 
   ignore@7.0.18: {}
 
-  image-size@2.0.2: {}
+  image-size@2.1.0: {}
 
   immediate@3.0.6: {}
 

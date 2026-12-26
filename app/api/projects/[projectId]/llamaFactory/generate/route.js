@@ -110,9 +110,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId }
       ]
     }));
 
-    const multilingualThinkingLines = multilingualThinkingData.map(item => JSON.stringify(item, null, 2)).join('\n');
-
-    await fs.promises.writeFile(multilingualThinkingPath, multilingualThinkingLines, 'utf8');
+    await fs.promises.writeFile(multilingualThinkingPath, JSON.stringify(multilingualThinkingData, null, 2));
 
     // 写入文件
     await fs.promises.writeFile(configPath, JSON.stringify(config, null, 2));

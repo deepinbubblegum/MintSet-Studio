@@ -4,8 +4,10 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 
 export default function useEvalDatasetDetails(projectId, evalId) {
+  const { t } = useTranslation();
   const router = useRouter();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -51,7 +53,7 @@ export default function useEvalDatasetDetails(projectId, evalId) {
         if (neighbor && neighbor.id) {
           router.push(`/projects/${projectId}/eval-datasets/${neighbor.id}`);
         } else {
-          toast.warning(`已经是${direction === 'next' ? '最后' : '第'}一条数据了`);
+          toast.warning(t(direction === 'next' ? 'common.lastItem' : 'common.firstItem'));
         }
       }
     } catch (err) {
@@ -82,12 +84,12 @@ export default function useEvalDatasetDetails(projectId, evalId) {
         body: JSON.stringify({ [field]: value })
       });
 
-      if (!response.ok) throw new Error('保存失败');
+      if (!response.ok) throw new Error(t('datasets.saveFailed'));
 
       const updated = await response.json();
       setData(prev => ({ ...prev, ...updated })); // 更新本地数据
       setEditingField(null);
-      toast.success('保存成功');
+      toast.success(t('datasets.saveSuccess'));
     } catch (err) {
       toast.error(err.message);
     }
@@ -95,7 +97,7 @@ export default function useEvalDatasetDetails(projectId, evalId) {
 
   // 删除
   const handleDelete = async () => {
-    if (!confirm('确定要删除这条数据吗？此操作不可撤销。')) return;
+    if (!confirm(t('common.confirmDeleteDescription'))) return;
 
     try {
       // 先尝试获取下一条，以便删除后跳转
@@ -120,9 +122,9 @@ export default function useEvalDatasetDetails(projectId, evalId) {
         method: 'DELETE'
       });
 
-      if (!deleteResponse.ok) throw new Error('删除失败');
+      if (!deleteResponse.ok) throw new Error(t('datasets.deleteFailed'));
 
-      toast.success('删除成功');
+      toast.success(t('datasets.deleteSuccess'));
 
       if (nextId) {
         router.replace(`/projects/${projectId}/eval-datasets/${nextId}`);

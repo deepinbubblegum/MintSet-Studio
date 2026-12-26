@@ -182,12 +182,22 @@ test('single choice answers', () => {
     'Answer: C': 'C',
     '答案是B。': 'B',
     'คำตอบคือ B': 'B',
+    'The answer is B, not A': 'B',
+    'Answer A is wrong. The answer is **B**': 'B',
+    'คำตอบคือข้อ B เพราะ A ผิด': 'B',
     'I do not know': '',
     '': ''
   };
   for (const [answer, expected] of Object.entries(cases))
     assert.equal(extractChoices(answer, 4, true), expected, answer);
-  assert.notEqual(extractChoices('A or B', 4, true).length, 1);
+  const open = [
+    'A or B',
+    'The answer is A or B',
+    'คำตอบคือ A หรือ B',
+    '答案是A或B',
+    'I thought the answer is A, but the answer is B'
+  ];
+  for (const answer of open) assert.notEqual(extractChoices(answer, 4, true).length, 1, answer);
 });
 
 test('multiple choice answers', () => {
@@ -198,6 +208,8 @@ test('multiple choice answers', () => {
     '["A","C"]': 'AC',
     'Answer: A, C': 'AC',
     'a,c': 'AC',
+    'The answers are A and C. B is wrong because': 'AC',
+    'คำตอบคือ A และ C ส่วน B ผิด': 'AC',
     AAC: 'AC'
   };
   for (const [answer, expected] of Object.entries(cases)) assert.equal(extractChoices(answer, 4), expected, answer);

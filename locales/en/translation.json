@@ -8,7 +8,9 @@
     "turkish": "Turkish",
     "portugues": "Portuguese",
     "en": "EN",
-    "zh": "中"
+    "zh": "中",
+    "italian": "Italiano",
+    "thai": "ไทย"
   },
   "theme": {
     "switchToLight": "Switch to Light Mode",
@@ -250,7 +252,9 @@
       "autoGenerateWarning": "This operation may create a large number of questions. Please confirm to continue.",
       "autoGenerateSuccess": "Successfully created questions for {{count}} data sources",
       "autoGeneratePartialFail": "Successfully created {{success}} questions, {{fail}} failed",
-      "autoGenerateFailed": "Failed to auto-generate questions"
+      "autoGenerateFailed": "Failed to auto-generate questions",
+      "confirmAutoGenerateEditTextMessage": "Questions will be created for every text block that has no question of this template yet.",
+      "confirmAutoGenerateEditImageMessage": "Questions will be created for every image that has no question of this template yet."
     },
     "generateSingleTurnDataset": "Generate Single-turn Dataset",
     "generateSingleTurnDatasetDesc": "Generate Q&A dataset based on questions",
@@ -260,7 +264,9 @@
     "multiTurnNotConfigured": "Please configure multi-turn conversation parameters in project settings first",
     "generateMultiTurn": "Generate Multi-Turn Conversation",
     "multiTurnGenerated": "Multi-turn conversation dataset generated successfully!",
-    "deleteConfirm": "Are you sure you want to delete this question? This action cannot be undone."
+    "deleteConfirm": "Are you sure you want to delete this question? This action cannot be undone.",
+    "batchDeleteConfirm": "Delete the {{count}} selected questions? This cannot be undone.",
+    "selectModelFirst": "Please select a model first"
   },
   "common": {
     "pageNotFound": "Page not found",
@@ -331,7 +337,20 @@
     "contextNavigation": "Context navigation",
     "retry": "Try again",
     "help": "Help",
-    "projectIdRequired": "The project ID is missing"
+    "projectIdRequired": "The project ID is missing",
+    "firstItem": "This is the first item",
+    "lastItem": "This is the last item",
+    "select": "Please select",
+    "ready": "Ready",
+    "prev": "Previous",
+    "next": "Next",
+    "clickToReplace": "Click to choose another file",
+    "creating": "Creating...",
+    "unconfirming": "Cancelling...",
+    "navigationFailed": "Could not open the next item",
+    "comingSoon": "Coming soon...",
+    "none": "None",
+    "unknown": "Unknown"
   },
   "home": {
     "title": "Easy Dataset",
@@ -539,7 +558,14 @@
       "rebuildDesc": "Generate a completely new domain tree based on all document contents",
       "keepOption": "Keep Unchanged",
       "keepDesc": "Keep the current domain tree structure unchanged without any modifications"
-    }
+    },
+    "expandFileList": "Expand the file list",
+    "fetchChunkFailed": "Could not load the text block",
+    "fetchChunkError": "Could not load the text block",
+    "pdfStrategy": "PDF conversion",
+    "defaultStrategy": "Default",
+    "visionStrategy": "Vision model",
+    "visionModel": "Vision model"
   },
   "domain": {
     "title": "Domain Knowledge Tree",
@@ -643,7 +669,11 @@
     "viewOnHuggingFace": "View on HuggingFace",
     "noTokenWarning": "Hugging Face Token not found. Please configure it in project settings.",
     "goToSettings": "Go to Settings",
-    "tokenHelp": "You can get your token from HuggingFace settings page"
+    "tokenHelp": "You can get your token from HuggingFace settings page",
+    "reasoningLanguage": "Reasoning Language",
+    "balancedExport": {
+      "atLeastOneTag": "Set a number above 0 for at least one tag"
+    }
   },
   "import": {
     "title": "Import",
@@ -733,7 +763,8 @@
     "answerArrayHint": "For multiple choice, please enter an array, e.g. [\"A\", \"C\"]",
     "answerBoolHint": "For True/False, please enter ✅ or ❌",
     "evalVariantPreviewTitle": "Confirm Generated Questions",
-    "generate": "Generate"
+    "generate": "Generate",
+    "skipped": "Skipped: {{count}}"
   },
   "export_extended": {
     "answerFieldName": "Answer Field Name",
@@ -941,7 +972,19 @@
     "maxScore": "Max Score",
     "unconfirmed": "Unconfirmed",
     "multiTurnGenerateSuccess": "Multi-turn conversation generated",
-    "multiTurnGenerateError": "Could not generate the multi-turn conversation"
+    "multiTurnGenerateError": "Could not generate the multi-turn conversation",
+    "optimizeStarted": "The AI is improving the answer. Please wait...",
+    "optimizeSuccess": "The AI improved the answer",
+    "noDataToExport": "No data matches, so there is nothing to export",
+    "deletingProgress": "Deleting {{completed}}/{{total}} datasets...",
+    "deleting": "Deleting...",
+    "exporting": "Exporting...",
+    "noDataToDelete": "There is no data to delete",
+    "pleaseSelectData": "Please select data first",
+    "batchDeletePartialSuccess": "Deleted: {{success}}, failed: {{fail}}",
+    "batchDeleteFailed": "Could not delete the selected data",
+    "multiTurnConversations": "Multi-turn Conversations",
+    "confirmationStatus": "Confirmation Status"
   },
   "rating": {
     "veryPoor": "Very Poor",
@@ -1031,7 +1074,9 @@
     "streamingOutput": "Streaming Output",
     "clearConversation": "Clear Conversation",
     "selectModelMax3": "Please select up to 3 models to test",
-    "reasoningProcess": "Reasoning Chain"
+    "reasoningProcess": "Reasoning Chain",
+    "describeImage": "Describe this image",
+    "uploadImage": "Upload an image"
   },
   "chunks": {
     "title": "Text Chunk",
@@ -1087,7 +1132,8 @@
     "healthy": "Healthy",
     "reachable": "Reachable",
     "unhealthy": "Unhealthy",
-    "notChecked": "Not checked"
+    "notChecked": "Not checked",
+    "maxTokensPositiveError": "Max Tokens must be a positive whole number"
   },
   "stats": {
     "ongoingProjects": "Ongoing Projects",
@@ -1276,7 +1322,8 @@
       "datasetSummary": "Processed {{processed}}/{{total}}, succeeded {{succeeded}}, failed {{failed}}, datasets generated {{generated}}",
       "cleaningSummary": "Processed {{processed}}/{{total}}, succeeded {{succeeded}}, failed {{failed}}, original length {{original}}, cleaned length {{cleaned}}",
       "genericSummary": "Processed {{processed}}/{{total}}, succeeded {{succeeded}}, failed {{failed}}"
-    }
+    },
+    "alreadyRunning": "A task of this type is already running in this project. Wait until it ends, or stop it first."
   },
   "gaPairs": {
     "title": "Genre-Audience Pairs Management",
@@ -1372,7 +1419,8 @@
     "applyToChunks": "Apply to {{count}} chunks",
     "editSuccess": "Successfully edited {{count}} text chunks",
     "editFailed": "Batch edit failed",
-    "previewNote": "The above is a preview of the first selected text chunk. All selected text chunks will undergo the same modification"
+    "previewNote": "The above is a preview of the first selected text chunk. All selected text chunks will undergo the same modification",
+    "originalContent": "[Original text of the block...]"
   },
   "errors": {
     "projectIdRequired": "Project ID cannot be empty",
@@ -1641,7 +1689,8 @@
         "customFormatRequired": "Please enter custom format",
         "invalidJson": "Invalid JSON format"
       }
-    }
+    },
+    "pendingAnswer": "Not annotated"
   },
   "monitoring": {
     "title": "Resource Monitoring Dashboard",
@@ -1741,7 +1790,12 @@
       "multiple_choice": "Multiple Choice",
       "short_answer": "Short Answer",
       "open_ended": "Open Ended"
-    }
+    },
+    "questionPlaceholder": "Enter the question",
+    "answerPlaceholder": "Enter the answer",
+    "notePlaceholder": "Enter a note",
+    "moreOptions": "more options",
+    "deleteSelectedCount": "Delete Selected ({{count}})"
   },
   "evalDatasets": {
     "import": {
@@ -1945,7 +1999,8 @@
     "stoppedHint": "This test was stopped before the end. The votes given before that are kept.",
     "answerFailed": "This model did not answer.",
     "answersIncomplete": "You can vote once both answers are here. Ask both models again, or stop the test.",
-    "askAgain": "Ask again"
+    "askAgain": "Ask again",
+    "voteFailed": "Could not save the vote"
   },
   "auth": {
     "username": "Username",

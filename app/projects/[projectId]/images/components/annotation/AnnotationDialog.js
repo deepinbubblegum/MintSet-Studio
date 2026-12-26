@@ -47,8 +47,7 @@ export default function AnnotationDialog({
           borderRadius: 2,
           maxHeight: '90vh'
         }
-      }}
-    >
+      }}>
       <DialogTitle sx={{ pb: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Typography variant="h5" fontWeight="600">
@@ -57,7 +56,7 @@ export default function AnnotationDialog({
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
             {image && (
               <Chip
-                label={`${image.answeredQuestions?.length || 0} / ${(image.answeredQuestions?.length || 0) + (image.unansweredQuestions?.length || 0)} 已完成`}
+                label={`${image.answeredQuestions?.length || 0} / ${(image.answeredQuestions?.length || 0) + (image.unansweredQuestions?.length || 0)} ${t('tasks.status.completed')}`}
                 color="primary"
                 variant="outlined"
                 size="small"
@@ -75,8 +74,7 @@ export default function AnnotationDialog({
             gap: 4,
             mb: 4,
             minHeight: 450
-          }}
-        >
+          }}>
           {/* 图片预览 */}
           <Box
             sx={{
@@ -84,8 +82,7 @@ export default function AnnotationDialog({
               display: 'flex',
               flexDirection: 'column',
               gap: 2
-            }}
-          >
+            }}>
             {image && (
               <>
                 <Box
@@ -98,8 +95,7 @@ export default function AnnotationDialog({
                     borderRadius: 2,
                     overflow: 'hidden',
                     bgcolor: 'grey.50'
-                  }}
-                >
+                  }}>
                   {image.base64 ? (
                     <Image src={image.base64} alt={image.imageName} fill style={{ objectFit: 'contain' }} priority />
                   ) : (
@@ -111,8 +107,7 @@ export default function AnnotationDialog({
                         alignItems: 'center',
                         justifyContent: 'center',
                         color: 'text.secondary'
-                      }}
-                    >
+                      }}>
                       <Typography variant="body2">
                         {t('images.imageLoadError', { defaultValue: '图片加载失败' })}
                       </Typography>
@@ -128,8 +123,7 @@ export default function AnnotationDialog({
                     borderRadius: 2,
                     border: '1px solid',
                     borderColor: 'divider'
-                  }}
-                >
+                  }}>
                   <Typography variant="subtitle1" fontWeight="600" gutterBottom>
                     {image.imageName}
                   </Typography>
@@ -159,8 +153,7 @@ export default function AnnotationDialog({
               flexDirection: 'column',
               gap: 3,
               minWidth: 0
-            }}
-          >
+            }}>
             {/* 问题选择器 */}
             <Box
               sx={{
@@ -169,8 +162,7 @@ export default function AnnotationDialog({
                 borderRadius: 2,
                 border: '1px solid',
                 borderColor: 'divider'
-              }}
-            >
+              }}>
               {loading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
                   <CircularProgress />
@@ -197,8 +189,7 @@ export default function AnnotationDialog({
                   borderRadius: 2,
                   border: '1px solid',
                   borderColor: 'divider'
-                }}
-              >
+                }}>
                 <AnswerInput
                   answerType={selectedTemplate.answerType}
                   answer={answer}
@@ -223,24 +214,21 @@ export default function AnnotationDialog({
           justifyContent: 'space-between',
           display: 'flex',
           flexWrap: 'wrap'
-        }}
-      >
+        }}>
         {/* 左侧：创建按钮 */}
         <Box sx={{ display: 'flex', gap: 1 }}>
           <Button
             onClick={onOpenCreateQuestion}
             variant="outlined"
             size="small"
-            sx={{ borderRadius: 2, textTransform: 'none' }}
-          >
+            sx={{ borderRadius: 2, textTransform: 'none' }}>
             {t('images.createQuestion', { defaultValue: '创建问题' })}
           </Button>
           <Button
             onClick={onOpenCreateTemplate}
             variant="outlined"
             size="small"
-            sx={{ borderRadius: 2, textTransform: 'none' }}
-          >
+            sx={{ borderRadius: 2, textTransform: 'none' }}>
             {t('images.createTemplate', { defaultValue: '创建问题模板' })}
           </Button>
         </Box>
@@ -254,8 +242,7 @@ export default function AnnotationDialog({
             onClick={onSaveAndContinue}
             disabled={saving || !selectedTemplate}
             variant="outlined"
-            sx={{ borderRadius: 2 }}
-          >
+            sx={{ borderRadius: 2 }}>
             {saving ? <CircularProgress size={20} /> : t('images.saveAndContinue', { defaultValue: '保存并继续' })}
           </Button>
           <Button onClick={onSave} disabled={saving || !selectedTemplate} variant="contained" sx={{ borderRadius: 2 }}>

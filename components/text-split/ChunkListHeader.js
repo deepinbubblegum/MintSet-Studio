@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import ChunkFilterDialog from './ChunkFilterDialog';
+import { taskError } from '@/lib/util/task-error';
 
 export default function ChunkListHeader({
   projectId,
@@ -93,8 +94,7 @@ export default function ChunkListHeader({
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'question-generation',
         modelConfigId: selectedModel?.id,
-        language: i18n.language,
-        detail: '批量生成问题任务'
+        language: i18n.language
       });
 
       if (response.data?.code === 0) {
@@ -104,7 +104,7 @@ export default function ChunkListHeader({
       }
     } catch (error) {
       console.error('创建自动提取问题任务失败:', error);
-      toast.error(t('tasks.createFailed', { defaultValue: '创建任务失败' }) + ': ' + error.message);
+      toast.error(taskError(t, error));
     }
   };
 
@@ -120,8 +120,7 @@ export default function ChunkListHeader({
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'data-cleaning',
         modelConfigId: selectedModel?.id,
-        language: i18n.language,
-        detail: '批量数据清洗任务'
+        language: i18n.language
       });
 
       if (response.data?.code === 0) {
@@ -133,7 +132,7 @@ export default function ChunkListHeader({
       }
     } catch (error) {
       console.error('创建自动数据清洗任务失败:', error);
-      toast.error(t('tasks.createFailed', { defaultValue: '创建任务失败' }) + ': ' + error.message);
+      toast.error(taskError(t, error));
     }
   };
 
@@ -149,8 +148,7 @@ export default function ChunkListHeader({
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'eval-generation',
         modelConfigId: selectedModel?.id,
-        language: i18n.language,
-        detail: '批量生成评估数据集任务'
+        language: i18n.language
       });
 
       if (response.data?.code === 0) {
@@ -164,7 +162,7 @@ export default function ChunkListHeader({
       }
     } catch (error) {
       console.error('创建自动生成评估数据集任务失败:', error);
-      toast.error(t('tasks.createFailed', { defaultValue: '创建任务失败' }) + ': ' + error.message);
+      toast.error(taskError(t, error));
     }
   };
 
@@ -212,8 +210,7 @@ export default function ChunkListHeader({
         alignItems: { xs: 'flex-start', md: 'center' },
         gap: 2,
         mb: 3
-      }}
-    >
+      }}>
       <Box sx={{ display: 'flex', alignItems: 'center' }}>
         <Checkbox
           checked={selectedChunks.length === totalChunks}
@@ -231,8 +228,7 @@ export default function ChunkListHeader({
           flexWrap: 'wrap',
           gap: 1.5,
           width: { xs: '100%', md: 'auto' }
-        }}
-      >
+        }}>
         {/* 更多筛选按钮 */}
         <Tooltip title={t('datasets.moreFilters', { defaultValue: '更多筛选' })}>
           <Badge badgeContent={activeFilterCount} color="error" overlap="circular">
@@ -241,8 +237,7 @@ export default function ChunkListHeader({
               startIcon={<FilterListIcon />}
               onClick={() => setFilterDialogOpen(true)}
               size="small"
-              sx={{ borderRadius: 1 }}
-            >
+              sx={{ borderRadius: 1 }}>
               {t('datasets.moreFilters', { defaultValue: '更多筛选' })}
             </Button>
           </Badge>
@@ -255,8 +250,7 @@ export default function ChunkListHeader({
             gap: 1.5,
             mt: { xs: 1, sm: 0 },
             width: { xs: '100%', sm: 'auto' }
-          }}
-        >
+          }}>
           <Button
             variant="contained"
             color="primary"
@@ -264,8 +258,7 @@ export default function ChunkListHeader({
             disabled={selectedChunks.length === 0}
             onClick={onBatchGenerateQuestions}
             size="medium"
-            sx={{ minWidth: { xs: '48%', sm: 'auto' } }}
-          >
+            sx={{ minWidth: { xs: '48%', sm: 'auto' } }}>
             {t('textSplit.batchGenerateQuestions')}
           </Button>
 
@@ -278,8 +271,7 @@ export default function ChunkListHeader({
             onClick={handleAutoTasksClick}
             disabled={!projectId || !selectedModel?.id}
             size="medium"
-            sx={{ minWidth: { xs: '48%', sm: 'auto' } }}
-          >
+            sx={{ minWidth: { xs: '48%', sm: 'auto' } }}>
             {t('textSplit.autoTasks', { defaultValue: '自动任务' })}
           </Button>
 
@@ -294,20 +286,17 @@ export default function ChunkListHeader({
             transformOrigin={{
               vertical: 'top',
               horizontal: 'right'
-            }}
-          >
+            }}>
             <Tooltip
               title={t('textSplit.autoGenerateQuestionsTip', {
                 defaultValue: '创建后台批量处理任务：自动查询待生成问题的文本块并提取问题'
               })}
-              placement="left"
-            >
+              placement="left">
               <MenuItem
                 onClick={() => {
                   handleCreateAutoQuestionTask();
                   handleAutoTasksClose();
-                }}
-              >
+                }}>
                 <QuizIcon fontSize="small" sx={{ mr: 1, color: 'secondary.main' }} />
                 {t('textSplit.autoGenerateQuestions')}
               </MenuItem>
@@ -317,14 +306,12 @@ export default function ChunkListHeader({
               title={t('textSplit.autoEvalGenerationTip', {
                 defaultValue: '创建后台批量处理任务：自动为所有未生成评估题目的文本块生成评估数据集'
               })}
-              placement="left"
-            >
+              placement="left">
               <MenuItem
                 onClick={() => {
                   handleCreateAutoEvalGenerationTask();
                   handleAutoTasksClose();
-                }}
-              >
+                }}>
                 <AssessmentIcon fontSize="small" sx={{ mr: 1, color: 'secondary.main' }} />
                 {t('textSplit.autoEvalGeneration', { defaultValue: '自动生成评估集' })}
               </MenuItem>
@@ -334,14 +321,12 @@ export default function ChunkListHeader({
               title={t('textSplit.autoDataCleaningTip', {
                 defaultValue: '创建后台批量处理任务：自动对所有文本块进行数据清洗'
               })}
-              placement="left"
-            >
+              placement="left">
               <MenuItem
                 onClick={() => {
                   handleCreateAutoDataCleaningTask();
                   handleAutoTasksClose();
-                }}
-              >
+                }}>
                 <CleaningServicesIcon fontSize="small" sx={{ mr: 1, color: 'success.main' }} />
                 {t('textSplit.autoDataCleaning', { defaultValue: '自动数据清洗' })}
               </MenuItem>
@@ -357,8 +342,7 @@ export default function ChunkListHeader({
               sx={{
                 border: '1px solid',
                 borderColor: 'divider'
-              }}
-            >
+              }}>
               <MoreVertIcon />
             </IconButton>
           </Tooltip>
@@ -375,8 +359,7 @@ export default function ChunkListHeader({
             transformOrigin={{
               vertical: 'top',
               horizontal: 'right'
-            }}
-          >
+            }}>
             <MenuItem onClick={handleBatchEdit} disabled={selectedChunks.length === 0}>
               <EditIcon fontSize="small" sx={{ mr: 1 }} />
               {t('batchEdit.batchEdit', { defaultValue: '批量编辑' })}

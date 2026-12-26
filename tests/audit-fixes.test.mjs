@@ -63,6 +63,8 @@ beforeEach(async () => {
 });
 after(async () => {
   ai.stop();
+  // The log of the AI calls is written after the answer, and would open the database again
+  await new Promise(resolve => setTimeout(resolve, 200));
   await db.$disconnect();
   process.chdir(os.tmpdir());
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -119,6 +121,9 @@ test('the LLaMA Factory files hold the confirmed rows too', async () => {
   };
   assert.deepEqual(await exported(false), ['confirmed', 'open']);
   assert.deepEqual(await exported(true), ['confirmed']);
+  await exported(false);
+  const thinking = JSON.parse(fs.readFileSync(path.join(project, 'multilingual-thinking.json'), 'utf8'));
+  assert.deepEqual(thinking.map(({ user }) => user).sort(), ['confirmed', 'open']);
 });
 
 test('the export of questions has the labels and follows the filters of the page', async () => {
@@ -211,6 +216,15 @@ describe('GA pairs', () => {
     const sent = JSON.stringify(ai.requests.map(({ body }) => body));
     assert.ok(sent.includes('the converted text') && !sent.includes('raw bytes'));
   });
+
+  test('of one long file come from its start', async () => {
+    fs.writeFileSync(path.join(project, 'files/a.md'), `${'x'.repeat(50000)}the end`);
+    const part = { title: 't', description: 'd' };
+    ai.reply = () => JSON.stringify([{ genre: part, audience: part }]);
+    await call('POST', 'files/[fileId]/ga-pairs', {}, { params: { fileId: 'f' } });
+    const sent = JSON.stringify(ai.requests[0].body);
+    assert.ok(sent.includes('x'.repeat(50000)) && !sent.includes('the end'));
+  });
 });
 
 test('what people change while the AI improves an answer stays', async () => {
@@ -237,6 +251,14 @@ test('the evaluation of all datasets keeps the scores that people gave, also mea
   assert.equal((await runTask('dataset-evaluation')).status, 1);
   const scores = await Promise.all(['before', 'during', 'never'].map(async id => (await datasetRow(id)).score));
   assert.deepEqual(scores, [5, 4, 1]);
+});
+
+test('a dataset that the AI gave 0 is not evaluated and paid for again', async () => {
+  await addDataset({ question: 'bad' });
+  ai.reply = () => '{"score":0,"evaluation":"bad"}';
+  await runTask('dataset-evaluation');
+  await runTask('dataset-evaluation');
+  assert.equal(ai.requests.length, 1);
 });
 
 test('a sentence of the AI is not taken for a list', async () => {
@@ -771,4 +793,118 @@ test('an edited template makes only the questions that are missing', async () =>
   });
   assert.equal(generation.successCount, 1);
   assert.equal(await db.questions.count(), 2);
+});
+
+describe('an empty answer of the AI', () => {
+  test('is a failure, and the question stays open', async () => {
+    for (const answer of ['', ' \n', '<think>only thinking</think>']) {
+      const { id } = await addQuestion({});
+      ai.reply = () => answer;
+      const { status, note } = await runTask('answer-generation');
+      assert.equal(status, 2);
+      assert.match(note, /empty answer/);
+      assert.equal((await db.questions.findUnique({ where: { id } })).answered, false);
+    }
+    assert.equal(await db.datasets.count(), 0);
+  });
+
+  test('makes no conversation', async () => {
+    fs.writeFileSync(
+      path.join(project, 'task-config.json'),
+      '{"multiTurnScenario":"s","multiTurnRoleA":"A","multiTurnRoleB":"B","multiTurnRounds":2}'
+    );
+    await addQuestion({});
+    ai.reply = () => '';
+    assert.equal((await runTask('multi-turn-generation')).status, 2);
+    assert.equal(await db.datasetConversations.count(), 0);
+  });
+
+  test('does not replace the reasoning that is there', async () => {
+    await addQuestion({});
+    let calls = 0;
+    ai.reply = () => (calls++ === 0 ? '<think>good reasoning</think>The answer' : '');
+    await runTask('answer-generation');
+    const { answer, cot } = await db.datasets.findFirst();
+    assert.deepEqual([answer, cot, calls], ['The answer', 'good reasoning', 2]);
+  });
+});
+
+describe('two tasks for the same work', () => {
+  const start = async (route, body) => {
+    const { POST } = await import(`@/app/api/projects/[projectId]/${route}/route`);
+    const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+    const request = new Request('http://localhost/x', { method: 'POST', headers, body: JSON.stringify(body) });
+    return (await POST(request, { params: { projectId } })).status;
+  };
+  const finished = async () => {
+    while (await db.task.count({ where: { status: 0 } })) await new Promise(resolve => setTimeout(resolve, 20));
+  };
+
+  for (const [route, taskType] of [
+    ['tasks', 'answer-generation'],
+    ['datasets/batch-evaluate', 'dataset-evaluation']
+  ])
+    test(`${taskType}: only one of them starts, and the next one after it ended`, async () => {
+      await addQuestion({});
+      await addDataset({});
+      let answer;
+      const waiting = new Promise(resolve => (answer = resolve));
+      ai.reply = async () => {
+        await waiting;
+        return '{"score":1,"evaluation":"ok"}';
+      };
+      const body = { taskType, modelConfigId: 'm' };
+      const statuses = await Promise.all([start(route, body), start(route, body)]);
+      assert.deepEqual(statuses.sort(), [200, 409]);
+      answer();
+      await finished();
+      assert.equal(await start(route, body), 200);
+      await finished();
+    });
+
+  test('may run when each is for selected blocks', async () => {
+    ai.reply = () => '["q?"]';
+    const body = { taskType: 'question-generation', modelConfigId: 'm', note: { chunkIds: ['c1'] } };
+    assert.deepEqual(await Promise.all([start('tasks', body), start('tasks', body)]), [200, 200]);
+    await finished();
+  });
+});
+
+test('a task for images says why it failed', async () => {
+  await db.modelConfig.update({ where: { id: 'm' }, data: { type: 'vision' } });
+  fs.mkdirSync(path.join(project, 'images'), { recursive: true });
+  fs.writeFileSync(path.join(project, 'images/a.png'), 'x');
+  await db.images.create({ data: { id: 'i', projectId, imageName: 'a.png', path: 'x', size: 1 } });
+  ai.reply = () => ({ status: 401, text: '{"error":{"message":"no credit left"}}' });
+  for (const taskType of ['image-question-generation', 'image-dataset-generation']) {
+    if (taskType === 'image-dataset-generation') await addQuestion({ imageId: 'i', imageName: 'a.png' });
+    const { status, note } = await runTask(taskType);
+    assert.equal(status, 2);
+    assert.match(note, /failed: 1, .*errors: .*no credit left/, taskType);
+  }
+});
+
+test('the models of OpenAI get the settings that they accept', async t => {
+  const bodies = [];
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    bodies.push(JSON.parse(body));
+    return new Response('{"error":{"message":"stop here"}}', { status: 400 });
+  });
+  const { runForUser } = await import('@/lib/services/task-context');
+  const { default: LLMClient } = await import('@/lib/llm/core/index');
+  const row = await db.modelConfig.findUnique({ where: { id: 'm' } });
+  const send = async modelId => {
+    bodies.length = 0;
+    const client = new LLMClient({ ...row, modelId, endpoint: 'https://api.openai.com/v1/' });
+    await runForUser({ userId: 'u', projectId }, async () => {
+      await client.chat('x').catch(() => {});
+      await client.chatStreamAPI('x').catch(() => {});
+    });
+    return bodies.map(({ messages, model, stream, ...settings }) => settings);
+  };
+  const chosen = { max_tokens: 77, temperature: 0, top_p: 0.4 };
+  assert.deepEqual(await send('gpt-4o'), [chosen, chosen]);
+  assert.deepEqual(await send('gpt-4.1-mini'), [chosen, chosen]);
+  const fixed = { max_completion_tokens: 77, temperature: 1 };
+  assert.deepEqual(await send('gpt-5'), [fixed, fixed]);
 });

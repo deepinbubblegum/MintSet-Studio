@@ -132,8 +132,7 @@ export default function BatchEditChunksDialog({
                 borderRadius: 1,
                 bgcolor: 'background.default',
                 mb: 2
-              }}
-            >
+              }}>
               <Typography variant="subtitle2" sx={{ mb: 1 }}>
                 {t('batchEdit.preview')}:
               </Typography>
@@ -143,16 +142,15 @@ export default function BatchEditChunksDialog({
                   fontSize: '0.875rem',
                   whiteSpace: 'pre-wrap',
                   color: 'text.secondary'
-                }}
-              >
+                }}>
                 {position === 'start' ? (
                   <>
                     <span style={{ backgroundColor: '#e3f2fd', padding: '2px 4px' }}>{content}</span>
-                    {'\n\n[原始文本块内容...]'}
+                    {`\n\n${t('batchEdit.originalContent')}`}
                   </>
                 ) : (
                   <>
-                    {'[原始文本块内容...]\n\n'}
+                    {`${t('batchEdit.originalContent')}\n\n`}
                     <span style={{ backgroundColor: '#e3f2fd', padding: '2px 4px' }}>{content}</span>
                   </>
                 )}
@@ -170,8 +168,7 @@ export default function BatchEditChunksDialog({
           onClick={handleConfirm}
           variant="contained"
           disabled={loading || !content.trim() || selectedChunks.length === 0}
-          startIcon={loading ? <CircularProgress size={20} /> : null}
-        >
+          startIcon={loading ? <CircularProgress size={20} /> : null}>
           {loading ? t('batchEdit.processing') : t('batchEdit.applyToChunks', { count: selectedChunks.length })}
         </Button>
       </DialogActions>

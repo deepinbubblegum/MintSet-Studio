@@ -69,3 +69,26 @@ test('every language has the texts of a blind test and of the "not found" page',
     assert.ok(projects.backToHome?.trim(), language);
   }
 });
+
+test('the languages have every text that the screens ask for', () => {
+  const files = ['app', 'components', 'hooks'].flatMap(folder =>
+    fs
+      .readdirSync(folder, { recursive: true })
+      .filter(file => file.endsWith('.js'))
+      .map(file => fs.readFileSync(path.join(folder, file), 'utf8'))
+  );
+  const used = new Set(
+    files.flatMap(source => [...source.matchAll(/\bt\(\s*'([\w.-]+\.[\w-]+)'/g)].map(match => match[1]))
+  );
+  assert.ok(used.size > 500);
+  // shortcut: Italian still falls back to other languages in places, add it here once it is complete
+  for (const language of ['en', 'pt-BR', 'th', 'tr', 'zh-CN']) {
+    const texts = read(language);
+    const find = key => key.split('.').reduce((part, name) => part?.[name], texts);
+    assert.deepEqual(
+      [...used].filter(key => !find(key) && !find(`${key}_other`)),
+      [],
+      language
+    );
+  }
+});

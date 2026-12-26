@@ -7,7 +7,7 @@ import { Provider } from 'jotai';
 
 export const metadata = {
   title: 'Easy Dataset',
-  description: '一个强大的 LLM 数据集生成工具',
+  description: 'Create fine-tuning datasets for large language models',
   icons: {
     icon: '/imgs/logo.ico' // 更新为正确的文件名
   }

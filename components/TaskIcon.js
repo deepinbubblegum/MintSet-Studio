@@ -14,6 +14,7 @@ import { useAtomValue } from 'jotai/index';
 import { selectedModelInfoAtom } from '@/lib/store';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { taskError } from '@/lib/util/task-error';
 
 export default function TaskIcon({ projectId, theme }) {
   const { t, i18n } = useTranslation();
@@ -91,7 +92,7 @@ export default function TaskIcon({ projectId, theme }) {
     setMenuAnchorEl(null);
   };
 
-  const createBatchTask = async (taskType, detail) => {
+  const createBatchTask = async taskType => {
     if (!projectId || !selectedModel?.id) {
       toast.error(t('textSplit.selectModelFirst'));
       return;
@@ -101,8 +102,7 @@ export default function TaskIcon({ projectId, theme }) {
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType,
         modelConfigId: selectedModel?.id,
-        language: i18n.language,
-        detail
+        language: i18n.language
       });
 
       if (response.data?.code === 0) {
@@ -113,22 +113,22 @@ export default function TaskIcon({ projectId, theme }) {
       }
     } catch (error) {
       console.error('Create batch task failed:', error);
-      toast.error(`${t('tasks.createFailed')}: ${error.message}`);
+      toast.error(taskError(t, error));
     }
   };
 
   const handleCreateAutoQuestionTask = async () => {
-    await createBatchTask('question-generation', '批量生成问题任务');
+    await createBatchTask('question-generation');
     handleMenuClose();
   };
 
   const handleCreateAutoEvalTask = async () => {
-    await createBatchTask('eval-generation', '批量生成评估集任务');
+    await createBatchTask('eval-generation');
     handleMenuClose();
   };
 
   const handleCreateAutoCleaningTask = async () => {
-    await createBatchTask('data-cleaning', '批量数据清洗任务');
+    await createBatchTask('data-cleaning');
     handleMenuClose();
   };
 
@@ -172,8 +172,7 @@ export default function TaskIcon({ projectId, theme }) {
             '&:hover': {
               bgcolor: theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.25)'
             }
-          }}
-        >
+          }}>
           {renderTaskIcon()}
         </IconButton>
       </Tooltip>
@@ -186,8 +185,7 @@ export default function TaskIcon({ projectId, theme }) {
         disableScrollLock
         keepMounted
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-      >
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
         <MenuItem onClick={handleOpenTaskList}>
           <ListItemIcon>
             <ListAltIcon fontSize="small" />

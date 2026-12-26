@@ -42,18 +42,16 @@ const MessageInput = ({
               <IconButton
                 size="small"
                 onClick={handleRemoveImage}
-                sx={{ bgcolor: 'rgba(0, 0, 0, 0.4)', '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.6)' } }}
-              >
+                sx={{ bgcolor: 'rgba(0, 0, 0, 0.4)', '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.6)' } }}>
                 <CancelIcon fontSize="small" sx={{ color: '#fff' }} />
               </IconButton>
             }
             sx={{ width: '100%' }}
             overlap="rectangular"
-            anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-          >
+            anchorOrigin={{ vertical: 'top', horizontal: 'right' }}>
             <img
               src={uploadedImage}
-              alt="上传图片"
+              alt={t('imageDatasets.image')}
               style={{ maxWidth: '100%', maxHeight: '200px', borderRadius: '4px' }}
             />
           </Badge>
@@ -92,8 +90,7 @@ const MessageInput = ({
           endIcon={<SendIcon />}
           onClick={handleSendMessage}
           disabled={isSendDisabled}
-          sx={styles.sendButton}
-        >
+          sx={styles.sendButton}>
           {t('playground.send')}
         </Button>
       </Box>

@@ -200,11 +200,11 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
       if (createResult.success) {
         handleClose();
       } else {
-        setError(createResult.error || '创建失败');
+        setError(createResult.error || t('tasks.createFailed'));
       }
     } catch (err) {
       console.error('创建任务失败:', err);
-      setError('创建任务失败');
+      setError(t('tasks.createFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -226,8 +226,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
           borderRadius: 3,
           backgroundImage: 'none'
         }
-      }}
-    >
+      }}>
       <DialogTitle
         sx={{
           display: 'flex',
@@ -236,8 +235,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
           borderBottom: '1px solid',
           borderColor: 'divider',
           pb: 2
-        }}
-      >
+        }}>
         <Box sx={{ p: 1, borderRadius: 1.5, bgcolor: alpha(theme.palette.primary.main, 0.1), display: 'flex' }}>
           <CompareArrowsIcon color="primary" />
         </Box>
@@ -257,8 +255,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
         <Box sx={{ mb: 4 }}>
           <Typography
             variant="subtitle2"
-            sx={{ fontWeight: 600, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}
-          >
+            sx={{ fontWeight: 600, mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
             <SmartToyIcon fontSize="small" color="action" />
             {t('blindTest.selectModels', '选择对比模型')}
           </Typography>
@@ -282,8 +279,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
                     }}
                     displayEmpty
                     disabled={modelsLoading}
-                    sx={{ bgcolor: 'background.paper' }}
-                  >
+                    sx={{ bgcolor: 'background.paper' }}>
                     <MenuItem value="" disabled>
                       <Typography color="text.secondary">{t('common.select', '请选择')}</Typography>
                     </MenuItem>
@@ -317,8 +313,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
                     color: 'text.secondary',
                     border: '1px solid',
                     borderColor: 'divider'
-                  }}
-                >
+                  }}>
                   VS
                 </Box>
               </Box>
@@ -340,8 +335,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
                     }}
                     displayEmpty
                     disabled={modelsLoading}
-                    sx={{ bgcolor: 'background.paper' }}
-                  >
+                    sx={{ bgcolor: 'background.paper' }}>
                     <MenuItem value="" disabled>
                       <Typography color="text.secondary">{t('common.select', '请选择')}</Typography>
                     </MenuItem>
@@ -396,8 +390,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
                         <Chip key={value} label={t(`eval.questionTypes.${value}`)} size="small" />
                       ))}
                     </Box>
-                  )}
-                >
+                  )}>
                   {QUESTION_TYPES.map(type => (
                     <MenuItem key={type.value} value={type.value}>
                       <Checkbox checked={questionTypes.includes(type.value)} />
@@ -422,8 +415,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
                           <Chip key={value} label={value} size="small" />
                         ))}
                       </Box>
-                    )}
-                  >
+                    )}>
                     {availableTags.map(tag => (
                       <MenuItem key={tag} value={tag}>
                         <Checkbox checked={selectedTags.includes(tag)} />
@@ -489,8 +481,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
           disabled={submitting || !modelA || !modelB || filteredCount === 0}
           startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : <CompareArrowsIcon />}
           size="large"
-          sx={{ px: 4 }}
-        >
+          sx={{ px: 4 }}>
           {submitting ? t('blindTest.creating', '创建中...') : t('blindTest.startBlindTest', '开始盲测')}
         </Button>
       </DialogActions>

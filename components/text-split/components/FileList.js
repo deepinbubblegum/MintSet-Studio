@@ -407,7 +407,7 @@ export default function FileList({
 
     // 检查模型配置是否完整
     if (!projectModel.modelName || !projectModel.endpoint) {
-      setGenError('模型配置不完整，请检查模型设置');
+      setGenError(t('gaPairs.incompleteModelConfig'));
       return;
     }
 
@@ -614,8 +614,7 @@ export default function FileList({
         width: '100%',
         maxWidth: '100%',
         overflow: 'hidden'
-      }}
-    >
+      }}>
       {/* 标题和按钮区域 */}
       <Box sx={{ mb: 2 }}>
         {/* 第一行：标题和按钮 */}
@@ -625,8 +624,7 @@ export default function FileList({
             justifyContent: 'space-between',
             alignItems: 'center',
             mb: isFullscreen && files.total > 0 ? 2 : 0
-          }}
-        >
+          }}>
           <Typography variant="subtitle1">{t('textSplit.uploadedDocuments', { count: files.total })}</Typography>
 
           {/* 批量操作按钮 */}
@@ -639,8 +637,7 @@ export default function FileList({
                   size="small"
                   startIcon={<SelectAllIcon />}
                   onClick={handleDeselectAll}
-                  disabled={loading}
-                >
+                  disabled={loading}>
                   {t('gaPairs.deselectAllFiles')}
                 </Button>
               ) : (
@@ -649,8 +646,7 @@ export default function FileList({
                   size="small"
                   startIcon={<DeselectAllIcon />}
                   onClick={handleSelectAll}
-                  disabled={loading}
-                >
+                  disabled={loading}>
                   {t('gaPairs.selectAllFiles')}
                 </Button>
               )}
@@ -663,8 +659,7 @@ export default function FileList({
                   size="small"
                   startIcon={<DeleteIcon />}
                   onClick={handleBatchDelete}
-                  disabled={loading}
-                >
+                  disabled={loading}>
                   {t('textSplit.batchDelete', { count: array.length })}
                 </Button>
               )}
@@ -676,8 +671,7 @@ export default function FileList({
                 size="small"
                 startIcon={<PsychologyIcon />}
                 onClick={openBatchGenDialog}
-                disabled={loading}
-              >
+                disabled={loading}>
                 {t('gaPairs.batchGenerate')}
               </Button>
             </Box>
@@ -711,7 +705,7 @@ export default function FileList({
             {(searchTerm || searchLoading) && (
               <Typography variant="body2" color="textSecondary" sx={{ mt: 1, textAlign: 'center' }}>
                 {searchLoading
-                  ? '搜索中...'
+                  ? t('common.loading')
                   : searchTerm
                     ? t('textSplit.searchResults', {
                         count: files?.data?.length || 0,
@@ -776,8 +770,7 @@ export default function FileList({
                     justifyContent: 'space-between',
                     flexWrap: 'nowrap',
                     pr: 0 // 移除右侧内边距，便于自定义操作区域位置
-                  }}
-                >
+                  }}>
                   {/* 文件信息区域 */}
                   <Box
                     sx={{
@@ -787,8 +780,7 @@ export default function FileList({
                       maxWidth: '70%', // 限制文件信息区域最大宽度
                       flexGrow: 1,
                       mr: 2 // 与操作区域保持间距
-                    }}
-                  >
+                    }}>
                     <FileIcon color="primary" sx={{ mr: 1, flexShrink: 0 }} />
                     <Tooltip title={`${file.fileName}（${t('textSplit.viewDetails')}）`}>
                       <ListItemText
@@ -798,8 +790,7 @@ export default function FileList({
                           <Typography
                             noWrap // 文本不换行并显示省略号
                             variant="body1"
-                            component="div"
-                          >
+                            component="div">
                             {file.fileName}
                           </Typography>
                         }
@@ -808,8 +799,7 @@ export default function FileList({
                             noWrap // 文本不换行并显示省略号
                             variant="body2"
                             color="textSecondary"
-                            component="div"
-                          >
+                            component="div">
                             {`${formatFileSize(file.size)} · ${new Date(file.createAt).toLocaleString()}`}
                           </Typography>
                         }
@@ -823,8 +813,7 @@ export default function FileList({
                       display: 'flex',
                       flexShrink: 0, // 防止操作区域被压缩
                       alignItems: 'center'
-                    }}
-                  >
+                    }}>
                     <Checkbox
                       sx={{ ml: 1 }}
                       checked={array.includes(String(file.id))}
@@ -1011,8 +1000,7 @@ export default function FileList({
                 (generationMode === 'ai' && !projectModel) ||
                 (generationMode === 'manual' && (!manualGaPair.genreTitle || !manualGaPair.audienceTitle))
               }
-              startIcon={generating ? <CircularProgress size={20} /> : <PsychologyIcon />}
-            >
+              startIcon={generating ? <CircularProgress size={20} /> : <PsychologyIcon />}>
               {generating
                 ? t('gaPairs.generating')
                 : generationMode === 'manual'

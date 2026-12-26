@@ -115,6 +115,8 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete, onGone) => {
         toast.success(t('datasets.batchEvaluateStarted', '批量评估任务已启动，将在后台进行处理'));
         // 跳转到任务页面查看进度
         router.push(`/projects/${projectId}/tasks`);
+      } else if (response.status === 409) {
+        toast.error(t('tasks.alreadyRunning'));
       } else {
         toast.error(result.message || result.error || t('datasets.batchEvaluateStartFailed', '启动批量评估失败'));
       }

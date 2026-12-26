@@ -48,7 +48,7 @@ export default function ModelSelector({ models, selectedModels, onChange }) {
         multiple
         value={selectedModels}
         onChange={onChange}
-        input={<OutlinedInput label="选择模型（最多3个）" />}
+        input={<OutlinedInput label={t('playground.selectModelMax3')} />}
         renderValue={selected => (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
             {selected.map(modelId => (
@@ -56,14 +56,12 @@ export default function ModelSelector({ models, selectedModels, onChange }) {
             ))}
           </Box>
         )}
-        MenuProps={MenuProps}
-      >
+        MenuProps={MenuProps}>
         {models.filter(isModelReady).map(model => (
           <MenuItem
             key={model.id}
             value={model.id}
-            disabled={selectedModels.length >= 3 && !selectedModels.includes(model.id)}
-          >
+            disabled={selectedModels.length >= 3 && !selectedModels.includes(model.id)}>
             <Checkbox checked={selectedModels.indexOf(model.id) > -1} />
             <ListItemText primary={`${model.providerName}: ${model.modelName}`} />
           </MenuItem>

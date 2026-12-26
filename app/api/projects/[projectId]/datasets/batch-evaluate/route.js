@@ -4,9 +4,8 @@
  */
 
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db/index';
-import { processTask } from '@/lib/services/tasks/index';
-import { withAuth } from '@/lib/auth/guard';
+import { startTask } from '@/lib/services/tasks/index';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 import { modelNames } from '@/lib/services/task-view';
 
 /**
@@ -22,25 +21,16 @@ export const POST = withAuth({ scope: 'project', model: true }, async (request, 
     }
 
     // 创建批量评估任务
-    const newTask = await db.task.create({
-      data: {
-        projectId,
-        userId: user.id,
-        taskType: 'dataset-evaluation',
-        status: 0, // 初始状态: 处理中
-        modelConfigId: model.id,
-        modelInfo: JSON.stringify(modelNames(model)),
-        language: String(language || 'zh-CN'),
-        detail: '',
-        totalCount: 0,
-        note: '准备开始批量评估数据集质量...',
-        completedCount: 0
-      }
-    });
-
-    // 异步处理任务
-    processTask(newTask.id).catch(err => {
-      console.error(`批量评估任务启动失败: ${newTask.id}`, String(err));
+    const newTask = await startTask({
+      projectId,
+      userId: user.id,
+      taskType: 'dataset-evaluation',
+      modelConfigId: model.id,
+      modelInfo: JSON.stringify(modelNames(model)),
+      language: String(language || 'zh-CN'),
+      detail: '',
+      totalCount: 0,
+      note: ''
     });
 
     return NextResponse.json({
@@ -49,6 +39,7 @@ export const POST = withAuth({ scope: 'project', model: true }, async (request, 
       data: { taskId: newTask.id }
     });
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     console.error('创建批量评估任务失败:', String(error));
     return NextResponse.json({ success: false, message: '创建任务失败' }, { status: 500 });
   }

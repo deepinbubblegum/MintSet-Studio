@@ -2,11 +2,13 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { splitThinking } from '@/lib/util/thinking';
+import { useTranslation } from 'react-i18next';
 
 /**
  * 盲测任务详情和盲测过程管理 Hook
  */
 export default function useBlindTestDetail(projectId, taskId) {
+  const { t } = useTranslation();
   // 任务详情
   const [task, setTask] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -58,11 +60,11 @@ export default function useBlindTestDetail(projectId, taskId) {
         } else {
           // Deleted, also while it was open here
           if (response.status === 404) setTask(null);
-          if (!silent) setError(result.error || '加载任务详情失败');
+          if (!silent) setError(result.error || t('datasets.fetchDataFailed'));
         }
       } catch (err) {
         console.error('加载任务详情失败:', err);
-        if (!silent) setError('加载任务详情失败');
+        if (!silent) setError(t('datasets.fetchDataFailed'));
       } finally {
         if (!silent) setLoading(false);
       }
@@ -174,7 +176,7 @@ export default function useBlindTestDetail(projectId, taskId) {
     } catch (err) {
       if (err.name === 'AbortError') return;
       console.error('获取题目失败:', err);
-      setError(err.message || '获取当前题目失败');
+      setError(err.message || t('datasets.fetchDataFailed'));
       setStreamingA(false);
       setStreamingB(false);
     } finally {
@@ -223,13 +225,13 @@ export default function useBlindTestDetail(projectId, taskId) {
         } else {
           // The test can have ended meanwhile, which the page then shows
           await loadTask(true);
-          setError(result.error || '提交投票失败');
+          setError(result.error || t('blindTest.voteFailed'));
           return { success: false, error: result.error };
         }
       } catch (err) {
         console.error('提交投票失败:', err);
-        setError('提交投票失败');
-        return { success: false, error: '提交投票失败' };
+        setError(t('blindTest.voteFailed'));
+        return { success: false, error: t('blindTest.voteFailed') };
       } finally {
         setVoting(false);
       }
@@ -262,12 +264,12 @@ export default function useBlindTestDetail(projectId, taskId) {
       } else {
         // It can have ended or been deleted meanwhile, which the page then shows
         await loadTask(true);
-        setError(result.error || '中断任务失败');
+        setError(result.error || t('tasks.abortFailed'));
         return false;
       }
     } catch (err) {
       console.error('中断任务失败:', err);
-      setError('中断任务失败');
+      setError(t('tasks.abortFailed'));
       return false;
     } finally {
       stoppingRef.current = false;

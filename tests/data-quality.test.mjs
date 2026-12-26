@@ -144,22 +144,28 @@ test('an EPUB keeps its headings, paragraphs and lists', async t => {
     parseFromString = text => domino.createWindow(text).document;
   };
   t.after(() => delete globalThis.DOMParser);
-  const convert = async title => {
+  let link = 'a.xhtml';
+  const convert = async (title, file = 'o/a.xhtml') => {
     const zip = new JSZip();
     zip.file('META-INF/container.xml', '<container><rootfile full-path="o/c.opf"></rootfile></container>');
     zip.file(
       'o/c.opf',
-      `<package><dc:title>Book</dc:title><item id="a" href="a.xhtml" media-type="application/xhtml+xml"></item>
+      `<package><dc:title>Book</dc:title><item id="a" href="${link}" media-type="application/xhtml+xml"></item>
     <itemref idref="a"></itemref></package>`
     );
     const body = '<h2>Rule</h2><p>First <b>para</b>.</p><p>Second.</p><ul><li>one</li><li>two</li></ul>';
-    zip.file('o/a.xhtml', `<html><head><title>${title}</title></head><body>${body}</body></html>`);
+    zip.file(file, `<html><head><title>${title}</title></head><body>${body}</body></html>`);
     const markdown = await processEpub(await zip.generateAsync({ type: 'arraybuffer' }));
     return markdown.split('\n').filter(Boolean);
   };
   const text = ['## Rule', 'First **para**.', 'Second.', '*   one', '*   two'];
   assert.deepEqual(await convert('Chapter'), ['# Book', '## Chapter', ...text]);
   assert.deepEqual(await convert('Rule'), ['# Book', ...text]);
+
+  // Links are encoded and can lead out of the folder. A chapter that is not there is said, not left out
+  link = '../Text/chapter%202.xhtml';
+  assert.deepEqual(await convert('Rule', 'Text/chapter 2.xhtml'), ['# Book', ...text]);
+  await assert.rejects(convert('Rule', 'Text/other.xhtml'), /chapter%202\.xhtml/);
 });
 
 test('a project without saved settings splits with the lengths that the settings page shows', async () => {
@@ -311,6 +317,15 @@ describe('images from a zip', () => {
     assert.deepEqual([stored()['cat_1.png'], stored()['2.png']], ['cat', '2']);
   });
 
+  test('do not stop the app when they are made to do so', async () => {
+    // An icon with a part of length 0, which the older image-size read for ever
+    const icon = Buffer.alloc(64);
+    icon.write('icns', 0);
+    icon.writeUInt32BE(64, 4);
+    icon.write('ICON', 8);
+    assert.equal((await send({ '1.png': icon })).count, 1);
+  });
+
   test('do not replace a picture of the project, which its questions belong to', async () => {
     await send({ '1.png': 'old', '2.png': 'same' });
     const { count, skipped } = await send({ '1.png': 'new', '2.png': 'same', '3.png': 'more' });
@@ -392,6 +407,9 @@ test('the temperature 0 reaches the AI', async () => {
 test('a text with $ gets into a prompt as it is', async () => {
   const text = "math $$E=mc^2$$, $& and $'s";
   assert.equal(await processPrompt('en', 'x', 'X', { en: '<{{text}}>' }, { text }), `<${text}>`);
+  const own = { text: 'write {{question}} here', question: 'real?' };
+  const both = await processPrompt('en', 'x', 'X', { en: '{{text}} {{question}} {{other}}' }, own);
+  assert.equal(both, 'write {{question}} here real? {{other}}');
   const activeGaPair = { active: true, genre: 'costs $$5', audience: "all $'s" };
   const prompt = await getQuestionPrompt('en', { text, number: 1, activeGaPair }, projectId);
   for (const part of [text, 'costs $$5', "all $'s"]) assert.ok(prompt.includes(part), part);
@@ -430,6 +448,26 @@ describe('an evaluation', () => {
     const { modelAnswer, errorMessage, status: ungraded } = items.find(item => item.evalDatasetId === 'e2');
     assert.deepEqual([modelAnswer, errorMessage, ungraded], ['✅', 'quota used up', 2]);
     assert.equal((await getEvalResultsByTaskId(projectId, id, { isCorrect: false })).total, 0);
+  });
+
+  test('takes ✅ and ❌ also with words around them, but not both', async () => {
+    const graded = {};
+    for (const answer of ['✅', '✅.', '**✅** True', '❌ It is wrong', '✅ or ❌', 'True']) {
+      await db.evalDatasets.deleteMany();
+      ai.reply = ({ model: name }) => (name === 'judge' ? '{"score": 1}' : answer);
+      const { id } = await start();
+      const { items } = await getEvalResultsByTaskId(projectId, id);
+      const { score, status } = items.find(item => item.evalDatasetId === 'e1');
+      graded[answer] = [score, status];
+    }
+    assert.deepEqual(graded, {
+      '✅': [1, 0],
+      '✅.': [1, 0],
+      '**✅** True': [1, 0],
+      '❌ It is wrong': [0, 0],
+      '✅ or ❌': [0, 1],
+      True: [0, 1]
+    });
   });
 
   test('fails when no question got a grade', async () => {

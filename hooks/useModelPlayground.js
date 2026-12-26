@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useAtomValue } from 'jotai/index';
 import { modelConfigListAtom } from '@/lib/store';
+import { useTranslation } from 'react-i18next';
 
 export default function useModelPlayground(projectId, defaultModelId = null) {
+  const { t } = useTranslation();
   // 状态管理
   const [selectedModels, setSelectedModels] = useState(defaultModelId ? [defaultModelId] : []);
   const [loading, setLoading] = useState({});
@@ -102,7 +104,7 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
         updatedConversations[modelId].push({
           role: 'user',
           content: [
-            { type: 'text', text: input || '请描述这个图片' },
+            { type: 'text', text: input || t('playground.describeImage') },
             { type: 'image_url', image_url: { url: image } }
           ]
         });
@@ -134,7 +136,7 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
         // 更新对话状态
         setConversations(prev => ({
           ...prev,
-          [modelId]: [...modelConversation, { role: 'error', content: '模型配置不存在' }]
+          [modelId]: [...modelConversation, { role: 'error', content: t('models.configNotFound') }]
         }));
 
         // 更新加载状态
@@ -157,7 +159,7 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
           requestMessages[lastUserMsgIndex] = {
             role: 'user',
             content: [
-              { type: 'text', text: input || '请描述这个图片' },
+              { type: 'text', text: input || t('playground.describeImage') },
               { type: 'image_url', image_url: { url: image } }
             ]
           };
@@ -344,7 +346,10 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
             } else {
               return {
                 ...prev,
-                [modelId]: [...modelConversation, { role: 'error', content: `错误: ${data.error || '请求失败'}` }]
+                [modelId]: [
+                  ...modelConversation,
+                  { role: 'error', content: `${t('common.error')}: ${data.error || t('common.failed')}` }
+                ]
               };
             }
           });
@@ -357,7 +362,7 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
           const modelConversation = [...(prev[modelId] || [])];
           return {
             ...prev,
-            [modelId]: [...modelConversation, { role: 'error', content: `错误: ${error.message}` }]
+            [modelId]: [...modelConversation, { role: 'error', content: `${t('common.error')}: ${error.message}` }]
           };
         });
       } finally {
