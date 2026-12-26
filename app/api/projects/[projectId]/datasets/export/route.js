@@ -4,7 +4,7 @@ import {
   getBalancedDatasetsByTags,
   getTagsWithDatasetCounts,
   getDatasetsBatch,
-  getBalancedDatasetsByTagsBatch,
+  getBalancedDatasetIds,
   getDatasetsByIds,
   getDatasetsByIdsBatch
 } from '@/lib/db/datasets';
@@ -75,6 +75,10 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     // Later batches leave out what was deleted since the first; the queries below read this project only
     if (batchMode !== 'true' || !(offset > 0)) await assertInProject(projectId, 'datasets', selectedIds);
 
+    // A page from before an update counts rows, and would get the first batch again and again
+    if (offset > 0 && selectedIds.length === 0)
+      return NextResponse.json({ error: 'Reload the page and export again' }, { status: 400 });
+
     if (batchMode === 'true') {
       // 分批导出模式
       if (selectedIds.length > 0) {
@@ -88,20 +92,26 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       } else if (balanceMode === 'true' && balanceConfig) {
         // 平衡分批导出
         const parsedConfig = typeof balanceConfig === 'string' ? JSON.parse(balanceConfig) : balanceConfig;
-        const result = await getBalancedDatasetsByTagsBatch(projectId, parsedConfig, confirmed, offset, batchSize);
+        // The choice is made once. The next batches ask for these ids, whatever is added or deleted meanwhile
+        const ids = await getBalancedDatasetIds(projectId, parsedConfig, confirmed);
         return NextResponse.json({
-          data: result.data,
-          hasMore: result.hasMore,
-          offset: offset + result.data.length
+          data: await getDatasetsByIdsBatch(projectId, ids, 0, batchSize),
+          hasMore: batchSize < ids.length,
+          offset: batchSize,
+          selectedIds: ids
         });
       } else {
         // 常规分批导出
-        const datasets = await getDatasetsBatch(projectId, confirmed, offset, batchSize);
-        const hasMore = datasets.length === batchSize;
+        const { after } = body;
+        const isValid = typeof after?.id === 'string' && !Number.isNaN(Date.parse(after.createAt));
+        if (after && !isValid) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+        const last = after && { id: after.id, createAt: new Date(after.createAt) };
+        const datasets = await getDatasetsBatch(projectId, confirmed, last, batchSize);
+        const { id, createAt } = datasets.at(-1) ?? {};
         return NextResponse.json({
           data: datasets,
-          hasMore,
-          offset: offset + datasets.length
+          hasMore: datasets.length === batchSize,
+          after: id && { id, createAt }
         });
       }
     } else {

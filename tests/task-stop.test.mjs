@@ -853,6 +853,20 @@ describe('PDF files', () => {
       assert.equal(await statusOf(task.id), 2);
     });
 
+  test('MinerU has an hour to go on, and then the task fails', { timeout: 20_000 }, async t => {
+    const service = await startMinerU(t, { states: ['running'] });
+    const task = await start('mineru');
+    const running = processTask(task.id);
+    await isAsked(service, 'results');
+    const { now } = Date;
+    t.mock.method(Date, 'now', () => now() + 61 * 60 * 1000);
+    await running;
+    const { status, detail } = await row(task.id);
+    assert.equal(status, 2);
+    assert.match(detail, /no progress for an hour/);
+    assert.equal(service.asked.filter(step => step === 'results').length, 2);
+  });
+
   test('MinerU is not asked again after a stop between two questions, or after access ended', async t => {
     const service = await startMinerU(t, { states: ['running'] });
     let task = await start('mineru');

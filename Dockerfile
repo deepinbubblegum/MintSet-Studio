@@ -80,7 +80,7 @@ RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && \
 
 # 设置生产环境
 ENV NODE_ENV=production
-# 代码直接引用了间接依赖 @hyzyla/pdfium，而 pnpm 不会把它放到顶层 node_modules；缺少它时所有任务都会失败
+# pnpm 不会把间接依赖放到顶层 node_modules；构建产物若在运行时引用它们，仍能从这里找到
 ENV NODE_PATH=/app/node_modules/.pnpm/node_modules
 
 EXPOSE 1717

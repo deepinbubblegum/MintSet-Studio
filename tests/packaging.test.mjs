@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { builtinModules } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -16,8 +17,32 @@ test('the image and the desktop app contain next.config.js, which Next also read
   assert.ok(JSON.parse(read('package.json')).build.files.includes('next.config.js'));
 });
 
+test('every package that the code imports is declared', () => {
+  const { dependencies } = JSON.parse(read('package.json'));
+  const undeclared = new Set();
+  for (const folder of ['app', 'components', 'constant', 'electron', 'hooks', 'lib', 'styles'])
+    for (const file of fs.readdirSync(path.join(root, folder), { recursive: true })) {
+      if (!/\.(c|m)?js$/.test(file)) continue;
+      const code = read(path.join(folder, file));
+      for (const [, name] of code.matchAll(
+        /^(?!\s*(?:\/\/|\*)).*?(?:\bfrom|\bimport|\brequire\(|\bimport\()\s*['"]([\w@./-]+)['"]/gm
+      )) {
+        const [scope, rest] = name.split('/');
+        const pkg = scope.startsWith('@') ? `${scope}/${rest}` : scope;
+        if (!/^(\.|@\/|node:)/.test(name) && !builtinModules.includes(pkg) && !dependencies[pkg] && pkg !== 'electron')
+          undeclared.add(`${pkg} in ${folder}/${file}`);
+      }
+    }
+  assert.deepEqual([...undeclared], []);
+});
+
+test('the hooks of Git start with their shell, and have line ends that it can read', () => {
+  for (const hook of ['pre-commit', 'commit-msg'])
+    assert.match(fs.readFileSync(path.join(root, '.husky', hook), 'utf8'), /^#!\/[^\r]*\n[^\r]*$/, hook);
+});
+
 test('the image finds packages that only other packages declare', () => {
-  // pnpm keeps them out of the top level, where the code looks for @hyzyla/pdfium
+  // pnpm keeps them out of the top level
   const runner = read('Dockerfile').split(' AS runner')[1];
   assert.match(runner, /^ENV NODE_PATH=\/app\/node_modules\/\.pnpm\/node_modules$/m);
 });

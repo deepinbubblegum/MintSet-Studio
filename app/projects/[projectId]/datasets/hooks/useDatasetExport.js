@@ -23,6 +23,8 @@ const useDatasetExport = (projectId, onGone) => {
     try {
       const batchSize = exportOptions.batchSize || 1000;
       let offset = 0;
+      let after;
+      let selectedIds = exportOptions.selectedIds;
       let hasMore = true;
       let totalProcessed = 0;
       let isFirstBatch = true;
@@ -104,12 +106,13 @@ const useDatasetExport = (projectId, onGone) => {
         const requestBody = {
           batchMode: true,
           offset: offset,
+          after,
           batchSize: batchSize
         };
 
         // 如果有选中的数据集 ID，传递 ID 列表
-        if (exportOptions.selectedIds && exportOptions.selectedIds.length > 0) {
-          requestBody.selectedIds = exportOptions.selectedIds;
+        if (selectedIds?.length > 0) {
+          requestBody.selectedIds = selectedIds;
         } else if (exportOptions.confirmedOnly) {
           requestBody.status = 'confirmed';
         }
@@ -198,6 +201,9 @@ const useDatasetExport = (projectId, onGone) => {
 
         hasMore = batchResult.hasMore;
         offset = batchResult.offset;
+        after = batchResult.after;
+        // 平衡导出：第一批已确定全部 ID
+        selectedIds = batchResult.selectedIds ?? selectedIds;
         totalProcessed += batchResult.data.length;
         if (formattedBatch.length > 0) isFirstBatch = false;
 

@@ -141,7 +141,7 @@ export default function TaskSettings({ projectId }) {
                   <InputLabel id="split-type-label">{t('settings.splitType')}</InputLabel>
                   <Select
                     labelId="split-type-label"
-                    value={taskSettings.splitType || 'recursive'}
+                    value={taskSettings.splitType || 'markdown'}
                     label={t('settings.splitType')}
                     name="splitType"
                     onChange={handleSettingChange}

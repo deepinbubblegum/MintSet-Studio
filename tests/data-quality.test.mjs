@@ -36,6 +36,10 @@ const { runForUser } = await import('@/lib/services/task-context');
 const { processTask } = await import('@/lib/services/tasks/index');
 const { recoverPendingTasks } = await import('@/lib/services/tasks/recovery');
 const { createSession } = await import('@/lib/auth/session');
+const { getImages } = await import('@/lib/db/images');
+const { getProjectTocByName, splitProjectFile } = await import('@/lib/file/text-splitter');
+const { DEFAULT_SETTINGS } = await import('@/constant/setting');
+const { POST: exportDatasets } = await import('@/app/api/projects/[projectId]/datasets/export/route');
 const { POST: importZip } = await import('@/app/api/projects/[projectId]/images/zip-import/route');
 
 const projectId = 'p';
@@ -156,6 +160,124 @@ test('an EPUB keeps its headings, paragraphs and lists', async t => {
   const text = ['## Rule', 'First **para**.', 'Second.', '*   one', '*   two'];
   assert.deepEqual(await convert('Chapter'), ['# Book', '## Chapter', ...text]);
   assert.deepEqual(await convert('Rule'), ['# Book', ...text]);
+});
+
+test('a project without saved settings splits with the lengths that the settings page shows', async () => {
+  fs.rmSync(path.join(project, 'task-config.json'));
+  fs.writeFileSync(path.join(project, 'files/doc.md'), 'A sentence - of a text. '.repeat(1000));
+  const file = { fileName: 'doc.md', fileId: 'f' };
+  const longest = async () => Math.max(...(await splitProjectFile(projectId, file)).chunks.map(({ size }) => size));
+  const markdown = await longest();
+  assert.ok(markdown > 3900 && markdown <= DEFAULT_SETTINGS.textSplitMaxLength, String(markdown));
+  fs.writeFileSync(path.join(project, 'task-config.json'), '{"splitType":"recursive"}');
+  const recursive = await longest();
+  assert.ok(recursive > 2900 && recursive <= 3000, String(recursive));
+});
+
+test('the headings of a deleted file are those of this file only', async () => {
+  for (const name of ['a', 'ba', 'v1.2'])
+    fs.writeFileSync(
+      path.join(project, `toc/${name}-toc.json`),
+      JSON.stringify([{ title: `In ${name}`, children: [] }])
+    );
+  for (const [file, name] of [
+    ['a.pdf', 'a'],
+    ['a.md', 'a'],
+    ['v1.2.docx', 'v1.2']
+  ]) {
+    const toc = await getProjectTocByName(projectId, file);
+    assert.deepEqual(toc.match(/In \S+/g), [`In ${name}`], file);
+  }
+  assert.equal(await getProjectTocByName(projectId, 'none.pdf'), '');
+});
+
+describe('an export in batches', () => {
+  const add = (id, minute, questionLabel = 'l') => {
+    const texts = { question: id, answer: 'a', cot: '', model: 'm', chunkName: 'c', chunkContent: '' };
+    const createAt = new Date(Date.UTC(2026, 0, 1, 0, minute));
+    return db.datasets.create({ data: { ...texts, id, projectId, questionId: id, questionLabel, createAt } });
+  };
+  const ask = async body => {
+    const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+    const options = { method: 'POST', headers, body: JSON.stringify({ batchMode: true, batchSize: 2, ...body }) };
+    const response = await exportDatasets(new Request('http://localhost/x', options), { params: { projectId } });
+    return { status: response.status, ...(await response.json()) };
+  };
+  /** As the page does it: what one answer says about the place goes into the next question */
+  const readAll = async (body, change) => {
+    const seen = [];
+    let place = {};
+    for (let i = 0, more = true; more && i < 10; i++) {
+      const {
+        status,
+        data,
+        hasMore,
+        offset,
+        after,
+        selectedIds = place.selectedIds
+      } = await ask({ ...body, ...place });
+      assert.equal(status, 200);
+      seen.push(...data.map(({ question }) => question));
+      if (i === 0) await change();
+      more = hasMore;
+      place = { offset, after, selectedIds };
+    }
+    return seen;
+  };
+  // The first batch is e and d. One of the two, where the next batch begins, goes away
+  const change = async () => {
+    await add('new-1', 10);
+    await add('new-2', 11);
+    await db.datasets.delete({ where: { id: 'd' } });
+  };
+  beforeEach(async () => {
+    // Some came in at the same time
+    for (const [id, minute] of Object.entries({ a: 1, b: 2, c: 2, d: 2, e: 3 })) await add(id, minute);
+  });
+
+  test('has every row once while others are added and deleted', async () => {
+    assert.deepEqual(await readAll({}, change), ['e', 'd', 'c', 'b', 'a']);
+  });
+
+  test('does so when it is balanced by tags too', async () => {
+    const balanceConfig = [{ tagLabel: 'l', maxCount: 5 }];
+    const seen = await readAll({ balanceMode: true, balanceConfig }, change);
+    assert.deepEqual([seen.length, seen.filter(id => id !== 'd').sort()], [new Set(seen).size, ['a', 'b', 'c', 'e']]);
+  });
+
+  test('refuses a place that it does not know', async () => {
+    for (const body of [{ offset: 2 }, { after: { id: 'a' } }, { after: { id: { not: 'a' }, createAt: '2026-01-01' } }])
+      assert.equal((await ask(body)).status, 400, JSON.stringify(body));
+  });
+});
+
+test('the list of images counts and filters', async () => {
+  const createAt = new Date();
+  for (let i = 0; i < 30; i++) {
+    const id = `i${String(i).padStart(2, '0')}`;
+    await db.images.create({ data: { id, projectId, imageName: `${id}.png`, path: 'x', size: 1, createAt } });
+    fs.writeFileSync(path.join(project, 'images', `${id}.png`), id);
+  }
+  for (const imageId of ['i01', 'i01', 'i02']) await makeQuestion({ imageId });
+  const dataset = { projectId, imageName: 'x', question: 'q', answer: 'a', model: 'm' };
+  for (const imageId of ['i02', 'i03']) await db.imageDatasets.create({ data: { ...dataset, imageId } });
+  const list = (page, size, ...filters) => getImages(projectId, page, size, '', ...filters);
+  const ids = ({ data }) => data.map(({ id }) => id).sort();
+
+  // The route passes null for what the page leaves out
+  const first = await list(1, 20, null, null, null);
+  const second = await list(2, 20, null, null, null);
+  assert.deepEqual([first.total, new Set([...ids(first), ...ids(second)]).size], [30, 30]);
+  const [two] = second.data.filter(({ id }) => id === 'i02');
+  assert.deepEqual([two.questionCount, two.datasetCount], [1, 1]);
+  assert.equal(two.base64, `data:image/png;base64,${Buffer.from('i02').toString('base64')}`);
+
+  assert.deepEqual(ids(await list(1, 20, 'true', null)), ['i01', 'i02']);
+  assert.deepEqual(ids(await list(1, 20, null, 'true')), ['i02', 'i03']);
+  assert.deepEqual(ids(await list(1, 20, 'true', 'false')), ['i01']);
+  const without = await list(2, 20, 'false', 'false');
+  assert.deepEqual([without.total, without.data.length], [27, 7]);
+  assert.equal((await list(1, 1, null, null, 'true')).data.length, 30);
 });
 
 describe('images from a zip', () => {

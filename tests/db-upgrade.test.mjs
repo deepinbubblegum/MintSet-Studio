@@ -259,24 +259,33 @@ function setUpFailing(mode) {
     writer.exec(`INSERT INTO Projects (id, name, description, updateAt) VALUES ('${id}', 'n', 'd', 0)`);
   writer.exec(`PRAGMA journal_mode = ${mode}; PRAGMA wal_autocheckpoint = 0`);
   addProject('late');
-  const fail = () => assert.rejects(upgradeDatabase({ ...options, sqlPath: failingSqlPath }), /NoSuchTable/);
+  const failing = { ...options, sqlPath: failingSqlPath };
+  const fail = () => assert.rejects(upgradeDatabase(failing), /NoSuchTable/);
+  // A real start is another process. On Linux, two copies of SQLite in one process break each other's locks,
+  // and what the writer adds later is lost
+  const failApart = () => {
+    const code = `require('./electron/modules/db-upgrade.cjs').upgradeDatabase(${JSON.stringify(failing)})`;
+    const { status, stderr } = spawnSync(process.execPath, ['-e', code], { cwd: root, encoding: 'utf-8' });
+    assert.notEqual(status, 0);
+    assert.match(stderr, /NoSuchTable/);
+  };
   const backups = () => fs.readdirSync(options.backupDir).map(name => path.join(options.backupDir, name));
-  return { writer, addProject, fail, backups };
+  return { writer, addProject, fail, failApart, backups };
 }
 
 for (const mode of ['delete', 'wal'])
-  test(`repeated failures of a ${mode} database keep one backup until a row changes`, async () => {
-    const { writer, addProject, fail, backups } = setUpFailing(mode);
+  test(`repeated failures of a ${mode} database keep one backup until a row changes`, () => {
+    const { writer, addProject, failApart, backups } = setUpFailing(mode);
     try {
       const before = readAll(writer);
-      for (let run = 0; run < 3; run++) await fail();
+      for (let run = 0; run < 3; run++) failApart();
       // Any leftover temporary file would be listed too
       assert.equal(backups().length, 1);
       assert.deepEqual(dump(backups()[0]), before);
 
       addProject('later');
-      await fail();
-      await fail();
+      failApart();
+      failApart();
       assert.equal(backups().length, 2);
       assert.deepEqual(dump(backups()[0]), before);
       assert.deepEqual(dump(backups()[1]), readAll(writer));

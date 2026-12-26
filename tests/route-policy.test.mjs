@@ -16,6 +16,7 @@ const NOT_PROJECT_IDS = {
   'POST internal/auth-check body.task.id': 'a running task, for the app itself only, checked by getTaskUser',
   'POST projects/open-directory body.projectId': 'a folder name for administrators, checked by getProjectPath',
   'POST projects/delete-directory body.projectId': 'a folder name for administrators, checked by getProjectPath',
+  'POST projects/[projectId]/datasets/export body.after.id': 'a place in a list of this project only',
   'POST projects/[projectId]/datasets/export body.selectedIds':
     'checked by the handler with assertInProject, at the start of an export only',
   'GET projects/[projectId]/files query.getAllIds': 'a flag',
