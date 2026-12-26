@@ -30,6 +30,7 @@ export default function QuestionEditDialog({
 }) {
   const [chunks, setChunks] = useState([]);
   const [images, setImages] = useState([]);
+  const [saving, setSaving] = useState(false);
   const { t } = useTranslation();
 
   // 获取文本块的标题
@@ -95,9 +96,11 @@ export default function QuestionEditDialog({
     }
   }, [initialData]);
 
-  const handleSubmit = () => {
-    onSubmit(formData);
-    onClose();
+  // onSubmit closes the dialog once it is saved, so that nothing typed is lost when that fails
+  const handleSubmit = async () => {
+    setSaving(true);
+    await onSubmit(formData);
+    setSaving(false);
   };
 
   const flattenTags = (tags = [], prefix = '') => {
@@ -210,7 +213,9 @@ export default function QuestionEditDialog({
         <Button
           onClick={handleSubmit}
           variant="contained"
-          disabled={!formData.question || (formData.sourceType === 'text' ? !formData.chunkId : !formData.imageId)}
+          disabled={
+            saving || !formData.question || (formData.sourceType === 'text' ? !formData.chunkId : !formData.imageId)
+          }
         >
           {mode === 'create' ? t('common.create') : t('common.save')}
         </Button>

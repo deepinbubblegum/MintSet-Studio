@@ -3,6 +3,9 @@ import { createDataset } from '@/lib/db/datasets';
 import { nanoid } from 'nanoid';
 import { withAuth } from '@/lib/auth/guard';
 
+/** A number or a yes/no is a text too, but a list or an object is not */
+const textOf = value => (['string', 'number', 'boolean'].includes(typeof value) ? String(value).trim() : '');
+
 export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
@@ -13,6 +16,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     }
 
     const results = [];
+    // The rows that were not imported: skipped ones without a message, failed ones with it
     const errors = [];
     let successCount = 0;
     let skippedCount = 0;
@@ -22,12 +26,12 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
         const dataset = datasets[i];
 
         // 安全获取与清洗字段
-        const q = typeof dataset?.question === 'string' ? dataset.question.trim() : '';
-        const a = typeof dataset?.answer === 'string' ? dataset.answer.trim() : '';
+        const q = textOf(dataset?.question);
+        const a = textOf(dataset?.answer);
 
         // 验证必填字段：缺失则跳过
         if (!q || !a) {
-          errors.push(`第 ${i + 1} 条记录缺少必填字段(question/answer)，已跳过`);
+          errors.push({ row: i + 1 });
           skippedCount++;
           continue;
         }
@@ -37,7 +41,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
         const chunkContent = dataset?.chunkContent || 'Imported from external source';
         const model = dataset?.model || 'imported';
         const questionLabel = dataset?.questionLabel || '';
-        const cot = typeof dataset?.cot === 'string' ? dataset.cot : '';
+        const cot = textOf(dataset?.cot);
         const confirmed = typeof dataset?.confirmed === 'boolean' ? dataset.confirmed : false;
         const score = typeof dataset?.score === 'number' ? dataset.score : 0;
         // tags: 支持数组/字符串/对象
@@ -98,14 +102,14 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
         results.push(newDataset);
         successCount++;
       } catch (error) {
-        errors.push(`第 ${i + 1} 条记录: ${error.message}`);
+        errors.push({ row: i + 1, message: error.message });
       }
     }
 
     return NextResponse.json({
       success: successCount,
       total: datasets.length,
-      failed: errors.length,
+      failed: errors.length - skippedCount,
       skipped: skippedCount,
       errors,
       sourceInfo

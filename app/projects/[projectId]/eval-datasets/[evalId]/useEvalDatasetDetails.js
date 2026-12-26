@@ -13,9 +13,6 @@ export default function useEvalDatasetDetails(projectId, evalId) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // 编辑状态
-  const [editingField, setEditingField] = useState(null); // 'question', 'options', 'correctAnswer', 'note', 'tags'
-  const [fieldValue, setFieldValue] = useState('');
   // 获取详情
   const fetchData = useCallback(async () => {
     try {
@@ -61,21 +58,7 @@ export default function useEvalDatasetDetails(projectId, evalId) {
     }
   };
 
-  // 开始编辑
-  const handleStartEdit = (field, value) => {
-    setEditingField(field);
-    // 对于 options，如果是数组则转为 JSON 字符串编辑，或者在组件层面处理
-    // 这里假设 value 已经是适合编辑的格式
-    setFieldValue(value);
-  };
-
-  // 取消编辑
-  const handleCancelEdit = () => {
-    setEditingField(null);
-    setFieldValue('');
-  };
-
-  // 保存编辑
+  /** Whether it was saved */
   const handleSave = async (field, value) => {
     try {
       const response = await fetch(`/api/projects/${projectId}/eval-datasets/${evalId}`, {
@@ -84,14 +67,15 @@ export default function useEvalDatasetDetails(projectId, evalId) {
         body: JSON.stringify({ [field]: value })
       });
 
-      if (!response.ok) throw new Error(t('datasets.saveFailed'));
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.error || t('datasets.saveFailed'));
 
       const updated = await response.json();
       setData(prev => ({ ...prev, ...updated })); // 更新本地数据
-      setEditingField(null);
       toast.success(t('datasets.saveSuccess'));
+      return true;
     } catch (err) {
       toast.error(err.message);
+      return false;
     }
   };
 
@@ -139,12 +123,7 @@ export default function useEvalDatasetDetails(projectId, evalId) {
     data,
     loading,
     error,
-    editingField,
-    fieldValue,
-    setFieldValue,
     handleNavigate,
-    handleStartEdit,
-    handleCancelEdit,
     handleSave,
     handleDelete
   };

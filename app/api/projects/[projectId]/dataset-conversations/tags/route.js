@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAllDatasetConversations } from '@/lib/db/dataset-conversations';
+import { readConversationTags } from '@/lib/util/conversation-tags';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -17,14 +18,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
     const conversations = await getAllDatasetConversations(projectId);
 
     // 提取所有标签
-    const allTags = new Set();
-
-    conversations.forEach(conversation => {
-      if (conversation.tags && typeof conversation.tags === 'string') {
-        const tags = conversation.tags.split(/\s+/).filter(tag => tag.trim().length > 0);
-        tags.forEach(tag => allTags.add(tag.trim()));
-      }
-    });
+    const allTags = new Set(conversations.flatMap(({ tags }) => readConversationTags(tags)));
 
     return NextResponse.json({
       success: true,

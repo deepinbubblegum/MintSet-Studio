@@ -18,7 +18,7 @@ import { getLanguageFromPromptKey, shouldShowPrompt } from './promptUtils';
 export default function PromptSettings() {
   const { projectId } = useParams();
   const { i18n, t } = useTranslation();
-  const { showSuccess, showErrorMessage, SnackbarComponent } = useSnackbar();
+  const { showSuccess, showError, SnackbarComponent } = useSnackbar();
 
   // 基础状态
   const [currentLanguage, setCurrentLanguage] = useState(i18n.language);
@@ -93,11 +93,11 @@ export default function PromptSettings() {
         setTemplates(data.templates);
         setCustomPrompts(data.customPrompts);
       } else {
-        showErrorMessage(data.message || t('settings.loadPromptsFailed'));
+        showError(data.message || t('settings.loadPromptsFailed'));
       }
     } catch (error) {
       console.error('加载提示词数据出错:', error);
-      showErrorMessage(t('settings.loadPromptsFailed'));
+      showError(t('settings.loadPromptsFailed'));
     } finally {
       setLoading(false);
     }
@@ -112,7 +112,7 @@ export default function PromptSettings() {
       setPromptContent(content);
     } catch (error) {
       console.error('加载提示词内容出错:', error);
-      showErrorMessage(t('settings.loadPromptsFailed'));
+      showError(t('settings.loadPromptsFailed'));
     } finally {
       setLoading(false);
     }
@@ -185,11 +185,11 @@ export default function PromptSettings() {
         await loadPromptData();
         await loadPromptContent(true); // 强制刷新
       } else {
-        showErrorMessage(data.message || t('settings.prompts.restoreFailed'));
+        showError(data.message || t('settings.prompts.restoreFailed'));
       }
     } catch (error) {
       console.error(t('settings.prompts.deleteError'), error);
-      showErrorMessage(t('settings.prompts.restoreFailed'));
+      showError(t('settings.prompts.restoreFailed'));
     } finally {
       setLoading(false);
     }
@@ -215,11 +215,11 @@ export default function PromptSettings() {
         await loadPromptData();
         await loadPromptContent(true); // 强制刷新
       } else {
-        showErrorMessage(data.message || t('settings.prompts.saveFailed'));
+        showError(data.message || t('settings.prompts.saveFailed'));
       }
     } catch (error) {
       console.error(t('settings.prompts.saveError'), error);
-      showErrorMessage(t('settings.prompts.saveFailed'));
+      showError(t('settings.prompts.saveFailed'));
     } finally {
       setLoading(false);
     }

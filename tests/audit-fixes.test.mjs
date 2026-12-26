@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, test } from 'node:test';
 import * as XLSX from 'xlsx';
-import { startAi } from './e2e/harness.mjs';
+import { makePdf, startAi } from './e2e/harness.mjs';
 
 // A throwaway database and folder, never the real ones in prisma/ and local-db/
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-fixes-'));
@@ -1207,4 +1207,154 @@ test('a conversation in which the AI did not answer with text is not saved', asy
   ai.reply = () => '{"content":{"text":"hi"},"question":["a"]}';
   assert.equal((await runTask('multi-turn-generation')).status, 2);
   assert.equal(await db.datasetConversations.count(), 0);
+});
+
+test('a CSV file keeps commas, line breaks and quotes inside its fields', async () => {
+  const { parseCsv } = await import('@/lib/util/csv');
+  const text = 'question,answer\r\n"Hello, who are you?","I am ""it"",\r\nreally"\r\n\r\na 5" pipe, 0 \r\nalone';
+  assert.deepEqual(parseCsv(text), [
+    { question: 'Hello, who are you?', answer: 'I am "it",\r\nreally' },
+    { question: 'a 5" pipe', answer: '0' },
+    { question: 'alone', answer: '' }
+  ]);
+  assert.deepEqual(parseCsv(''), []);
+});
+
+test('an import takes numbers as texts and counts every row once', async () => {
+  const datasets = [
+    { question: 'q', answer: 0 },
+    { question: 7, answer: false },
+    { question: 'q', answer: ['a'] },
+    { question: ' ', answer: 'a' }
+  ];
+  const { success, failed, skipped, errors } = await call('POST', 'datasets/import', { datasets });
+  assert.deepEqual([success, failed, skipped, errors], [2, 0, 2, [{ row: 3 }, { row: 4 }]]);
+  const rows = await db.datasets.findMany();
+  assert.deepEqual(rows.map(({ question, answer }) => `${question} ${answer}`).sort(), ['7 false', 'q 0']);
+});
+
+test('only a GET is sent again after a lost connection', async t => {
+  const { default: request } = await import('@/lib/util/request');
+  let sent = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    sent++;
+    throw new TypeError('Failed to fetch');
+  });
+  for (const [options, times] of [
+    [undefined, 2],
+    [{ method: 'POST' }, 1],
+    [{ method: 'DELETE' }, 1]
+  ]) {
+    sent = 0;
+    await assert.rejects(request('/x', options));
+    assert.equal(sent, times, options?.method);
+  }
+});
+
+test('the tags of a conversation may have spaces, and older rows stay readable', async () => {
+  const conversation = { projectId, questionId: 'q', question: 'q', chunkId: 'c1', model: 'm', questionLabel: 'l' };
+  const talk = { scenario: 's', roleA: 'a', roleB: 'b', turnCount: 1, maxTurns: 1, rawMessages: '[]' };
+  for (const tags of ['["needs review","5"]', 'old  words', '2024', ''])
+    await db.datasetConversations.create({ data: { ...conversation, ...talk, tags } });
+  const { tags } = await call('GET', 'dataset-conversations/tags');
+  assert.deepEqual(tags, ['2024', '5', 'needs review', 'old', 'words']);
+});
+
+test('a test question cannot be edited into a broken one, but a broken one can be mended', async () => {
+  const question = { projectId, question: 'q', tags: '', note: '' };
+  const choice = { ...question, questionType: 'single_choice', options: '["x","y"]', correctAnswer: 'B' };
+  await db.evalDatasets.create({ data: { ...choice, id: 'good' } });
+  await db.evalDatasets.create({ data: { ...choice, id: 'bad', options: 'x, y', correctAnswer: 'y' } });
+  await db.evalDatasets.create({
+    data: { ...choice, id: 'many', questionType: 'multiple_choice', correctAnswer: '["A","B"]' }
+  });
+  const { PUT } = await import('@/app/api/projects/[projectId]/eval-datasets/[evalId]/route');
+  const edit = async (evalId, body) => {
+    const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+    const request = new Request('http://localhost/x', { method: 'PUT', headers, body: JSON.stringify(body) });
+    return (await PUT(request, { params: { projectId, evalId } })).status;
+  };
+  for (const [id, body] of [
+    ['good', { options: 'x, y' }],
+    ['good', { options: '"xy"' }],
+    ['good', { options: '["x"]' }],
+    ['good', { correctAnswer: 'C' }],
+    ['good', { question: '' }],
+    ['many', { correctAnswer: '["A","C"]' }],
+    ['many', { correctAnswer: '[]' }]
+  ])
+    assert.equal(await edit(id, body), 400, JSON.stringify(body));
+  assert.equal((await db.evalDatasets.findUnique({ where: { id: 'good' } })).options, '["x","y"]');
+  for (const [id, body] of [
+    ['good', { options: '["x","y","z"]' }],
+    ['good', { correctAnswer: 'C' }],
+    ['many', { correctAnswer: '["B"]' }],
+    ['bad', { note: 'n' }],
+    ['bad', { options: '["x","y"]' }],
+    ['bad', { correctAnswer: 'B' }]
+  ])
+    assert.equal(await edit(id, body), 200, JSON.stringify(body));
+});
+
+describe('a picture', () => {
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  const addImage = async () => {
+    fs.mkdirSync(path.join(project, 'images'), { recursive: true });
+    fs.writeFileSync(path.join(project, 'images/a.png'), png);
+    await db.images.create({ data: { id: 'i', projectId, imageName: 'a.png', path: '', size: 1 } });
+  };
+
+  test('gets the good questions of an AI answer that has odd items too', async () => {
+    await addImage();
+    await db.modelConfig.updateMany({ data: { type: 'vision' } });
+    ai.reply = () => '["What is it?",{"question":"x"}," ","What is it?","Why?"]';
+    await call('POST', 'images/questions', { imageName: 'a.png', count: 3, modelConfigId: 'm', language: 'en' });
+    const saved = await db.questions.findMany({ where: { imageId: 'i' } });
+    assert.deepEqual(saved.map(({ question }) => question).sort(), ['What is it?', 'Why?']);
+  });
+
+  test('of a PDF has the name of the PDF, so that the same PDF does not come twice', async () => {
+    const { POST } = await import('@/app/api/projects/[projectId]/images/pdf-convert/route');
+    const convert = async pages => {
+      const body = new FormData();
+      body.append('file', new File([makePdf(pages)], 'คู่มือ v1.2.pdf'));
+      const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+      const response = await POST(new Request('http://localhost/x', { method: 'POST', headers, body }), {
+        params: { projectId }
+      });
+      const { count, skipped } = await response.json();
+      return [response.status, count, skipped];
+    };
+    assert.deepEqual(await convert(2), [200, 2, []]);
+    assert.deepEqual(await convert(2), [200, 2, []]);
+    const names = (await db.images.findMany()).map(({ imageName }) => imageName).sort();
+    assert.deepEqual(names, ['คู่มือ v1.2-0001.png', 'คู่มือ v1.2-0002.png']);
+    assert.ok(!fs.existsSync(path.join(project, 'temp')));
+  });
+
+  test('has answers with one before and one after them, also when they are of the same moment', async () => {
+    await addImage();
+    const answer = { projectId, imageId: 'i', imageName: 'a.png', question: 'q', answer: 'a', model: 'm' };
+    const createAt = new Date();
+    for (const id of ['a', 'b', 'c']) await db.imageDatasets.create({ data: { ...answer, id, createAt } });
+    const neighbour = async (datasetId, direction) =>
+      (
+        await call('GET', 'image-datasets/[datasetId]', undefined, {
+          params: { datasetId },
+          query: `?operateType=${direction}`
+        })
+      )?.id;
+    const { data } = await call('GET', 'image-datasets');
+    assert.deepEqual(
+      data.map(({ id }) => id),
+      ['c', 'b', 'a']
+    );
+    assert.deepEqual(
+      [await neighbour('b', 'next'), await neighbour('b', 'prev'), await neighbour('a', 'next')],
+      ['a', 'c', undefined]
+    );
+  });
 });

@@ -119,32 +119,6 @@ export default function useChunks(projectId, currentFilter = 'all') {
     setChunks(data);
   }, []);
 
-  /**
-   * 添加新的文本块
-   * @param {Array} newChunks - 新的文本块列表
-   */
-  const addChunks = useCallback(newChunks => {
-    setChunks(prev => {
-      const updatedChunks = [...prev];
-      newChunks.forEach(chunk => {
-        if (!updatedChunks.find(c => c.id === chunk.id)) {
-          updatedChunks.push(chunk);
-        }
-      });
-      return updatedChunks;
-    });
-  }, []);
-
-  /**
-   * 设置TOC数据
-   * @param {string} toc - TOC数据
-   */
-  const updateTocData = useCallback(toc => {
-    if (toc) {
-      setTocData(toc);
-    }
-  }, []);
-
   return {
     chunks,
     tocData,
@@ -153,8 +127,6 @@ export default function useChunks(projectId, currentFilter = 'all') {
     handleDeleteChunk,
     handleEditChunk,
     updateChunks,
-    addChunks,
-    updateTocData,
     setLoading
   };
 }

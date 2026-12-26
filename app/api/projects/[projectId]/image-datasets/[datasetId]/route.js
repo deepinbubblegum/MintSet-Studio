@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getImageDatasetById, updateImageDataset, deleteImageDataset } from '@/lib/db/imageDatasets';
+import { db } from '@/lib/db/index';
+import { findNeighbour } from '@/lib/db/neighbour';
 import { projectFile } from '@/lib/util/project-file';
 import { pickFields } from '@/lib/util/pick-fields';
 import fs from 'fs/promises';
@@ -17,6 +19,13 @@ export const GET = withAuth(
 
       if (!dataset || dataset.projectId !== projectId) {
         return NextResponse.json({ error: 'Dataset not found' }, { status: 404 });
+      }
+
+      // The row before or after this one
+      const operateType = new URL(request.url).searchParams.get('operateType');
+      if (operateType) {
+        const neighbour = await findNeighbour(db.imageDatasets, { projectId }, dataset, operateType);
+        return NextResponse.json(neighbour && { id: neighbour.id });
       }
 
       // 读取图片 base64

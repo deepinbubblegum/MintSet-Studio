@@ -1,11 +1,9 @@
 import { NextResponse } from 'next/server';
 import {
   getCustomPrompts,
-  getCustomPrompt,
   saveCustomPrompt,
   deleteCustomPrompt,
   batchSaveCustomPrompts,
-  toggleCustomPrompt,
   getPromptTemplates
 } from '@/lib/db/custom-prompts';
 import { withAuth } from '@/lib/auth/guard';

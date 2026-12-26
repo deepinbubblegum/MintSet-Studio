@@ -14,18 +14,17 @@ import {
   StepLabel,
   Alert
 } from '@mui/material';
+import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import FileUploadStep from './import/FileUploadStep';
-// import DatasetSourceStep from './import/DatasetSourceStep'; // 不再需要
 import FieldMappingStep from './import/FieldMappingStep';
 import ImportProgressStep from './import/ImportProgressStep';
 
 /**
  * 数据集导入对话框
  */
-export default function ImportDatasetDialog({ open, onClose, projectId, onImportSuccess }) {
+export default function ImportDatasetDialog({ open, onClose, projectId, onImported }) {
   const { t } = useTranslation();
-  const [importType, setImportType] = useState('file'); // 只支持文件上传
   const [currentStep, setCurrentStep] = useState(0);
   const [importData, setImportData] = useState({
     rawData: null,
@@ -50,6 +49,8 @@ export default function ImportDatasetDialog({ open, onClose, projectId, onImport
   };
 
   const handleClose = () => {
+    // Rows may have been added, also when some were refused
+    if (currentStep === 2) onImported?.();
     setCurrentStep(0);
     setImportData({
       rawData: null,
@@ -82,9 +83,7 @@ export default function ImportDatasetDialog({ open, onClose, projectId, onImport
 
   const handleImportComplete = () => {
     handleClose();
-    if (onImportSuccess) {
-      onImportSuccess();
-    }
+    toast.success(t('import.importSuccess'));
   };
 
   const renderStepContent = () => {
@@ -156,12 +155,18 @@ export default function ImportDatasetDialog({ open, onClose, projectId, onImport
           </Alert>
         )}
 
+        {currentStep === 1 && importData.sourceInfo?.cutConversations > 0 && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {t('import.turnsCut', { count: importData.sourceInfo.cutConversations })}
+          </Alert>
+        )}
+
         {/* 步骤内容 */}
         <Box sx={{ minHeight: 300 }}>{renderStepContent()}</Box>
       </DialogContent>
 
       <DialogActions>
-        <Button onClick={handleClose}>{t('common.cancel', '取消')}</Button>
+        <Button onClick={handleClose}>{currentStep === 2 ? t('common.close') : t('common.cancel', '取消')}</Button>
         {currentStep > 0 && currentStep < 2 && <Button onClick={handleBack}>{t('common.back', '上一步')}</Button>}
       </DialogActions>
     </Dialog>

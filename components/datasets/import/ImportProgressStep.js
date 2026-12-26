@@ -52,15 +52,15 @@ export default function ImportProgressStep({ projectId, rawData, fieldMapping, s
         const qFields = fieldMapping.question;
         const question = Array.isArray(qFields)
           ? qFields
-              .map(f => item[f] || '')
-              .filter(v => v && String(v).trim())
+              .map(f => item[f] ?? '')
+              .filter(v => String(v).trim())
               .join('\n')
-          : item[qFields] || '';
+          : (item[qFields] ?? '');
 
         const converted = {
           question,
-          answer: item[fieldMapping.answer] || '',
-          cot: fieldMapping.cot ? item[fieldMapping.cot] || '' : '',
+          answer: item[fieldMapping.answer] ?? '',
+          cot: fieldMapping.cot ? (item[fieldMapping.cot] ?? '') : '',
           questionLabel: '', // 默认标签，后续可以通过AI生成
           chunkName: sourceInfo?.datasetName || sourceInfo?.fileName || 'Imported Data',
           chunkContent: `Imported from ${sourceInfo?.type || 'file'}`,
@@ -103,22 +103,22 @@ export default function ImportProgressStep({ projectId, rawData, fieldMapping, s
           });
 
           if (!response.ok) {
-            throw new Error(`批次上传失败: ${response.statusText}`);
+            throw new Error((await response.json().catch(() => null))?.error || response.statusText);
           }
 
           const result = await response.json();
           success += result.success || 0;
-          failed += typeof result.failed === 'number' ? result.failed : result.errors?.length || 0;
+          failed += result.failed || 0;
           skipped += result.skipped || 0;
           processed += batch.length;
 
-          if (result.errors && result.errors.length > 0) {
-            errors.push(...result.errors);
-          }
+          // The server counts from the start of the batch
+          for (const { row, message } of result.errors)
+            errors.push(message ? `#${i + row}: ${message}` : t('import.rowSkipped', { row: i + row }));
         } catch (error) {
           failed += batch.length;
           processed += batch.length;
-          errors.push(`#${Math.floor(i / batchSize) + 1}: ${error.message}`);
+          errors.push(`#${i + 1}-${i + batch.length}: ${error.message}`);
         }
 
         // 更新进度
@@ -145,10 +145,8 @@ export default function ImportProgressStep({ projectId, rawData, fieldMapping, s
       setCurrentStep(t('import.completed', '导入完成'));
       setCompleted(true);
 
-      // 延迟一下再调用完成回调，让用户看到完成状态
-      setTimeout(() => {
-        onComplete();
-      }, 2000);
+      // 延迟一下再调用完成回调，让用户看到完成状态. With errors it stays open, for the user to read them
+      if (errors.length === 0) setTimeout(onComplete, 2000);
     } catch (error) {
       onError(error.message);
       setImportStats(prev => ({
@@ -292,10 +290,10 @@ export default function ImportProgressStep({ projectId, rawData, fieldMapping, s
 
       {/* 完成提示 */}
       {completed && (
-        <Alert severity="success" sx={{ mt: 2 }}>
-          {t('import.importSuccess', '数据集导入完成！成功导入 {{success}} 条记录。', {
-            success: importStats.success
-          })}
+        <Alert severity={importStats.errors.length > 0 ? 'warning' : 'success'} sx={{ mt: 2 }}>
+          {importStats.errors.length > 0
+            ? t('import.importIncomplete', { success: importStats.success, total: importStats.total })
+            : t('import.importSuccess')}
         </Alert>
       )}
     </Box>

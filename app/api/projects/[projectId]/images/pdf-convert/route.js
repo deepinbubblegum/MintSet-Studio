@@ -9,8 +9,7 @@ import { projectFile } from '@/lib/util/project-file';
 
 // PDF 转图片并导入
 export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
-  let tempPdfPath = null;
-  let tempImagesDir = null;
+  let workDir = null;
 
   try {
     const { projectId } = params;
@@ -25,80 +24,31 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       return NextResponse.json({ error: '只支持 PDF 文件' }, { status: 400 });
     }
 
+    // Refuses a name that leads out of the folder
     await projectFile(projectId, 'temp', pdfFile.name);
-    const projectPath = await getProjectPath(projectId);
-    const tempDir = path.join(projectPath, 'temp');
+    const tempDir = path.join(await getProjectPath(projectId), 'temp');
     await fs.mkdir(tempDir, { recursive: true });
+    workDir = await fs.mkdtemp(path.join(tempDir, 'pdf_'));
 
-    // 1. 保存 PDF 到临时目录
-    tempPdfPath = path.join(tempDir, `temp_${Date.now()}_${pdfFile.name}`);
-    const pdfBuffer = Buffer.from(await pdfFile.arrayBuffer());
-    await fs.writeFile(tempPdfPath, pdfBuffer);
-
-    // 2. 创建临时图片目录
-    tempImagesDir = path.join(tempDir, `pdf_images_${Date.now()}`);
-    await fs.mkdir(tempImagesDir, { recursive: true });
-
-    // 3. 调用 pdf2md-js 转换 PDF 为图片
-    console.log('开始转换 PDF 为图片...');
-    const imagePaths = await savePdfAsImages(tempPdfPath, tempImagesDir, 3);
-    console.log('PDF 转换完成，生成图片数量:', imagePaths.length);
-
-    if (!imagePaths || imagePaths.length === 0) {
+    // The pictures are named after the PDF, so its name stays as it is: the same PDF again gives the same pictures
+    const pdfPath = path.join(workDir, pdfFile.name);
+    await fs.writeFile(pdfPath, Buffer.from(await pdfFile.arrayBuffer()));
+    const imagePaths = await savePdfAsImages(pdfPath, workDir, 3);
+    if (imagePaths.length === 0) {
       throw new Error('PDF 转换失败，未生成图片');
     }
 
-    // 4. 直接调用服务层导入图片
-    const importResult = await importImagesFromDirectories(projectId, [tempImagesDir]);
-
-    // 5. 清理临时文件
-    try {
-      if (tempPdfPath) {
-        await fs.unlink(tempPdfPath);
-      }
-      if (tempImagesDir) {
-        const tempImages = await fs.readdir(tempImagesDir);
-        for (const img of tempImages) {
-          await fs.unlink(path.join(tempImagesDir, img));
-        }
-        await fs.rmdir(tempImagesDir);
-      }
-      const tempDirContents = await fs.readdir(tempDir);
-      if (tempDirContents.length === 0) {
-        await fs.rmdir(tempDir);
-      }
-    } catch (cleanupErr) {
-      console.warn('清理临时文件失败:', cleanupErr);
-    }
-
-    return NextResponse.json({
-      success: true,
-      count: importResult.count,
-      images: importResult.images,
-      pdfName: pdfFile.name
-    });
+    const { count, images, skipped } = await importImagesFromDirectories(projectId, [workDir]);
+    return NextResponse.json({ success: true, count, images, skipped, pdfName: pdfFile.name });
   } catch (error) {
     console.error('Failed to convert PDF:', error);
-
-    // 清理临时文件
-    try {
-      if (tempPdfPath) {
-        await fs.unlink(tempPdfPath).catch(() => {});
-      }
-      if (tempImagesDir) {
-        const tempImages = await fs.readdir(tempImagesDir).catch(() => []);
-        for (const img of tempImages) {
-          await fs.unlink(path.join(tempImagesDir, img)).catch(() => {});
-        }
-        await fs.rmdir(tempImagesDir).catch(() => {});
-      }
-      // Only goes when it is empty
-      if (tempPdfPath) await fs.rmdir(path.dirname(tempPdfPath)).catch(() => {});
-    } catch (cleanupErr) {
-      console.warn('清理临时文件失败:', cleanupErr);
-    }
-
     if (error instanceof HttpError) throw error;
     return NextResponse.json({ error: error.message || 'Failed to convert PDF' }, { status: 500 });
+  } finally {
+    if (workDir) {
+      await fs.rm(workDir, { recursive: true, force: true }).catch(err => console.warn('清理临时文件失败:', err));
+      // Only goes when it is empty
+      await fs.rmdir(path.dirname(workDir)).catch(() => {});
+    }
   }
 });

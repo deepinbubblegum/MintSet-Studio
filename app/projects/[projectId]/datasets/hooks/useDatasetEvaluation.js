@@ -132,23 +132,6 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete, onGone) => {
     }
   };
 
-  /**
-   * 检查指定数据集是否正在评估中
-   * @param {string} datasetId - 数据集ID
-   * @returns {boolean} 是否正在评估中
-   */
-  const isEvaluating = datasetId => {
-    return evaluatingIds.includes(datasetId);
-  };
-
-  /**
-   * 获取当前正在评估的数据集数量
-   * @returns {number} 正在评估的数据集数量
-   */
-  const getEvaluatingCount = () => {
-    return evaluatingIds.length;
-  };
-
   return {
     // 状态
     evaluatingIds,
@@ -156,14 +139,7 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete, onGone) => {
 
     // 方法
     handleEvaluateDataset,
-    handleBatchEvaluate,
-
-    // 工具方法
-    isEvaluating,
-    getEvaluatingCount,
-
-    // 模型信息（便于组件使用）
-    model
+    handleBatchEvaluate
   };
 };
 

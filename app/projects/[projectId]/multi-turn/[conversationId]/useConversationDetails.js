@@ -20,13 +20,7 @@ export default function useConversationDetails(projectId, conversationId) {
   // 编辑状态
   const [editMode, setEditMode] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [editData, setEditData] = useState({
-    score: 0,
-    tags: '',
-    note: '',
-    confirmed: false,
-    messages: []
-  });
+  const [editedMessages, setEditedMessages] = useState([]);
 
   // 对话框状态
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -59,14 +53,7 @@ export default function useConversationDetails(projectId, conversationId) {
         setMessages([]);
       }
 
-      // 设置编辑数据
-      setEditData({
-        score: data.score || 0,
-        tags: data.tags || '',
-        note: data.note || '',
-        confirmed: data.confirmed || false,
-        messages: parsedMessages
-      });
+      setEditedMessages(parsedMessages);
     } catch (error) {
       console.error('获取对话详情失败:', error);
       toast.error(error.message || t('datasets.fetchDataFailed'));
@@ -84,13 +71,8 @@ export default function useConversationDetails(projectId, conversationId) {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          score: editData.score,
-          tags: editData.tags,
-          note: editData.note,
-          confirmed: editData.confirmed,
-          messages: editData.messages
-        })
+        // The score, tags and note are saved by their own section
+        body: JSON.stringify({ messages: editedMessages })
       });
 
       if (!response.ok) {
@@ -98,8 +80,8 @@ export default function useConversationDetails(projectId, conversationId) {
       }
 
       // 更新本地状态
-      setConversation({ ...conversation, ...editData });
-      setMessages(editData.messages);
+      setConversation((await response.json()).data);
+      setMessages(editedMessages);
       setEditMode(false);
       toast.success(t('datasets.saveSuccess'));
     } catch (error) {
@@ -118,13 +100,7 @@ export default function useConversationDetails(projectId, conversationId) {
   // 取消编辑
   const handleCancel = () => {
     // 恢复到原始数据
-    setEditData({
-      score: conversation.score || 0,
-      tags: conversation.tags || '',
-      note: conversation.note || '',
-      confirmed: conversation.confirmed || false,
-      messages: messages
-    });
+    setEditedMessages(messages);
     setEditMode(false);
   };
 
@@ -149,9 +125,7 @@ export default function useConversationDetails(projectId, conversationId) {
 
   // 更新消息内容
   const updateMessageContent = (index, newContent) => {
-    const updatedMessages = [...editData.messages];
-    updatedMessages[index] = { ...updatedMessages[index], content: newContent };
-    setEditData({ ...editData, messages: updatedMessages });
+    setEditedMessages(prev => prev.map((message, i) => (i === index ? { ...message, content: newContent } : message)));
   };
 
   // 翻页导航
@@ -186,14 +160,14 @@ export default function useConversationDetails(projectId, conversationId) {
   return {
     // 数据状态
     conversation,
+    setConversation,
     messages,
     loading,
 
     // 编辑状态
     editMode,
     saving,
-    editData,
-    setEditData,
+    editedMessages,
 
     // 对话框状态
     deleteDialogOpen,
@@ -205,7 +179,6 @@ export default function useConversationDetails(projectId, conversationId) {
     handleCancel,
     handleDelete,
     handleNavigate,
-    updateMessageContent,
-    fetchConversation
+    updateMessageContent
   };
 }

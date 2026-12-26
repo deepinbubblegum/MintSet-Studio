@@ -30,12 +30,12 @@ export default function ConversationDetailPage() {
   // 使用自定义Hook管理状态和逻辑
   const {
     conversation,
+    setConversation,
     messages,
     loading,
     editMode,
     saving,
-    editData,
-    setEditData,
+    editedMessages,
     deleteDialogOpen,
     setDeleteDialogOpen,
     handleEdit,
@@ -89,7 +89,7 @@ export default function ConversationDetailPage() {
           <Paper sx={{ p: 3 }}>
             {/* 对话内容 */}
             <ConversationContent
-              messages={editMode ? editData.messages : messages}
+              messages={editMode ? editedMessages : messages}
               editMode={editMode}
               onMessageChange={updateMessageContent}
               conversation={conversation}
@@ -111,14 +111,7 @@ export default function ConversationDetailPage() {
           <ConversationMetadata conversation={conversation} />
 
           {/* 评分、标签、备注区域 */}
-          <ConversationRatingSection
-            conversation={conversation}
-            projectId={projectId}
-            onUpdate={() => {
-              // 更新成功后刷新数据，保持页面状态同步
-              // 这里可以调用 useConversationDetails 的刷新逻辑
-            }}
-          />
+          <ConversationRatingSection conversation={conversation} projectId={projectId} onUpdate={setConversation} />
         </Box>
       </Box>
 

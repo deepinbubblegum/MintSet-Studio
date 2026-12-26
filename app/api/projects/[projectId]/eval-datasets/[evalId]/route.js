@@ -4,6 +4,7 @@ import { db } from '@/lib/db/index';
 import { findNeighbour } from '@/lib/db/neighbour';
 import { withAuth } from '@/lib/auth/guard';
 import { pickFields } from '@/lib/util/pick-fields';
+import { checkEvalQuestion } from '@/lib/util/eval-question';
 
 /**
  * Get evaluation dataset details by ID
@@ -51,6 +52,14 @@ export const PUT = withAuth(
 
       // Only allow specific fields
       const updateData = pickFields(data, ['question', 'options', 'correctAnswer', 'tags', 'note']);
+
+      // Only what this change breaks: a question that is wrong already has to be mended one field at a time
+      const current = await getEvalQuestionById(evalId);
+      const known = checkEvalQuestion(current, current.questionType);
+      const errors = checkEvalQuestion({ ...current, ...updateData }, current.questionType).filter(
+        error => !known.includes(error)
+      );
+      if (errors.length > 0) return NextResponse.json({ error: errors.join('; ') }, { status: 400 });
 
       const updated = await updateEvalQuestion(evalId, updateData);
 

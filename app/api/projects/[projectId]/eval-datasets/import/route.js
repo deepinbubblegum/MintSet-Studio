@@ -4,147 +4,7 @@ import { nanoid } from 'nanoid';
 import * as XLSX from 'xlsx';
 import { jsonrepair } from 'jsonrepair';
 import { withAuth } from '@/lib/auth/guard';
-
-/**
- * Validate true/false item schema
- */
-function validateTrueFalse(item, index) {
-  const errors = [];
-  if (!item.question || typeof item.question !== 'string') {
-    errors.push(`Item ${index + 1}: missing or invalid "question"`);
-  }
-  if (!item.correctAnswer || (item.correctAnswer !== '✅' && item.correctAnswer !== '❌')) {
-    errors.push(`Item ${index + 1}: "correctAnswer" must be "✅" or "❌"`);
-  }
-  return errors;
-}
-
-/** Whether a letter names one of the options: with two of them, only A and B do */
-const isOptionLetter = (letter, options) =>
-  /^[A-Z]$/.test(letter) && letter.charCodeAt(0) - 65 < (options?.length ?? 0);
-
-/**
- * Validate single-choice item schema
- */
-function validateSingleChoice(item, index) {
-  const errors = [];
-  if (!item.question || typeof item.question !== 'string') {
-    errors.push(`Item ${index + 1}: missing or invalid "question"`);
-  }
-
-  // Normalize options
-  let options = item.options;
-  if (typeof options === 'string') {
-    try {
-      options = JSON.parse(options);
-    } catch (e) {
-      errors.push(`Item ${index + 1}: invalid "options" format; unable to parse`);
-      return errors;
-    }
-  }
-
-  if (!options || !Array.isArray(options) || options.length < 2) {
-    errors.push(`Item ${index + 1}: "options" must be an array with at least 2 items`);
-  }
-  if (!isOptionLetter(item.correctAnswer, options)) {
-    errors.push(`Item ${index + 1}: "correctAnswer" must be the uppercase letter of one of the options`);
-  }
-  return errors;
-}
-
-/**
- * Validate multiple-choice item schema
- */
-function validateMultipleChoice(item, index) {
-  const errors = [];
-  if (!item.question || typeof item.question !== 'string') {
-    errors.push(`Item ${index + 1}: missing or invalid "question"`);
-  }
-
-  // Normalize options
-  let options = item.options;
-  if (typeof options === 'string') {
-    try {
-      options = JSON.parse(options);
-    } catch (e) {
-      errors.push(`Item ${index + 1}: invalid "options" format; unable to parse`);
-      return errors;
-    }
-  }
-
-  if (!options || !Array.isArray(options) || options.length < 2) {
-    errors.push(`Item ${index + 1}: "options" must be an array with at least 2 items`);
-  }
-
-  // Normalize correctAnswer
-  let correctAnswer = item.correctAnswer;
-  if (typeof correctAnswer === 'string') {
-    try {
-      correctAnswer = JSON.parse(correctAnswer);
-    } catch (e) {
-      errors.push(`Item ${index + 1}: invalid "correctAnswer" format; unable to parse`);
-      return errors;
-    }
-  }
-
-  if (!correctAnswer || !Array.isArray(correctAnswer) || correctAnswer.length < 1) {
-    errors.push(`Item ${index + 1}: "correctAnswer" must be an array with at least 1 item`);
-  }
-  // Validate each answer token
-  if (Array.isArray(correctAnswer)) {
-    for (const ans of correctAnswer) {
-      if (!isOptionLetter(ans, options)) {
-        errors.push(`Item ${index + 1}: "${ans}" is not a valid option letter in "correctAnswer"`);
-      }
-    }
-  }
-  return errors;
-}
-
-/**
- * Validate QA item schema (short_answer and open_ended)
- */
-function validateQA(item, index) {
-  const errors = [];
-  if (!item.question || typeof item.question !== 'string') {
-    errors.push(`Item ${index + 1}: missing or invalid "question"`);
-  }
-  if (!item.correctAnswer || typeof item.correctAnswer !== 'string') {
-    errors.push(`Item ${index + 1}: missing or invalid "correctAnswer"`);
-  }
-  return errors;
-}
-
-/**
- * Validate data by question type
- */
-function validateData(data, questionType) {
-  const allErrors = [];
-
-  for (let i = 0; i < data.length; i++) {
-    let errors = [];
-    switch (questionType) {
-      case 'true_false':
-        errors = validateTrueFalse(data[i], i);
-        break;
-      case 'single_choice':
-        errors = validateSingleChoice(data[i], i);
-        break;
-      case 'multiple_choice':
-        errors = validateMultipleChoice(data[i], i);
-        break;
-      case 'short_answer':
-      case 'open_ended':
-        errors = validateQA(data[i], i);
-        break;
-      default:
-        errors = [`Unsupported question type: ${questionType}`];
-    }
-    allErrors.push(...errors);
-  }
-
-  return allErrors;
-}
+import { checkEvalQuestion } from '@/lib/util/eval-question';
 
 /** The list in a cell such as ["a","b"] or ['a','b'], or undefined when it does not start like one */
 function readList(text) {
@@ -273,7 +133,9 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     }
 
     // Validate data
-    const errors = validateData(data, questionType);
+    const errors = data.flatMap((item, i) =>
+      checkEvalQuestion(item, questionType).map(error => `Item ${i + 1}: ${error}`)
+    );
     if (errors.length > 0) {
       return NextResponse.json(
         {

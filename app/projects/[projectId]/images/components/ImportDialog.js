@@ -117,6 +117,7 @@ export default function ImportDialog({ open, projectId, onClose, onSuccess }) {
           name: response.data.pdfName
         })
       );
+      warnAboutSkipped(response.data);
       setSelectedPdf(null);
       onSuccess?.();
     } catch (error) {

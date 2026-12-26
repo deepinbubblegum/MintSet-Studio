@@ -71,21 +71,6 @@ export function useQuestionsFilter(projectId) {
     setSearchMatchMode(event.target.value);
   };
 
-  // 清空选择
-  const clearSelection = () => {
-    setSelectedQuestions([]);
-  };
-
-  // 重置所有过滤条件
-  const resetFilters = () => {
-    setSearchTerm('');
-    setSearchMatchMode('match');
-    setAnswerFilter('all');
-    setChunkNameFilter('');
-    setSourceTypeFilter('all');
-    setSelectedQuestions([]);
-  };
-
   return {
     // 状态
     answerFilter,
@@ -98,11 +83,6 @@ export function useQuestionsFilter(projectId) {
     selectedQuestions,
 
     // 方法
-    setAnswerFilter,
-    setSearchTerm,
-    setSearchMatchMode,
-    setChunkNameFilter,
-    setSourceTypeFilter,
     setSelectedQuestions,
     handleSelectQuestion,
     handleSelectAll,
@@ -110,8 +90,6 @@ export function useQuestionsFilter(projectId) {
     handleFilterChange,
     handleChunkNameFilterChange,
     handleSourceTypeFilterChange,
-    handleSearchMatchModeChange,
-    clearSelection,
-    resetFilters
+    handleSearchMatchModeChange
   };
 }

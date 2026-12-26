@@ -105,13 +105,6 @@ export default function DatasetsPage() {
     setImportDialog({ open: false });
   };
 
-  // 7. 导入成功后的处理函数
-  const handleImportSuccess = () => {
-    // 刷新数据集列表
-    getDatasetsList();
-    toast.success(t('import.importSuccess', '数据集导入成功'));
-  };
-
   /** The filters of the page, for the list and for selecting everything in it */
   const filterQuery = () => {
     let url = '';
@@ -576,7 +569,7 @@ export default function DatasetsPage() {
       <ImportDatasetDialog
         open={importDialog.open}
         onClose={handleCloseImportDialog}
-        onImportSuccess={handleImportSuccess}
+        onImported={getDatasetsList}
         projectId={projectId}
       />
 

@@ -14,7 +14,6 @@ export default function useImageDatasetDetails(projectId, datasetId) {
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [unconfirming, setUnconfirming] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [datasetsAllCount, setDatasetsAllCount] = useState(0);
   const [datasetsConfirmCount, setDatasetsConfirmCount] = useState(0);
 
@@ -54,72 +53,44 @@ export default function useImageDatasetDetails(projectId, datasetId) {
     }
   }, [projectId, datasetId, fetchDatasetDetail, fetchDatasetsList]);
 
-  // 更新数据集
+  // 更新数据集. Throws when it fails, so that nobody goes on as if it had worked
   const updateDataset = useCallback(
     async updates => {
       try {
-        setSaving(true);
-        await axios.put(`/api/projects/${projectId}/image-datasets/${datasetId}`, updates);
+        const { data } = await axios.put(`/api/projects/${projectId}/image-datasets/${datasetId}`, updates);
         toast.success(t('imageDatasets.updateSuccess', '更新成功'));
-        // 刷新数据
-        await fetchDatasetDetail();
-        await fetchDatasetsList();
+        // Not loaded again: that would close the answer that somebody is typing
+        setCurrentDataset(prev => ({ ...prev, ...data }));
       } catch (error) {
         console.error('Failed to update dataset:', error);
         toast.error(t('imageDatasets.updateFailed', '更新失败'));
-      } finally {
-        setSaving(false);
+        throw error;
       }
+      await fetchDatasetsList();
     },
-    [projectId, datasetId, t, fetchDatasetDetail, fetchDatasetsList]
+    [projectId, datasetId, t, fetchDatasetsList]
+  );
+
+  /** The id of the answer before ("prev") or after ("next") this one, or undefined at the end of the list */
+  const findNeighbourId = useCallback(
+    async direction =>
+      (await axios.get(`/api/projects/${projectId}/image-datasets/${datasetId}?operateType=${direction}`)).data?.id,
+    [projectId, datasetId]
   );
 
   // 翻页导航
   const handleNavigate = useCallback(
-    async (direction, skipCurrentId = null) => {
+    async direction => {
       try {
-        // Fetch only IDs (no image data) to avoid loading large base64 images for navigation
-        const response = await axios.get(
-          `/api/projects/${projectId}/image-datasets?page=1&pageSize=10000&idsOnly=true`
-        );
-        const datasets = response.data.data || [];
-
-        if (datasets.length === 0) {
-          router.push(`/projects/${projectId}/image-datasets`);
-          return;
-        }
-
-        // 确定当前索引
-        let currentIndex = -1;
-        const searchId = skipCurrentId || datasetId;
-        const currentDatasetId = String(searchId);
-
-        // 查找当前数据集的索引
-        currentIndex = datasets.findIndex(d => String(d.id) === currentDatasetId);
-
-        // 如果找不到（删除场景或其他原因），从第一个开始
-        if (currentIndex === -1) {
-          currentIndex = 0;
-        }
-
-        // 计算下一个索引
-        let nextIndex;
-        if (direction === 'prev') {
-          nextIndex = currentIndex > 0 ? currentIndex - 1 : datasets.length - 1;
-        } else {
-          nextIndex = currentIndex < datasets.length - 1 ? currentIndex + 1 : 0;
-        }
-
-        const nextDataset = datasets[nextIndex];
-        if (nextDataset) {
-          router.push(`/projects/${projectId}/image-datasets/${nextDataset.id}`);
-        }
+        const id = await findNeighbourId(direction);
+        if (id) router.push(`/projects/${projectId}/image-datasets/${id}`);
+        else toast.warning(t(direction === 'next' ? 'common.lastItem' : 'common.firstItem'));
       } catch (error) {
         console.error('Failed to navigate:', error);
         toast.error(t('common.navigationFailed', '导航失败'));
       }
     },
-    [projectId, datasetId, router, t]
+    [projectId, findNeighbourId, router, t]
   );
 
   // 确认保留
@@ -129,6 +100,8 @@ export default function useImageDatasetDetails(projectId, datasetId) {
       await updateDataset({ confirmed: true });
       // 确认后导航到下一条
       await handleNavigate('next');
+    } catch {
+      // updateDataset has said so
     } finally {
       setConfirming(false);
     }
@@ -139,6 +112,8 @@ export default function useImageDatasetDetails(projectId, datasetId) {
     setUnconfirming(true);
     try {
       await updateDataset({ confirmed: false });
+    } catch {
+      // updateDataset has said so
     } finally {
       setUnconfirming(false);
     }
@@ -148,21 +123,21 @@ export default function useImageDatasetDetails(projectId, datasetId) {
   const handleDelete = useCallback(async () => {
     if (confirm(t('imageDatasets.deleteConfirm', '确定要删除这个数据集吗？'))) {
       try {
+        // Asked first, as a deleted row has no neighbours
+        const nextId = (await findNeighbourId('next')) ?? (await findNeighbourId('prev'));
         await axios.delete(`/api/projects/${projectId}/image-datasets/${datasetId}`);
         toast.success(t('imageDatasets.deleteSuccess', '删除成功'));
-        // 导航到下一条，传递 datasetId 以便 handleNavigate 知道是删除场景
-        await handleNavigate('next', datasetId);
+        router.replace(`/projects/${projectId}/image-datasets${nextId ? `/${nextId}` : ''}`);
       } catch (error) {
         console.error('Failed to delete dataset:', error);
         toast.error(t('imageDatasets.deleteFailed', '删除失败'));
       }
     }
-  }, [projectId, datasetId, handleNavigate, t]);
+  }, [projectId, datasetId, findNeighbourId, router, t]);
 
   return {
     currentDataset,
     loading,
-    saving,
     confirming,
     unconfirming,
     datasetsAllCount,

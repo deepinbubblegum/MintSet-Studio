@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import request from '@/lib/util/request';
 
 export function useQuestionEdit(projectId, onSuccess) {
@@ -69,6 +70,7 @@ export function useQuestionEdit(projectId, onSuccess) {
       handleCloseDialog();
     } catch (error) {
       console.error('操作失败:', error);
+      toast.error(error.message);
     }
   };
 

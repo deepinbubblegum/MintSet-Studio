@@ -12,7 +12,7 @@ export default function EvalEditableField({
   label,
   value,
   multiline = true,
-  onSave,
+  onSave, // Gives whether it was saved
   placeholder,
   renderPreview, // Optional custom preview renderer
   renderEditor // Optional custom editor renderer (currentValue, onChange) => ReactNode
@@ -33,10 +33,8 @@ export default function EvalEditableField({
   };
 
   const handleSave = async () => {
-    if (onSave) {
-      await onSave(editValue);
-    }
-    setEditing(false);
+    // Stays open when it was not saved, so that the text is not lost
+    if (await onSave(editValue)) setEditing(false);
   };
 
   return (

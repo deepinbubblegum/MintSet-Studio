@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import StarRating from '@/components/datasets/StarRating';
 import TagSelector from '@/components/datasets/TagSelector';
 import NoteInput from '@/components/datasets/NoteInput';
+import { readConversationTags } from '@/lib/util/conversation-tags';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -16,21 +17,9 @@ export default function ConversationRatingSection({ conversation, projectId, onU
   const [availableTags, setAvailableTags] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // 解析对话中的标签
-  const parseConversationTags = tagsString => {
-    try {
-      if (typeof tagsString === 'string' && tagsString.trim()) {
-        return tagsString.split(/\s+/).filter(tag => tag.length > 0);
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  };
-
   // 本地状态管理
   const [localScore, setLocalScore] = useState(conversation.score || 0);
-  const [localTags, setLocalTags] = useState(() => parseConversationTags(conversation.tags));
+  const [localTags, setLocalTags] = useState(() => readConversationTags(conversation.tags));
   const [localNote, setLocalNote] = useState(conversation.note || '');
 
   // 获取项目中已使用的标签
@@ -55,7 +44,7 @@ export default function ConversationRatingSection({ conversation, projectId, onU
   // 同步props中的conversation到本地状态
   useEffect(() => {
     setLocalScore(conversation.score || 0);
-    setLocalTags(parseConversationTags(conversation.tags));
+    setLocalTags(readConversationTags(conversation.tags));
     setLocalNote(conversation.note || '');
   }, [conversation]);
 
@@ -108,7 +97,7 @@ export default function ConversationRatingSection({ conversation, projectId, onU
         setLocalScore(conversation.score || 0);
       }
       if (updates.tagsArray !== undefined) {
-        setLocalTags(parseConversationTags(conversation.tags));
+        setLocalTags(readConversationTags(conversation.tags));
       }
       if (updates.note !== undefined) {
         setLocalNote(conversation.note || '');
@@ -125,8 +114,7 @@ export default function ConversationRatingSection({ conversation, projectId, onU
 
   // 处理标签变更
   const handleTagsChange = newTags => {
-    const tagsString = Array.isArray(newTags) ? newTags.join(' ') : '';
-    updateMetadata({ tags: tagsString, tagsArray: newTags });
+    updateMetadata({ tags: JSON.stringify(newTags), tagsArray: newTags });
   };
 
   // 处理备注变更

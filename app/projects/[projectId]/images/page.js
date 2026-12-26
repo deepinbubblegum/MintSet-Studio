@@ -99,6 +99,9 @@ export default function ImagesPage() {
       if (hasDatasets !== 'all') params.append('hasDatasets', hasDatasets);
 
       const response = await axios.get(`/api/projects/${projectId}/images?${params.toString()}`);
+      // A search or a delete can leave fewer pages than the one shown
+      const lastPage = Math.max(1, Math.ceil(response.data.total / pageSize));
+      if (page > lastPage) return setPage(lastPage);
       setImages(response.data.data);
       setTotal(response.data.total);
     } catch (error) {

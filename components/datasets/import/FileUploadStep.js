@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Typography,
@@ -15,7 +15,7 @@ import {
 } from '@mui/material';
 import { CloudUpload as UploadIcon, Description as FileIcon, CheckCircle as CheckIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
-// import { useDropzone } from 'react-dropzone';
+import { parseCsv } from '@/lib/util/csv';
 
 /**
  * 文件上传步骤组件
@@ -24,99 +24,6 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
   const { t } = useTranslation();
   const [uploading, setUploading] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState([]);
-
-  // 健壮的CSV解析函数，支持多行字段和引号转义
-  const parseCSV = text => {
-    const result = [];
-    const lines = [];
-    let currentLine = '';
-    let inQuotes = false;
-
-    // 逐字符解析，正确处理引号内的换行符
-    for (let i = 0; i < text.length; i++) {
-      const char = text[i];
-      const nextChar = text[i + 1];
-
-      if (char === '"') {
-        if (inQuotes && nextChar === '"') {
-          // 转义的引号
-          currentLine += '"';
-          i++; // 跳过下一个引号
-        } else {
-          // 切换引号状态
-          inQuotes = !inQuotes;
-        }
-      } else if (char === '\n' && !inQuotes) {
-        // 行结束（不在引号内）
-        if (currentLine.trim()) {
-          lines.push(currentLine);
-        }
-        currentLine = '';
-      } else {
-        currentLine += char;
-      }
-    }
-
-    // 添加最后一行
-    if (currentLine.trim()) {
-      lines.push(currentLine);
-    }
-
-    if (lines.length < 2) {
-      throw new Error('CSV文件格式不正确，至少需要标题行和一行数据');
-    }
-
-    // 解析标题行
-    const headers = parseCSVLine(lines[0]);
-
-    // 解析数据行
-    for (let i = 1; i < lines.length; i++) {
-      const values = parseCSVLine(lines[i]);
-      if (values.length > 0) {
-        const obj = {};
-        headers.forEach((header, index) => {
-          obj[header] = values[index] || '';
-        });
-        result.push(obj);
-      }
-    }
-
-    return result;
-  };
-
-  // 解析单行CSV，处理逗号分隔和引号转义
-  const parseCSVLine = line => {
-    const result = [];
-    let current = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      const nextChar = line[i + 1];
-
-      if (char === '"') {
-        if (inQuotes && nextChar === '"') {
-          // 转义的引号
-          current += '"';
-          i++; // 跳过下一个引号
-        } else {
-          // 切换引号状态
-          inQuotes = !inQuotes;
-        }
-      } else if (char === ',' && !inQuotes) {
-        // 字段分隔符（不在引号内）
-        result.push(current.trim());
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-
-    // 添加最后一个字段
-    result.push(current.trim());
-
-    return result;
-  };
 
   // 检测并转换ShareGPT格式为Alpaca格式
   const convertShareGPTToAlpaca = item => {
@@ -176,8 +83,7 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
           .filter(line => line.trim())
           .map(line => JSON.parse(line));
       } else if (extension === 'csv') {
-        // 更健壮的CSV解析，支持多行字段和引号转义
-        data = parseCSV(text);
+        data = parseCsv(text);
         if (data.length === 0) {
           throw new Error('CSV文件格式不正确或没有数据');
         }
@@ -189,6 +95,11 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
         throw new Error('文件中没有找到有效数据');
       }
 
+      // Only the first question and answer of a conversation are kept
+      const cutConversations = data.filter(
+        item => Array.isArray(item?.conversations) && item.conversations.filter(turn => turn?.from === 'gpt').length > 1
+      ).length;
+
       // 检测并转换ShareGPT格式为Alpaca格式
       data = data.map(convertShareGPTToAlpaca);
 
@@ -196,7 +107,7 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
       const previewData = data.slice(0, 3).map(item => {
         const preview = {};
         Object.keys(item).forEach(key => {
-          const value = String(item[key] || '');
+          const value = String(item[key] ?? '');
           preview[key] = value.length > 100 ? value.substring(0, 100) + '...' : value;
         });
         return preview;
@@ -209,7 +120,8 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
           type: 'file',
           fileName: file.name,
           fileSize: file.size,
-          totalRecords: data.length
+          totalRecords: data.length,
+          cutConversations
         }
       };
     } catch (error) {
@@ -294,12 +206,7 @@ export default function FileUploadStep({ onDataLoaded, onError }) {
           style={{ display: 'none' }}
         />
         <UploadIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 2 }} />
-        <Typography variant="h6" gutterBottom>
-          {t('import.dragDropFile', '拖拽文件到此处或点击选择文件')}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {t('import.maxFileSize', '最大文件大小: 50MB')}
-        </Typography>
+        <Typography variant="h6">{t('import.selectFile', '点击选择文件')}</Typography>
       </Paper>
 
       {/* 上传进度 */}

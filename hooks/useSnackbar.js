@@ -28,20 +28,6 @@ export const useSnackbar = () => {
     [showMessage]
   );
 
-  const showInfo = useCallback(
-    message => {
-      showMessage(message, 'info');
-    },
-    [showMessage]
-  );
-
-  const showWarning = useCallback(
-    message => {
-      showMessage(message, 'warning');
-    },
-    [showMessage]
-  );
-
   const handleClose = useCallback(() => {
     setOpen(false);
   }, []);
@@ -63,11 +49,8 @@ export const useSnackbar = () => {
   );
 
   return {
-    showMessage,
     showSuccess,
     showError,
-    showInfo,
-    showWarning,
     SnackbarComponent
   };
 };

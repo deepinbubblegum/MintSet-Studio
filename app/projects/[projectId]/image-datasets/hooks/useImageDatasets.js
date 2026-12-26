@@ -57,21 +57,6 @@ export function useImageDatasets(projectId, filters = {}) {
     }
   }, [projectId, page, pageSize, stableFilters, t]);
 
-  // 删除数据集
-  const deleteDataset = useCallback(
-    async datasetId => {
-      try {
-        await axios.delete(`/api/projects/${projectId}/image-datasets/${datasetId}`);
-        toast.success(t('imageDatasets.deleteSuccess', { defaultValue: '删除成功' }));
-        fetchDatasets();
-      } catch (error) {
-        console.error('Failed to delete dataset:', error);
-        toast.error(t('imageDatasets.deleteFailed', { defaultValue: '删除失败' }));
-      }
-    },
-    [projectId, fetchDatasets, t]
-  );
-
   useEffect(() => {
     if (projectId) {
       fetchDatasets();
@@ -84,7 +69,6 @@ export function useImageDatasets(projectId, filters = {}) {
     page,
     setPage,
     pageSize,
-    fetchDatasets,
-    deleteDataset
+    fetchDatasets
   };
 }

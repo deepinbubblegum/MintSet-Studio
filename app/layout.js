@@ -22,7 +22,7 @@ export default function RootLayout({ children }) {
           <ThemeRegistry>
             <I18nProvider>
               {children}
-              <Toaster richColors position="top-right" duration={1000} />
+              <Toaster richColors position="top-right" />
             </I18nProvider>
           </ThemeRegistry>
         </Provider>

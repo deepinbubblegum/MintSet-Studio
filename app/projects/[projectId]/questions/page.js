@@ -32,7 +32,7 @@ export default function QuestionsPage() {
   const { t } = useTranslation();
   const { projectId } = useParams();
   const [loading, setLoading] = useState(true);
-  const [questions, setQuestions] = useState({});
+  const [questions, setQuestions] = useState({ data: [], total: 0 });
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [tags, setTags] = useState([]);
@@ -89,11 +89,11 @@ export default function QuestionsPage() {
         throw new Error(t('common.fetchError'));
       }
       setTags(tagsResponse.data.tags || []);
-
-      setLoading(false);
     } catch (error) {
       console.error(t('common.fetchError'), error);
       toast.error(error.message);
+    } finally {
+      setLoading(false);
     }
   };
 

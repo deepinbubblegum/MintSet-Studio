@@ -79,16 +79,20 @@ export default function useDatasetDetails(projectId, datasetId) {
     }
   };
 
-  // 获取数据集详情
-  const fetchDatasets = async () => {
+  const editingRef = useRef({});
+  editingRef.current = { answer: editingAnswer, cot: editingCot, question: editingQuestion };
+
+  // 获取数据集详情. With keepEdits, a field that is open keeps what was typed into it
+  const fetchDatasets = async (keepEdits = false) => {
     try {
       const response = await fetch(`/api/projects/${projectId}/datasets/${datasetId}`);
       if (!response.ok) throw new Error('获取数据集详情失败');
       const data = await response.json();
       setCurrentDataset(data.datasets);
-      setCotValue(data.datasets?.cot);
-      setAnswerValue(data.datasets?.answer);
-      setQuestionValue(data.datasets?.question);
+      const editing = keepEdits ? editingRef.current : {};
+      if (!editing.cot) setCotValue(data.datasets?.cot);
+      if (!editing.answer) setAnswerValue(data.datasets?.answer);
+      if (!editing.question) setQuestionValue(data.datasets?.question);
       setDatasetsAllCount(data.total);
       setDatasetsConfirmCount(data.confirmedCount);
 
@@ -376,7 +380,7 @@ export default function useDatasetDetails(projectId, datasetId) {
         }
 
         // 优化成功后，重新查询数据以获取最新状态
-        await fetchDatasets();
+        await fetchDatasets(true);
         // 优化可能改变了文本内容，重新获取Token计数
         fetchTokenCount();
 

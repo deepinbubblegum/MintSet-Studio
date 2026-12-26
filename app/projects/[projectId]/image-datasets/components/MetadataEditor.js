@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import { Box, Typography, Divider, Paper } from '@mui/material';
-import { toast } from 'sonner';
 import StarRating from '@/components/datasets/StarRating';
 import TagSelector from '@/components/datasets/TagSelector';
 import NoteInput from '@/components/datasets/NoteInput';
@@ -79,12 +78,8 @@ export default function MetadataEditor({ dataset, projectId, onUpdate }) {
       if (onUpdate) {
         await onUpdate(updates);
       }
-      toast.success(t('imageDatasets.updateSuccess', '更新成功'));
-    } catch (error) {
-      console.error('更新数据集元数据失败:', error);
-      toast.error(t('imageDatasets.updateFailed', '更新失败'));
-
-      // 出错时恢复本地状态
+    } catch {
+      // 出错时恢复本地状态. onUpdate has told the person
       if (updates.score !== undefined) {
         setLocalScore(dataset?.score || 0);
       }

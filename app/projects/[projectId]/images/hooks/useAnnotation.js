@@ -18,6 +18,19 @@ function clearJsonValues(obj) {
   }
 }
 
+/** What an answer to this question starts with */
+function emptyAnswer(question) {
+  if (question?.answerType === 'label') return [];
+  if (question?.answerType !== 'custom_format' || !question.customFormat) return '';
+  try {
+    const format = question.customFormat;
+    // 深度遍历，将所有字段值清空
+    return JSON.stringify(clearJsonValues(typeof format === 'string' ? JSON.parse(format) : format), null, 2);
+  } catch {
+    return '{}';
+  }
+}
+
 export function useAnnotation(projectId, onSuccess, onFindNextImage) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -46,31 +59,7 @@ export function useAnnotation(projectId, onSuccess, onFindNextImage) {
 
         setSelectedTemplate(template);
 
-        // 根据问题类型初始化答案
-        let initialAnswer = '';
-        if (template?.answerType === 'label') {
-          initialAnswer = [];
-        } else if (template?.answerType === 'custom_format' && template?.customFormat) {
-          // 为自定义格式提供默认值（所有字段值清空）
-          try {
-            let templateJson;
-            if (typeof template.customFormat === 'string') {
-              // 如果customFormat是字符串，尝试解析为JSON
-              templateJson = JSON.parse(template.customFormat);
-            } else {
-              // 如果customFormat已经是对象，直接使用
-              templateJson = template.customFormat;
-            }
-            // 深度遍历，将所有字段值清空
-            const clearedJson = clearJsonValues(templateJson);
-            initialAnswer = JSON.stringify(clearedJson, null, 2);
-          } catch (error) {
-            // 如枟解析失败，提供一个空的JSON对象
-            initialAnswer = '{}';
-          }
-        }
-
-        setAnswer(initialAnswer);
+        setAnswer(emptyAnswer(template));
         setOpen(true);
       } else {
         toast.error(t('images.loadImageDetailFailed', { defaultValue: '加载图片详情失败' }));
@@ -160,7 +149,6 @@ export function useAnnotation(projectId, onSuccess, onFindNextImage) {
       }
     }
 
-    console.log(999, answer);
     setSaving(true);
     try {
       const response = await axios.post(`/api/projects/${projectId}/images/annotations`, {
@@ -188,26 +176,7 @@ export function useAnnotation(projectId, onSuccess, onFindNextImage) {
           if (nextQuestion) {
             // 切换到下一个问题
             setSelectedTemplate(nextQuestion);
-
-            // 根据问题类型初始化答案
-            let initialAnswer = '';
-            if (nextQuestion.answerType === 'label') {
-              initialAnswer = [];
-            } else if (nextQuestion.answerType === 'custom_format' && nextQuestion.customFormat) {
-              try {
-                let templateJson;
-                if (typeof nextQuestion.customFormat === 'string') {
-                  templateJson = JSON.parse(nextQuestion.customFormat);
-                } else {
-                  templateJson = nextQuestion.customFormat;
-                }
-                const clearedJson = clearJsonValues(templateJson);
-                initialAnswer = JSON.stringify(clearedJson, null, 2);
-              } catch (error) {
-                initialAnswer = '{}';
-              }
-            }
-            setAnswer(initialAnswer);
+            setAnswer(emptyAnswer(nextQuestion));
           } else {
             // 没有更多未标注的问题了，尝试查找下一个有未标注问题的图片
             if (onFindNextImage) {
@@ -241,32 +210,7 @@ export function useAnnotation(projectId, onSuccess, onFindNextImage) {
   // 处理模板变更
   const handleTemplateChange = template => {
     setSelectedTemplate(template);
-
-    // 根据新模板类型初始化答案
-    let initialAnswer = '';
-    if (template?.answerType === 'label') {
-      initialAnswer = [];
-    } else if (template?.answerType === 'custom_format' && template?.customFormat) {
-      // 为自定义格式提供默认值（所有字段值清空）
-      try {
-        let templateJson;
-        if (typeof template.customFormat === 'string') {
-          // 如果customFormat是字符串，尝试解析为JSON
-          templateJson = JSON.parse(template.customFormat);
-        } else {
-          // 如果customFormat已经是对象，直接使用
-          templateJson = template.customFormat;
-        }
-        // 深度遍历，将所有字段值清空
-        const clearedJson = clearJsonValues(templateJson);
-        initialAnswer = JSON.stringify(clearedJson, null, 2);
-      } catch (error) {
-        // 如枟解析失败，提供一个空的JSON对象
-        initialAnswer = '{}';
-      }
-    }
-
-    setAnswer(initialAnswer);
+    setAnswer(emptyAnswer(template));
   };
 
   return {
@@ -276,7 +220,6 @@ export function useAnnotation(projectId, onSuccess, onFindNextImage) {
     currentImage,
     selectedTemplate,
     answer,
-    setSelectedTemplate,
     setAnswer,
     handleTemplateChange,
     openAnnotation,

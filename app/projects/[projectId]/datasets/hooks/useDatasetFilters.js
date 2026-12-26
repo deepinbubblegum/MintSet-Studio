@@ -87,36 +87,6 @@ export function useDatasetFilters(projectId) {
   ]);
 
   /**
-   * 重置所有筛选条件为默认值
-   */
-  const resetFilters = () => {
-    setFilterConfirmed('all');
-    setFilterHasCot('all');
-    setFilterIsDistill('all');
-    setFilterScoreRange([0, 5]);
-    setFilterCustomTag('');
-    setFilterNoteKeyword('');
-    setFilterChunkName('');
-    setSearchQuery('');
-    setSearchField('question');
-    setPage(1);
-    setRowsPerPage(10);
-  };
-
-  /**
-   * 清除 localStorage 中的筛选条件
-   */
-  const clearSavedFilters = () => {
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem(`datasets-filters-${projectId}`);
-      } catch (error) {
-        console.error('清除筛选条件失败:', error);
-      }
-    }
-  };
-
-  /**
    * 计算当前活跃的筛选条件数量
    * @returns {number} 活跃筛选条件的数量
    */
@@ -162,8 +132,6 @@ export function useDatasetFilters(projectId) {
     // 初始化状态
     isInitialized,
     // 工具方法
-    resetFilters,
-    clearSavedFilters,
     getActiveFilterCount
   };
 }
