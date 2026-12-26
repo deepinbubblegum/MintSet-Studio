@@ -111,6 +111,9 @@ describe('the relay', () => {
           '/v1/../admin',
           '/v1/%2e%2e/admin',
           '/v1/..\\admin',
+          '/v1/..%2fadmin',
+          '/v1/..%5cadmin',
+          '/v1/%2e%2e%2Fadmin',
           '/\\v1'
         ])
           assert.equal((await send(baseUrl, { path: target, headers: bearer(token) })).status, 403, target);
@@ -149,6 +152,36 @@ describe('the relay', () => {
     const [{ size, headers }] = seen;
     assert.deepEqual([size, headers['x-more'], headers.host], [30 * 1024 * 1024, 'yes', new URL(endpoint).host]);
     assert.deepEqual([seen.length, ai.requests.length], [2, 0]);
+  });
+
+  test('leaves an answer as it is when the key is a dummy, and never an error', async () => {
+    const said = JSON.stringify({ text: 'Run the test server 10 times', key: KEY });
+    const ask = (apiKey, status) => {
+      ai.reply = () => ({ status, text: said });
+      return relay(async ({ baseUrl, token }) => (await send(baseUrl, { headers: bearer(token) })).text, { apiKey });
+    };
+    for (const key of ['test', '1', '0', '1234567']) assert.equal(await ask(key, 200), said, key);
+    for (const status of [302, 401, 500]) assert.match(await ask('test', status), /Run the \*\*\* server/);
+    for (const status of [200, 401]) assert.match(await ask(KEY, status), /"key":"\*\*\*"/);
+    assert.match(await ask('server 1', 200), /Run the test \*\*\*0 times/, 'eight characters are enough');
+  });
+
+  test('fails when it could not check a request, and sends no other', async () => {
+    let broken = true;
+    const check = async () => {
+      if (!broken) return;
+      broken = false;
+      throw new Error('the database is busy');
+    };
+    const asking = relay(
+      async ({ baseUrl, token }) => {
+        for (let i = 0; i < 2; i++) assert.equal((await send(baseUrl, { headers: bearer(token) })).status, 502);
+        return 'as if nothing happened';
+      },
+      { check }
+    );
+    await assert.rejects(asking, /the database is busy/);
+    assert.equal(ai.requests.length, 0);
   });
 
   test('is gone after success and after an error', async () => {
@@ -229,6 +262,32 @@ describe('a PDF file that is converted by a model', () => {
       assert.ok(ai.requests.every(({ key }) => key === KEY));
       assert.equal(fs.readFileSync(path.join(files, 'doc.md'), 'utf8').match(/# Page/g).length, 6);
     });
+
+  test('is not done when a page could not be checked', async t => {
+    const task = await start();
+    const { findUnique } = db.projects;
+    t.after(() => (db.projects.findUnique = findUnique));
+    ai.reply = () => {
+      // The check after the answer to the second page
+      if (ai.requests.length === 2)
+        db.projects.findUnique = async () => {
+          db.projects.findUnique = findUnique;
+          throw new Error('the database is busy');
+        };
+      return '# Page';
+    };
+    await processTask(task.id);
+    const { status, detail } = await db.task.findUnique({ where: { id: task.id } });
+    assert.deepEqual([status, ai.requests.length, converted()], [2, 2, false]);
+    assert.match(detail, /the database is busy/);
+  });
+
+  test('keeps what a page says about the dummy key of a local AI', async () => {
+    const task = await start('mock', { apiKey: 'test' });
+    ai.reply = () => 'Run the test server';
+    await processTask(task.id);
+    assert.match(fs.readFileSync(path.join(files, 'doc.md'), 'utf8'), /Run the test server/);
+  });
 
   const stops = {
     'the stop button': async ({ id }) => abortTasks(await db.$transaction(tx => stopTasks(tx, { id }))),
