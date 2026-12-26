@@ -260,6 +260,8 @@ export default function useBlindTestDetail(projectId, taskId) {
         loadTask();
         return true;
       } else {
+        // It can have ended or been deleted meanwhile, which the page then shows
+        await loadTask(true);
         setError(result.error || '中断任务失败');
         return false;
       }

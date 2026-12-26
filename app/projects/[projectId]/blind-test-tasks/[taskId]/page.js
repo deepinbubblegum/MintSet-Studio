@@ -125,6 +125,11 @@ export default function BlindTestDetailPage() {
         />
 
         <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
+          {isRunning && error && (
+            <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError('')}>
+              {t('auth.requestFailed')}
+            </Alert>
+          )}
           {isRunning && (
             <Alert severity="info" sx={{ mb: 3 }}>
               {t('blindTest.viewOnly', { done: task.completedCount, total: task.totalCount })}
@@ -150,7 +155,7 @@ export default function BlindTestDetailPage() {
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
-          {error}
+          {t('auth.requestFailed')}
         </Alert>
       )}
 
