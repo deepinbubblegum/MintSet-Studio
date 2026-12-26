@@ -111,25 +111,3 @@ export const formatScore = score => {
   if (score === 0) return '';
   return score.toFixed(1);
 };
-
-/**
- * 获取评分范围的描述
- * @param {number} score - 评分
- * @returns {string} - 评分范围描述
- */
-export const getScoreDescription = score => {
-  const config = getRatingConfig(score);
-  return `${formatScore(score)} - ${config.label}`;
-};
-
-/**
- * 评分范围常量
- */
-export const SCORE_RANGES = {
-  EXCELLENT: { min: 4.5, max: 5.0, label: '优秀' },
-  GOOD: { min: 3.5, max: 4.4, label: '良好' },
-  AVERAGE: { min: 2.5, max: 3.4, label: '一般' },
-  POOR: { min: 1.5, max: 2.4, label: '较差' },
-  VERY_POOR: { min: 0.1, max: 1.4, label: '很差' },
-  UNRATED: { min: 0, max: 0, label: '未评分' }
-};

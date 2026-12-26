@@ -50,11 +50,6 @@ export const POST = withAuth(
       const deletedTocs = [];
       let deletedCount = 0;
       let failedCount = 0;
-      let totalStats = {
-        deletedChunks: 0,
-        deletedQuestions: 0,
-        deletedDatasets: 0
-      };
 
       for (const fileId of fileIds) {
         try {
@@ -86,11 +81,6 @@ export const POST = withAuth(
           // 删除文件及其相关的文本块、问题和数据集
           console.log(`删除文件: ${fileInfo.fileName}`);
           const { stats, fileName } = await delUploadFileInfoById(fileId);
-
-          // 累计统计信息
-          totalStats.deletedChunks += stats.deletedChunks || 0;
-          totalStats.deletedQuestions += stats.deletedQuestions || 0;
-          totalStats.deletedDatasets += stats.deletedDatasets || 0;
 
           // 获取并保存删除的 TOC 信息
           const deleteToc = await getProjectTocByName(projectId, fileName);
@@ -138,7 +128,6 @@ export const POST = withAuth(
           failedCount,
           total: fileIds.length,
           results,
-          stats: totalStats,
           domainTreeAction: 'keep',
           message: `Successfully deleted ${deletedCount} files, ${failedCount} failed`
         });
@@ -159,7 +148,6 @@ export const POST = withAuth(
             failedCount,
             total: fileIds.length,
             results,
-            stats: totalStats,
             domainTreeAction,
             message: `Successfully deleted ${deletedCount} files, domain tree cleared`,
             domainTreeCleared: true
@@ -189,7 +177,6 @@ export const POST = withAuth(
         failedCount,
         total: fileIds.length,
         results,
-        stats: totalStats,
         domainTreeAction,
         message: `Successfully deleted ${deletedCount} files, ${failedCount} failed`
       });

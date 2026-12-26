@@ -109,39 +109,6 @@ export const getProjectChipStyles = theme => ({
   }
 });
 
-// ===== 模型选择器 Chip 样式 =====
-export const getModelChipStyles = theme => ({
-  minWidth: { xs: 140, sm: 160, md: 180 },
-  maxWidth: { xs: 200, sm: 280, md: 360 },
-  height: { xs: 36, sm: 40 },
-  borderRadius: 2,
-  bgcolor: theme.palette.mode === 'dark' ? 'rgba(144, 202, 249, 0.08)' : 'rgba(25, 118, 210, 0.04)',
-  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-  '&:hover': {
-    bgcolor: theme.palette.mode === 'dark' ? 'rgba(144, 202, 249, 0.15)' : 'rgba(25, 118, 210, 0.08)',
-    transform: 'translateY(-1px)',
-    boxShadow:
-      theme.palette.mode === 'dark' ? '0 4px 12px rgba(144, 202, 249, 0.25)' : '0 4px 12px rgba(25, 118, 210, 0.25)'
-  },
-  '&:active': {
-    transform: 'translateY(0)'
-  },
-  '&:focus-visible': {
-    outline: `2px solid ${theme.palette.primary.main}`,
-    outlineOffset: 2
-  },
-  '& .MuiChip-icon': {
-    color: 'primary.main',
-    fontSize: '1.1rem',
-    ml: 0.5,
-    flexShrink: 0
-  },
-  '& .MuiChip-label': {
-    px: 1,
-    overflow: 'hidden'
-  }
-});
-
 // ===== 菜单样式 =====
 export const getMenuPaperStyles = theme => ({
   mt: 1,
@@ -217,31 +184,4 @@ export const menuItemIconStyles = {
 export const getMenuItemTextPrimaryProps = isSelected => ({
   variant: 'body2',
   fontWeight: isSelected ? 600 : 400
-});
-
-export const menuItemTextSecondaryProps = {
-  variant: 'caption',
-  sx: { fontSize: '0.7rem' }
-};
-
-// ===== 模型图标样式 =====
-export const modelIconStyles = {
-  width: 20,
-  height: 20,
-  objectFit: 'contain',
-  flexShrink: 0,
-  borderRadius: '50%',
-  mr: 1
-};
-
-// ===== 分组标题样式 =====
-export const getProviderHeaderStyles = theme => ({
-  pl: 2,
-  color: theme.palette.text.secondary,
-  fontWeight: 600,
-  fontSize: '0.75rem',
-  textTransform: 'uppercase',
-  letterSpacing: '0.5px',
-  mt: 1,
-  mb: 0.5
 });

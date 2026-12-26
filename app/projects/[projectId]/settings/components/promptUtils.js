@@ -24,14 +24,3 @@ export const shouldShowPrompt = (promptKey, currentLanguage) => {
   const promptLang = getLanguageFromPromptKey(promptKey);
   return promptLang === currentLanguage;
 };
-
-/**
- * 构建提示词标题显示组件
- * @param {Object} options 配置项
- * @param {string} options.name 提示词名称
- * @param {boolean} options.customized 是否已自定义
- * @returns {Object} 包含名称和自定义标记的显示配置
- */
-export const buildPromptTitle = ({ name, customized }) => {
-  return { name, customized };
-};

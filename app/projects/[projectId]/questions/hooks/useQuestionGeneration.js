@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import axios from 'axios';
 import i18n from '@/lib/i18n';
 import request from '@/lib/util/request';
-import { processInParallel } from '@/lib/util/processInParallel';
+import { processInParallel } from '@/lib/util/async';
 
 export function useQuestionGeneration(projectId, model, taskSettings, getQuestionList) {
   const { t } = useTranslation();

@@ -127,7 +127,3 @@ export const ErrorContainer = styled(Box)(({ theme }) => ({
     }
   }
 }));
-
-export const TagInputWrapper = styled(Box)(({ theme }) => ({
-  // Custom styles for tag input area if needed
-}));
