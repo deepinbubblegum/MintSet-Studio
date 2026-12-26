@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getProject } from '@/lib/db/projects';
 import path from 'path';
-import { getProjectRoot, ensureDir } from '@/lib/db/base';
+import { ensureDir } from '@/lib/db/base';
 import { promises as fs } from 'fs';
 import {
   createUploadFileInfo,
@@ -13,6 +13,8 @@ import { getFileMD5 } from '@/lib/util/file';
 import { batchSaveTags } from '@/lib/db/tags';
 import { getProjectChunks, getProjectTocByName } from '@/lib/file/text-splitter';
 import { handleDomainTree } from '@/lib/util/domain-tree';
+import { HttpError, withAuth } from '@/lib/auth/guard';
+import { projectFile } from '@/lib/util/project-file';
 
 // Replace the deprecated config export with the new export syntax
 export const dynamic = 'force-dynamic';
@@ -20,7 +22,7 @@ export const dynamic = 'force-dynamic';
 export const bodyParser = false;
 
 // 获取项目文件列表
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
 
@@ -48,110 +50,110 @@ export async function GET(request, { params }) {
     console.error('Error obtaining file list:', String(error));
     return NextResponse.json({ error: error.message || 'Error obtaining file list' }, { status: 500 });
   }
-}
+});
 
 // 删除文件
-export async function DELETE(request, { params }) {
-  try {
-    const { projectId } = params;
-    const { searchParams } = new URL(request.url);
-    const fileId = searchParams.get('fileId');
-    const domainTreeAction = searchParams.get('domainTreeAction') || 'keep';
-
-    // 从请求体中获取模型信息和语言环境
-    const requestData = await request.json();
-    const model = requestData.model;
-    const language = requestData.language || 'en';
-
-    // 验证项目ID和文件名
-    if (!projectId) {
-      return NextResponse.json({ error: 'The project ID cannot be empty' }, { status: 400 });
-    }
-
-    if (!fileId) {
-      return NextResponse.json({ error: 'The file name cannot be empty' }, { status: 400 });
-    }
-
-    // 获取项目信息
-    const project = await getProject(projectId);
-    if (!project) {
-      return NextResponse.json({ error: 'The project does not exist' }, { status: 404 });
-    }
-
-    // 删除文件及其相关的文本块、问题和数据集
-    const { stats, fileName, fileInfo } = await delUploadFileInfoById(fileId);
-    const deleteToc = await getProjectTocByName(projectId, fileName);
+export const DELETE = withAuth(
+  { scope: 'project', ids: { query: { fileId: 'uploadFiles' } } },
+  async (request, { params }) => {
     try {
-      const projectRoot = await getProjectRoot();
-      const projectPath = path.join(projectRoot, projectId);
-      const tocDir = path.join(projectPath, 'toc');
-      const baseName = path.basename(fileInfo.fileName, path.extname(fileInfo.fileName));
-      const tocPath = path.join(tocDir, `${baseName}-toc.json`);
+      const { projectId } = params;
+      const { searchParams } = new URL(request.url);
+      const fileId = searchParams.get('fileId');
+      const domainTreeAction = searchParams.get('domainTreeAction') || 'keep';
 
-      // 检查文件是否存在再删除
-      await fs.unlink(tocPath);
-      console.log(`成功删除 TOC 文件: ${tocPath}`);
-    } catch (error) {
-      console.error(`删除 TOC 文件失败:`, String(error));
-      // 即使 TOC 文件删除失败，不影响整体结果
-    }
+      // 从请求体中获取模型信息和语言环境
+      const requestData = await request.json();
+      const model = requestData.model;
+      const language = requestData.language || 'en';
 
-    // 如果选择了保持领域树不变，直接返回删除结果
-    if (domainTreeAction === 'keep') {
-      return NextResponse.json({
-        message: '文件删除成功',
-        stats: stats,
-        domainTreeAction: 'keep',
-        cascadeDelete: true
-      });
-    }
+      // 验证项目ID和文件名
+      if (!projectId) {
+        return NextResponse.json({ error: 'The project ID cannot be empty' }, { status: 400 });
+      }
 
-    // 处理领域树更新
-    try {
-      // 获取项目的所有文件
-      const { chunks, toc } = await getProjectChunks(projectId);
+      if (!fileId) {
+        return NextResponse.json({ error: 'The file name cannot be empty' }, { status: 400 });
+      }
 
-      // 如果不存在文本块，说明项目已经没有文件了
-      if (!chunks || chunks.length === 0) {
-        // 清空领域树
-        await batchSaveTags(projectId, []);
+      // 获取项目信息
+      const project = await getProject(projectId);
+      if (!project) {
+        return NextResponse.json({ error: 'The project does not exist' }, { status: 404 });
+      }
+
+      // 删除文件及其相关的文本块、问题和数据集
+      const { stats, fileName, fileInfo } = await delUploadFileInfoById(fileId);
+      const deleteToc = await getProjectTocByName(projectId, fileName);
+      try {
+        const baseName = path.basename(fileInfo.fileName, path.extname(fileInfo.fileName));
+        const tocPath = await projectFile(projectId, 'toc', `${baseName}-toc.json`);
+
+        // 检查文件是否存在再删除
+        await fs.unlink(tocPath);
+        console.log(`成功删除 TOC 文件: ${tocPath}`);
+      } catch (error) {
+        console.error(`删除 TOC 文件失败:`, String(error));
+        // 即使 TOC 文件删除失败，不影响整体结果
+      }
+
+      // 如果选择了保持领域树不变，直接返回删除结果
+      if (domainTreeAction === 'keep') {
         return NextResponse.json({
-          message: '文件删除成功，领域树已清空',
+          message: '文件删除成功',
           stats: stats,
-          domainTreeAction,
+          domainTreeAction: 'keep',
           cascadeDelete: true
         });
       }
 
-      // 调用领域树处理模块
-      await handleDomainTree({
-        projectId,
-        action: domainTreeAction,
-        allToc: toc,
-        model,
-        language,
-        deleteToc,
-        project
+      // 处理领域树更新
+      try {
+        // 获取项目的所有文件
+        const { chunks, toc } = await getProjectChunks(projectId);
+
+        // 如果不存在文本块，说明项目已经没有文件了
+        if (!chunks || chunks.length === 0) {
+          // 清空领域树
+          await batchSaveTags(projectId, []);
+          return NextResponse.json({
+            message: '文件删除成功，领域树已清空',
+            stats: stats,
+            domainTreeAction,
+            cascadeDelete: true
+          });
+        }
+
+        // 调用领域树处理模块
+        await handleDomainTree({
+          projectId,
+          action: domainTreeAction,
+          allToc: toc,
+          model: { ...model, projectId },
+          language,
+          deleteToc,
+          project
+        });
+      } catch (error) {
+        console.error('Error updating domain tree after file deletion:', String(error));
+        // 即使领域树更新失败，也不影响文件删除的结果
+      }
+
+      return NextResponse.json({
+        message: '文件删除成功',
+        stats: stats,
+        domainTreeAction,
+        cascadeDelete: true
       });
     } catch (error) {
-      console.error('Error updating domain tree after file deletion:', String(error));
-      // 即使领域树更新失败，也不影响文件删除的结果
+      console.error('Error deleting file:', String(error));
+      return NextResponse.json({ error: error.message || 'Error deleting file' }, { status: 500 });
     }
-
-    return NextResponse.json({
-      message: '文件删除成功',
-      stats: stats,
-      domainTreeAction,
-      cascadeDelete: true
-    });
-  } catch (error) {
-    console.error('Error deleting file:', String(error));
-    return NextResponse.json({ error: error.message || 'Error deleting file' }, { status: 500 });
   }
-}
+);
 
 // 上传文件
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   console.log('File upload request processing, parameters:', params);
   const { projectId } = params;
 
@@ -174,7 +176,7 @@ export async function POST(request, { params }) {
 
     // 检查请求头中是否包含文件名
     const encodedFileName = request.headers.get('x-file-name');
-    const fileName = encodedFileName ? path.basename(decodeURIComponent(encodedFileName)) : null;
+    const fileName = encodedFileName ? decodeURIComponent(encodedFileName) : null;
     console.log('Get file name from request header:', fileName);
 
     if (!fileName) {
@@ -184,6 +186,8 @@ export async function POST(request, { params }) {
         { status: 400 }
       );
     }
+
+    const filePath = await projectFile(projectId, 'files', fileName);
 
     // 检查文件类型
     if (!fileName.endsWith('.md') && !fileName.endsWith('.pdf')) {
@@ -203,13 +207,8 @@ export async function POST(request, { params }) {
     const fileBuffer = Buffer.from(await request.arrayBuffer());
 
     // 保存文件
-    const projectRoot = await getProjectRoot();
-    const projectPath = path.join(projectRoot, projectId);
-    const filesDir = path.join(projectPath, 'files');
-
+    const filesDir = path.dirname(filePath);
     await ensureDir(filesDir);
-
-    const filePath = path.join(filesDir, fileName);
     await fs.writeFile(filePath, fileBuffer);
     //获取文件大小
     const stats = await fs.stat(filePath);
@@ -235,6 +234,7 @@ export async function POST(request, { params }) {
       fileId: fileInfo.id
     });
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     console.error('Error processing file upload:', String(error));
     console.error('Error stack:', error.stack);
     return NextResponse.json(
@@ -244,4 +244,4 @@ export async function POST(request, { params }) {
       { status: 500 }
     );
   }
-}
+});

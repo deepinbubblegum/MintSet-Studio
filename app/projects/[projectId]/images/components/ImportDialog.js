@@ -29,10 +29,14 @@ import FolderZipIcon from '@mui/icons-material/FolderZip';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import axios from 'axios';
+import useCurrentUser from '@/hooks/useCurrentUser';
 
 export default function ImportDialog({ open, projectId, onClose, onSuccess }) {
   const { t } = useTranslation();
-  const [mode, setMode] = useState(0); // 0: 目录导入, 1: PDF 导入, 2: 压缩包导入
+  const { user } = useCurrentUser();
+  const isAdmin = user?.role === 'admin';
+  const [chosenMode, setMode] = useState(0); // 0: 目录导入（仅管理员）, 1: PDF 导入, 2: 压缩包导入
+  const mode = chosenMode === 0 && !isAdmin ? 1 : chosenMode;
   const [directories, setDirectories] = useState([]);
   const [loading, setLoading] = useState(false);
   const [inputPath, setInputPath] = useState('');
@@ -180,17 +184,22 @@ export default function ImportDialog({ open, projectId, onClose, onSuccess }) {
           onChange={(e, newValue) => setMode(newValue)}
           sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
         >
+          {isAdmin && (
+            <Tab
+              value={0}
+              label={t('images.importFromDirectory', { defaultValue: '从目录导入' })}
+              icon={<FolderOpenIcon />}
+              iconPosition="start"
+            />
+          )}
           <Tab
-            label={t('images.importFromDirectory', { defaultValue: '从目录导入' })}
-            icon={<FolderOpenIcon />}
-            iconPosition="start"
-          />
-          <Tab
+            value={1}
             label={t('images.importFromPdf', { defaultValue: '从 PDF 导入' })}
             icon={<PictureAsPdfIcon />}
             iconPosition="start"
           />
           <Tab
+            value={2}
             label={t('images.importFromZip', { defaultValue: '从压缩包导入' })}
             icon={<FolderZipIcon />}
             iconPosition="start"

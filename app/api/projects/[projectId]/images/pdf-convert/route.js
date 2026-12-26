@@ -4,9 +4,11 @@ import { importImagesFromDirectories } from '@/lib/services/images';
 import fs from 'fs/promises';
 import path from 'path';
 import { savePdfAsImages } from '@/lib/util/file';
+import { HttpError, withAuth } from '@/lib/auth/guard';
+import { projectFile } from '@/lib/util/project-file';
 
 // PDF 转图片并导入
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   let tempPdfPath = null;
   let tempImagesDir = null;
 
@@ -23,12 +25,13 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: '只支持 PDF 文件' }, { status: 400 });
     }
 
+    await projectFile(projectId, 'temp', pdfFile.name);
     const projectPath = await getProjectPath(projectId);
     const tempDir = path.join(projectPath, 'temp');
     await fs.mkdir(tempDir, { recursive: true });
 
     // 1. 保存 PDF 到临时目录
-    tempPdfPath = path.join(tempDir, `temp_${Date.now()}_${path.basename(pdfFile.name)}`);
+    tempPdfPath = path.join(tempDir, `temp_${Date.now()}_${pdfFile.name}`);
     const pdfBuffer = Buffer.from(await pdfFile.arrayBuffer());
     await fs.writeFile(tempPdfPath, pdfBuffer);
 
@@ -89,10 +92,13 @@ export async function POST(request, { params }) {
         }
         await fs.rmdir(tempImagesDir).catch(() => {});
       }
+      // Only goes when it is empty
+      if (tempPdfPath) await fs.rmdir(path.dirname(tempPdfPath)).catch(() => {});
     } catch (cleanupErr) {
       console.warn('清理临时文件失败:', cleanupErr);
     }
 
+    if (error instanceof HttpError) throw error;
     return NextResponse.json({ error: error.message || 'Failed to convert PDF' }, { status: 500 });
   }
-}
+});

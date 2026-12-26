@@ -118,9 +118,12 @@ export async function startAi() {
  */
 export async function send(baseUrl, method, requestPath, { headers = {}, json, body } = {}) {
   const { hostname, port } = new URL(baseUrl);
+  const content = json === undefined ? body : JSON.stringify(json);
   const all = { ...(json === undefined ? {} : { 'content-type': 'application/json' }), ...headers };
+  // Node does not send the length of a DELETE request by itself
+  if (content) all['content-length'] = Buffer.byteLength(content);
   const req = http.request({ hostname, port, method, path: requestPath, headers: all, agent: false });
-  req.end(json === undefined ? body : JSON.stringify(json));
+  req.end(content);
   const [res] = await once(req, 'response');
   const text = Buffer.concat(await res.toArray()).toString();
   const isJson = res.headers['content-type']?.includes('application/json');

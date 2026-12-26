@@ -1,0 +1,769 @@
+// Nobody reaches a project that is not theirs, through any handler, and nobody saves a field that is not offered.
+//
+// A owns a project that B is a member of. C has a project of their own. Every handler wrapped with withAuth needs
+// a row in ROWS; the tests fail without one. A row describes one request that works, and the tests derive the
+// requests that must not:
+//   request(ids)  { params, query, json, headers, body, form }. Take every id from `ids`: the tests replace them,
+//                 one at a time, with those of another project. Leave ids that the handler ignores out.
+//   as            who may do it, when that is not every member: 'owner' or 'admin'
+//   status        of the answer when it works; 200 when left out
+//   saves(ids)    what changes in the database: { 'Table id': { field: value } }. Needed for PUT and PATCH
+//   replies       what the AI answers, in order; the last one repeats
+//   works: false  not tried, because it would do something outside the app. Say why, and test it by itself
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { after, before, beforeEach, describe, test } from 'node:test';
+import { routes } from '../routes.mjs';
+import { startApp } from './harness.mjs';
+
+const require = createRequire(import.meta.url);
+const AdmZip = require('adm-zip');
+const { Prisma } = require('@prisma/client');
+
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+);
+const PDF = Buffer.from(`%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 20 20]>>endobj
+trailer<</Root 1 0 R>>
+`);
+/** AdmZip cleans the names that it is given, so a bad name is put in afterwards */
+function zipOf(name) {
+  const zip = new AdmZip();
+  const placeholder = 'x'.repeat(Buffer.byteLength(name) - 4) + '.png';
+  zip.addFile(placeholder, PNG);
+  return Buffer.from(zip.toBuffer().toString('latin1').replaceAll(placeholder, name), 'latin1');
+}
+
+let app;
+/** A model as the browser sends it, without the id of a saved one */
+const model = () => ({
+  providerId: 'openai',
+  endpoint: app.ai.url,
+  apiKey: 'KEY',
+  modelId: 'mock',
+  modelName: 'mock',
+  type: 'vision'
+});
+const QUESTIONS = ['["What is it?"]', '[{"question":"What is it?","label":"Tag"}]'];
+const PROMPT = { promptType: 'answer', promptKey: 'ANSWER_PROMPT', language: 'zh-CN' };
+const PROMPTS = {
+  globalPrompt: 'g',
+  questionPrompt: 'q',
+  answerPrompt: 'a',
+  labelPrompt: 'l',
+  domainTreePrompt: 'd',
+  cleanPrompt: 'c'
+};
+
+const P = 'projects/[projectId]';
+const chunkRequest = json => ids => ({ params: { chunkId: ids.chunk }, json });
+const ROWS = {
+  'POST llm/fetch-models': { request: () => ({ json: { endpoint: app.ai.url, providerId: 'openai', apiKey: 'KEY' } }) },
+  'GET llm/model': { request: () => ({ query: { providerId: 'openai' } }) },
+  'POST llm/model': { as: 'admin', request: () => ({ json: { newModels: [], providerId: 'openai' } }) },
+  'GET llm/providers': { request: () => ({}) },
+  'GET projects': { request: () => ({}) },
+  'POST projects': {
+    status: 201,
+    request: ids => ({ json: { name: 'Another', description: '', reuseConfigFrom: ids.project } })
+  },
+  'GET projects/unmigrated': { as: 'admin', request: () => ({}) },
+  'POST projects/migrate': { as: 'admin', request: () => ({}) },
+  'GET projects/migrate': { as: 'admin', status: 404, request: () => ({ query: { taskId: 'none' } }) },
+  // It would open a window on this computer; the names it refuses are tested below
+  'POST projects/open-directory': { as: 'admin', works: false, request: () => ({ json: { projectId: 'leftover' } }) },
+  'POST projects/delete-directory': { as: 'admin', request: () => ({ json: { projectId: 'leftover' } }) },
+
+  [`GET ${P}`]: { request: () => ({}) },
+  [`PUT ${P}`]: {
+    request: ids => ({ json: { name: 'New', description: 'Newer', defaultModelConfigId: ids.model } }),
+    saves: ids => ({
+      [`Projects ${ids.project}`]: { name: 'New', description: 'Newer' },
+      [`ProjectMembers ${ids.project} ${ids.user}`]: { defaultModelConfigId: ids.model }
+    })
+  },
+  [`DELETE ${P}`]: { as: 'owner', request: () => ({}) },
+  [`GET ${P}/config`]: { request: () => ({}) },
+  [`PUT ${P}/config`]: {
+    request: () => ({ json: { prompts: { ...PROMPTS, name: 'Not a prompt', test: 'x' }, name: 'Not here' } }),
+    saves: ids => ({ [`Projects ${ids.project}`]: PROMPTS })
+  },
+  [`GET ${P}/default-prompts`]: { request: () => ({ query: PROMPT }) },
+  [`GET ${P}/custom-prompts`]: { request: () => ({}) },
+  [`POST ${P}/custom-prompts`]: { request: () => ({ json: { prompts: [{ ...PROMPT, content: 'New' }] } }) },
+  [`DELETE ${P}/custom-prompts`]: { request: () => ({ query: PROMPT }) },
+  [`GET ${P}/model-config`]: { request: () => ({}) },
+  [`POST ${P}/model-config`]: {
+    request: ids => ({
+      json: {
+        ...model(),
+        id: ids.model,
+        providerName: 'New',
+        temperature: 1,
+        maxTokens: 9,
+        topP: 1,
+        topK: 0,
+        status: 1
+      }
+    })
+  },
+  [`DELETE ${P}/model-config/[modelConfigId]`]: { request: ids => ({ params: { modelConfigId: ids.model } }) },
+  [`POST ${P}/playground/chat`]: {
+    request: ids => ({ json: { model: { ...model(), id: ids.model }, messages: [{ role: 'user', content: 'hi' }] } })
+  },
+  [`POST ${P}/playground/chat/stream`]: {
+    request: ids => ({ json: { model: { ...model(), id: ids.model }, messages: [{ role: 'user', content: 'hi' }] } })
+  },
+
+  [`GET ${P}/files`]: { request: () => ({}) },
+  [`POST ${P}/files`]: {
+    request: () => ({
+      headers: { 'x-file-name': encodeURIComponent('ไฟล์ ใหม่ v1.2.md'), 'content-type': 'application/octet-stream' },
+      body: '# New'
+    })
+  },
+  [`DELETE ${P}/files`]: {
+    replies: ['[{"label":"1 New"}]'],
+    request: ids => ({ query: { fileId: ids.file, domainTreeAction: 'rebuild' }, json: { model: model() } })
+  },
+  [`POST ${P}/batch-delete-files`]: { request: ids => ({ json: { fileIds: [ids.file], model: model() } }) },
+  [`GET ${P}/preview/[fileId]`]: { request: ids => ({ params: { fileId: ids.file } }) },
+  [`GET ${P}/split`]: { request: () => ({}) },
+  [`POST ${P}/split`]: {
+    replies: ['[{"label":"1 New"}]'],
+    request: ids => ({
+      json: { fileNames: [{ fileName: 'doc.md', fileId: ids.file }], model: model(), language: 'en' }
+    })
+  },
+  [`POST ${P}/custom-split`]: {
+    request: ids => ({
+      json: { fileId: ids.file, fileName: 'doc.md', content: 'one two', splitPoints: [{ position: 3, preview: 'one' }] }
+    })
+  },
+  [`POST ${P}/chunks`]: { request: ids => ({ json: { array: [ids.file] } }) },
+  [`GET ${P}/chunks/name`]: { request: () => ({ query: { chunkName: 'doc-part-1' } }) },
+  [`POST ${P}/chunks/batch-content`]: { request: () => ({ json: { chunkNames: ['doc-part-1'] } }) },
+  [`POST ${P}/chunks/batch-edit`]: {
+    request: ids => ({ json: { position: 'end', content: 'More', chunkIds: [ids.chunk] } })
+  },
+  [`GET ${P}/chunks/[chunkId]`]: { request: chunkRequest() },
+  [`DELETE ${P}/chunks/[chunkId]`]: { request: ids => ({ params: { chunkId: ids.unusedChunk } }) },
+  [`PATCH ${P}/chunks/[chunkId]`]: {
+    request: ids => chunkRequest({ content: 'New', name: 'Not here', fileId: 'other', size: 9 })(ids),
+    saves: ids => ({ [`Chunks ${ids.chunk}`]: { content: 'New' } })
+  },
+  [`POST ${P}/chunks/[chunkId]/clean`]: { request: ids => chunkRequest({ model: model() })(ids) },
+  [`POST ${P}/chunks/[chunkId]/eval-questions`]: {
+    replies: ['[{"question":"Is it?","correctAnswer":"yes"}]'],
+    request: ids => chunkRequest({ model: model(), language: 'en' })(ids)
+  },
+  [`GET ${P}/chunks/[chunkId]/questions`]: { request: chunkRequest() },
+  [`POST ${P}/chunks/[chunkId]/questions`]: {
+    replies: QUESTIONS,
+    request: ids => chunkRequest({ model: model(), number: 1, language: 'en' })(ids)
+  },
+
+  [`GET ${P}/images`]: { request: () => ({}) },
+  [`POST ${P}/images`]: { as: 'admin', request: () => ({ json: { directories: [app.importDir] } }) },
+  [`DELETE ${P}/images`]: { request: ids => ({ query: { imageId: ids.image } }) },
+  [`GET ${P}/images/[imageId]`]: { request: ids => ({ params: { imageId: ids.image } }) },
+  [`POST ${P}/images/annotations`]: {
+    request: ids => ({
+      json: { imageId: ids.image, questionId: ids.imageQuestion, question: 'q', answerType: 'text', answer: 'a' }
+    })
+  },
+  [`POST ${P}/images/datasets`]: {
+    request: ids => ({
+      json: { imageName: 'pic.png', question: { id: ids.imageQuestion, question: 'q' }, model: model(), language: 'en' }
+    })
+  },
+  [`GET ${P}/images/next-unanswered`]: { request: () => ({}) },
+  [`POST ${P}/images/questions`]: {
+    replies: QUESTIONS,
+    request: () => ({ json: { imageName: 'pic.png', count: 1, model: model(), language: 'en' } })
+  },
+  [`POST ${P}/images/pdf-convert`]: { request: () => ({ form: { file: ['ใบ เสนอ v1.2.pdf', PDF] } }) },
+  [`POST ${P}/images/zip-import`]: {
+    request: () => ({ form: { file: ['รูป v1.2.zip', zipOf('a folder/new pic.png')] } })
+  }
+};
+
+const FORGED = 'forged-id';
+const handlers = routes
+  .filter(({ route }) => !/^(auth|internal)\//.test(route)) // auth.e2e.mjs has those
+  .flatMap(({ route, handlers }) =>
+    handlers
+      .filter(({ options }) => options)
+      .map(({ method, options }) => ({ key: `${method} ${route}`, method, route, options }))
+  );
+
+let people, idsA, idsB, idsC, idsAdmin;
+
+/** The ids of a project's rows, for one person: only the models differ within a project */
+const idsOf = (project, { user }) => ({
+  project,
+  user: user.id,
+  model: `${project}-model-${user.username}`,
+  ...Object.fromEntries(
+    [
+      'file',
+      'chunk',
+      'unusedChunk',
+      'tag',
+      'gaPair',
+      'question',
+      'imageQuestion',
+      'template',
+      'dataset',
+      'conversation',
+      'image',
+      'imageDataset',
+      'evalDataset',
+      'evalResult',
+      'task',
+      'prompt'
+    ].map(name => [name, `${project}-${name}`])
+  )
+});
+const secretOf = ids => `SECRET-${ids.project}`;
+const projectDir = ids => path.join(app.dataDir, 'local-db', ids.project);
+
+/** Tables in an order in which they can be emptied */
+const TABLES = [
+  'evalResults',
+  'evalDatasets',
+  'imageDatasets',
+  'datasets',
+  'datasetConversations',
+  'questions',
+  'questionTemplates',
+  'images',
+  'gaPairs',
+  'chunks',
+  'uploadFiles',
+  'tags',
+  'customPrompts',
+  'task',
+  'modelConfig',
+  'projectMembers',
+  'projects',
+  'llmUsageLogs'
+];
+
+/** One row in every table that belongs to a project, and its files. Names are the same in every project. */
+async function addProject(ids, members) {
+  const { db } = app;
+  const { project: projectId } = ids;
+  const secret = secretOf(ids);
+  const add = (table, id, data) => db[table].create({ data: { id, projectId, ...data } });
+  await db.projects.create({
+    data: { id: projectId, name: secret, description: secret, globalPrompt: secret, ownerId: ids.user }
+  });
+  for (const { user } of members) {
+    await db.projectMembers.create({ data: { projectId, userId: user.id, huggingfaceToken: secret } });
+    const settings = { providerName: 'p', temperature: 1, maxTokens: 9, topP: 1, topK: 0, status: 1, type: 'vision' };
+    await add('modelConfig', `${projectId}-model-${user.username}`, {
+      ...model(),
+      ...settings,
+      apiKey: `KEY-${projectId}-${user.username}`,
+      userId: user.id
+    });
+  }
+  await add('uploadFiles', ids.file, {
+    fileName: 'doc.md',
+    fileExt: '.md',
+    size: 1,
+    md5: secret,
+    path: path.join(projectDir(ids), 'files')
+  });
+  for (const [id, name] of [
+    [ids.chunk, 'doc-part-1'],
+    [ids.unusedChunk, 'doc-part-2']
+  ])
+    await add('chunks', id, { name, fileId: ids.file, fileName: 'doc.md', content: secret, summary: secret, size: 1 });
+  await add('tags', ids.tag, { label: secret });
+  const pair = { genreTitle: secret, genreDesc: secret, audienceTitle: secret, audienceDesc: secret };
+  await add('gaPairs', ids.gaPair, { fileId: ids.file, pairNumber: 1, ...pair });
+  const template = { question: 'q', sourceType: 'image', answerType: 'text', description: secret };
+  await add('questionTemplates', ids.template, template);
+  await add('images', ids.image, { imageName: 'pic.png', path: secret, size: 1 });
+  const question = { chunkId: ids.chunk, label: secret };
+  await add('questions', ids.question, { ...question, question: secret });
+  const imageRow = { imageId: ids.image, imageName: 'pic.png' };
+  await add('questions', ids.imageQuestion, { ...question, ...imageRow, question: 'q', templateId: ids.template });
+  await add('datasets', ids.dataset, {
+    questionId: ids.question,
+    question: secret,
+    answer: secret,
+    chunkName: 'doc-part-1',
+    chunkContent: secret,
+    model: 'm',
+    questionLabel: secret,
+    cot: secret
+  });
+  await add('datasetConversations', ids.conversation, {
+    questionId: ids.question,
+    question: secret,
+    chunkId: ids.chunk,
+    model: 'm',
+    questionLabel: secret,
+    scenario: secret,
+    roleA: 'a',
+    roleB: 'b',
+    turnCount: 1,
+    maxTurns: 1,
+    rawMessages: JSON.stringify([{ role: 'user', content: secret }])
+  });
+  await add('imageDatasets', ids.imageDataset, {
+    ...imageRow,
+    questionId: ids.imageQuestion,
+    question: 'an answered one',
+    answer: secret,
+    model: 'm'
+  });
+  await add('evalDatasets', ids.evalDataset, { question: secret, questionType: 'open_ended', correctAnswer: secret });
+  await add('task', ids.task, {
+    taskType: 'model-evaluation',
+    status: 1,
+    modelInfo: '{}',
+    note: secret,
+    userId: ids.user
+  });
+  const result = { taskId: ids.task, evalDatasetId: ids.evalDataset, modelAnswer: secret };
+  await add('evalResults', ids.evalResult, result);
+  await add('customPrompts', ids.prompt, { ...PROMPT, content: secret });
+
+  const files = {
+    'files/doc.md': `# ${secret}\n\ntext\n`,
+    'toc/doc-toc.json': JSON.stringify([{ title: secret, children: [] }]),
+    'images/pic.png': PNG,
+    'task-config.json': JSON.stringify({
+      multiTurnScenario: secret,
+      huggingfaceToken: 'TOKEN-HF',
+      minerUToken: 'TOKEN-MU'
+    })
+  };
+  for (const [file, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(projectDir(ids), file)), { recursive: true });
+    fs.writeFileSync(path.join(projectDir(ids), file), content);
+  }
+}
+
+async function reset() {
+  await app.db.$transaction(TABLES.map(table => app.db[table].deleteMany()));
+  const folder = path.join(app.dataDir, 'local-db');
+  fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  const { a, b, c, admin } = people;
+  await addProject(idsA, [a, b, admin]);
+  await addProject(idsC, [c]);
+  fs.mkdirSync(path.join(folder, 'leftover'));
+  fs.writeFileSync(path.join(folder, 'leftover', 'note.txt'), 'x');
+}
+
+/** The whole database and data folder as { 'Table id' or 'file path': row or content } */
+async function snapshot() {
+  const all = {};
+  for (const { name } of Prisma.dmmf.datamodel.models)
+    for (const row of await app.db[name[0].toLowerCase() + name.slice(1)].findMany())
+      all[`${name} ${row.id ?? row.tokenHash ?? `${row.projectId} ${row.userId}`}`] = JSON.parse(JSON.stringify(row));
+  const folder = path.join(app.dataDir, 'local-db');
+  for (const entry of fs.readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    const file = path.join(entry.parentPath, entry.name);
+    const key = `file ${path.relative(folder, file).replaceAll('\\', '/')}`;
+    all[key] = { content: entry.isFile() ? fs.readFileSync(file, 'latin1') : null };
+  }
+  return all;
+}
+
+/** { key: the changed fields, a whole new row, or null when it is gone } */
+function changes(before, now) {
+  const found = {};
+  // The use of the AI is written down some time after the answer; it has a test of its own
+  const isLate = key => key.startsWith('LlmUsageLogs ');
+  for (const key of new Set([...Object.keys(before), ...Object.keys(now)])) {
+    if (isLate(key)) continue;
+    if (!now[key]) found[key] = null;
+    else {
+      const fields = Object.entries(now[key]).filter(
+        ([name, value]) => !before[key] || (name !== 'updateAt' && value !== before[key][name])
+      );
+      if (fields.length > 0) found[key] = Object.fromEntries(fields);
+    }
+  }
+  return found;
+}
+
+/** Copies of `own`, each with one id from `other`. In a list, the other id comes after an own one. */
+function withForeignIds(own, other) {
+  if (Buffer.isBuffer(own)) return [];
+  if (Array.isArray(own)) return own.flatMap((item, i) => withForeignIds(item, other[i]).map(bad => [...own, bad]));
+  if (own && typeof own === 'object')
+    return Object.keys(own).flatMap(key => withForeignIds(own[key], other[key]).map(bad => ({ ...own, [key]: bad })));
+  return own === other ? [] : [other];
+}
+
+/** Adds to every object the fields that nobody may choose, unless the row uses them */
+function forge(value) {
+  if (Array.isArray(value)) return value.map(forge);
+  if (!value || typeof value !== 'object') return value;
+  const fields = Object.entries(value).map(([key, inner]) => [key, forge(inner)]);
+  const other = { projectId: idsC.project, ownerId: idsC.user, userId: idsC.user };
+  return { id: FORGED, ...other, createAt: 0, ...Object.fromEntries(fields) };
+}
+
+async function send(person, method, route, project, { params = {}, query = {}, json, headers, body, form }) {
+  const url = route.replace(/\[(\w+)\]/g, (_, name) =>
+    encodeURIComponent(name === 'projectId' ? project : (params[name] ?? 'any'))
+  );
+  if (form) {
+    const data = new FormData();
+    for (const [name, [fileName, content]] of Object.entries(form)) data.set(name, new File([content], fileName));
+    const encoded = new Response(data);
+    headers = { 'content-type': encoded.headers.get('content-type') };
+    body = Buffer.from(await encoded.arrayBuffer());
+  }
+  return person.send(method, `/api/${url}?${new URLSearchParams(query)}`, { json, headers, body });
+}
+
+before(async () => {
+  app = await startApp();
+  const [a, b, c, admin] = await Promise.all(['user-a', 'user-b', 'user-c', 'admin'].map(name => app.login(name)));
+  people = { a, b, c, admin };
+  idsA = idsOf('Pa_1-x', a);
+  idsB = idsOf('Pa_1-x', b);
+  idsAdmin = idsOf('Pa_1-x', admin);
+  idsC = idsOf('Pc_1-x', c);
+  app.importDir = path.join(app.dataDir, 'folder to import');
+  fs.mkdirSync(app.importDir);
+  fs.writeFileSync(path.join(app.importDir, 'รูป 1.2.png'), PNG);
+});
+beforeEach(async () => {
+  await reset();
+  app.ai.reply = () => 'mock answer';
+});
+after(() => app?.stop());
+
+test('every wrapped handler has a row, and every row a handler', () => {
+  assert.deepEqual(Object.keys(ROWS).sort(), handlers.map(({ key }) => key).sort());
+  for (const key of Object.keys(ROWS)) if (/^(PUT|PATCH)/.test(key)) assert.ok(ROWS[key].saves, `${key} needs "saves"`);
+});
+
+describe('every handler', () => {
+  for (const { key, method, route } of handlers) {
+    const row = ROWS[key];
+    if (!row) continue; // reported above
+
+    test(key, async () => {
+      const { a, b, c, admin } = people;
+      const inProject = route.includes('[projectId]');
+      const [person, ids] = { owner: [a, idsA], admin: [admin, idsAdmin] }[row.as] ?? [b, idsB];
+      const before = await snapshot();
+
+      const refuse = async (who, project, request, what) => {
+        const { status, json, text } = await send(who, method, route, project, request);
+        assert.deepEqual([status, json], [404, { error: 'Not found' }], `${what}: ${JSON.stringify(request)} ${text}`);
+      };
+      if (inProject) await refuse(c, idsA.project, row.request(idsA), 'in the project of someone else');
+      if (row.as === 'admin') await refuse(c, idsC.project, row.request(idsC), 'without the role');
+      if (row.as) await refuse(b, idsA.project, row.request(idsB), 'without the role');
+      if (row.as === 'admin') await refuse(a, idsA.project, row.request(idsA), 'without the role');
+      const foreign = withForeignIds(row.request(idsC), row.request(idsA));
+      for (const request of foreign) await refuse(c, idsC.project, request, 'with an id from another project');
+      for (const request of withForeignIds(row.request(idsB), row.request(idsA)))
+        await refuse(b, idsA.project, request, 'with a model of someone else');
+      assert.deepEqual(changes(before, await snapshot()), {}, 'a refused request changes nothing');
+      assert.equal(app.ai.requests.length, app.aiRequests ?? 0, 'a refused request does not reach the AI');
+
+      // Without ids there is nothing to refuse, so the answer itself must stay within the project
+      if (foreign.length === 0 && !row.as) {
+        const { text } = await send(c, method, route, idsC.project, row.request(idsC));
+        assert.ok(!text.includes(secretOf(idsA)) && !text.includes(idsA.project), text);
+        const others = Object.keys(changes(before, await snapshot())).filter(name => name.includes(idsA.project));
+        assert.deepEqual(others, []);
+        await reset();
+      }
+
+      // People who may do it still can, and the fields that they may not choose are ignored
+      if (row.works !== false) {
+        const replies = [...(row.replies ?? ['mock answer'])];
+        app.ai.reply = () => (replies.length > 1 ? replies.shift() : replies[0]);
+        const now = await snapshot();
+        const request = row.request(ids);
+        const answer = await send(person, method, route, idsA.project, { ...request, json: forge(request.json) });
+        assert.equal(answer.status, row.status ?? 200, answer.text);
+        const changed = changes(now, await snapshot());
+        if (row.saves) assert.deepEqual(changed, row.saves(ids));
+        else if (method === 'GET') assert.deepEqual(changed, {});
+        else if (method === 'DELETE') assert.notDeepEqual(changed, {});
+        for (const bad of [FORGED, idsC.project, idsC.user, '1970-01-01'])
+          assert.ok(!JSON.stringify(changed).includes(bad), `${bad} was saved: ${JSON.stringify(changed)}`);
+        assert.ok(!answer.text.includes(secretOf(idsC)) && !answer.text.includes('TOKEN-'), answer.text);
+      }
+      app.aiRequests = app.ai.requests.length;
+    });
+  }
+
+  test('the use of the AI is counted for the project it happened in', async () => {
+    const { b } = people;
+    const { request } = ROWS[`POST ${P}/chunks/[chunkId]/clean`];
+    await send(b, 'POST', `${P}/chunks/[chunkId]/clean`, idsA.project, forge(request(idsB)));
+    for (let i = 0; i < 100 && (await app.db.llmUsageLogs.count()) === 0; i++)
+      await new Promise(resolve => setTimeout(resolve, 20));
+    const logs = await app.db.llmUsageLogs.findMany();
+    assert.deepEqual(
+      logs.map(({ projectId }) => projectId),
+      [idsA.project]
+    );
+  });
+});
+
+describe('projects, models and defaults belong to people', () => {
+  test('whoever creates a project owns it, and names only repeat between people', async () => {
+    const { b, c } = people;
+    const create = (person, json) => person.send('POST', '/api/projects', { json });
+    const made = await create(b, { name: 'Same', description: 'd', ownerId: c.user.id, id: FORGED });
+    assert.equal(made.status, 201, made.text);
+    assert.equal(made.json.ownerId, b.user.id);
+    const members = await app.db.projectMembers.findMany({ where: { projectId: made.json.id } });
+    assert.deepEqual(
+      members.map(({ userId }) => userId),
+      [b.user.id]
+    );
+    assert.equal((await create(b, { name: 'Same', description: 'd' })).status, 400);
+    assert.equal((await create(c, { name: 'Same', description: 'd' })).status, 201);
+  });
+
+  test('a copied project gets the models of the person who copies, not those of the others', async () => {
+    const { b } = people;
+    const json = { name: 'Copy', description: 'd', reuseConfigFrom: idsA.project };
+    const { json: copy } = await b.send('POST', '/api/projects', { json });
+    const models = await app.db.modelConfig.findMany({ where: { projectId: copy.id } });
+    assert.deepEqual(
+      models.map(({ apiKey, userId }) => [apiKey, userId]),
+      [[`KEY-${idsA.project}-user-b`, b.user.id]]
+    );
+  });
+
+  test('everybody has a default model of their own, and sees only their own models', async () => {
+    const { a, b } = people;
+    const url = `/api/projects/${idsA.project}`;
+    const defaults = async person => {
+      const list = (await person.send('GET', '/api/projects')).json.find(({ id }) => id === idsA.project);
+      const rest = await Promise.all(['', '/config', '/model-config'].map(part => person.send('GET', url + part)));
+      return [list, ...rest.map(({ json }) => json)].map(json => json.defaultModelConfigId);
+    };
+    const put = id => b.send('PUT', url, { json: { defaultModelConfigId: id } });
+    assert.equal((await put(idsB.model)).json.defaultModelConfigId, idsB.model);
+    assert.deepEqual(await defaults(b), Array(4).fill(idsB.model));
+    assert.deepEqual(await defaults(a), Array(4).fill(null));
+    assert.equal((await put(null)).json.defaultModelConfigId, null);
+    assert.deepEqual(await defaults(b), Array(4).fill(null));
+
+    const list = async () => (await b.send('GET', `${url}/model-config`)).json.data;
+    assert.deepEqual(
+      (await list()).map(({ id }) => id),
+      [idsB.model]
+    );
+    await app.db.modelConfig.delete({ where: { id: idsB.model } });
+    const fresh = await list();
+    assert.ok(fresh.length > 1 && fresh.every(({ userId }) => userId === b.user.id));
+    const json = { ...model(), id: '', providerName: 'p', temperature: 1, maxTokens: 9, topP: 1 };
+    assert.equal((await b.send('POST', `${url}/model-config`, { json })).json.userId, b.user.id);
+  });
+
+  test('migrated projects belong to the administrator who started it', async () => {
+    const { admin } = people;
+    const add = (id, uploadedFiles) => {
+      const folder = path.join(app.dataDir, 'local-db', id);
+      fs.mkdirSync(path.join(folder, 'files'), { recursive: true });
+      const write = (name, value) => fs.writeFileSync(path.join(folder, name), JSON.stringify(value));
+      write('config.json', { name: id, description: 'd', uploadedFiles });
+      write('model-config.json', [{ name: 'm', providerId: 'p', provider: 'p', endpoint: 'e', apiKey: 'k' }]);
+      write('questions.json', []);
+      write('datasets.json', []);
+      fs.writeFileSync(path.join(folder, 'files', 'doc.md'), 'x');
+    };
+    add('old-project', ['doc.md']);
+    add('bad-project', ['../../Pc_1-x/files/doc.md']);
+    const { json } = await admin.send('POST', '/api/projects/migrate');
+    let task;
+    for (let i = 0; i < 100 && task?.status !== 'completed'; i++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      ({ task } = (await admin.send('GET', `/api/projects/migrate?taskId=${json.taskId}`)).json);
+    }
+    assert.equal(task.status, 'completed');
+    const include = { ProjectMembers: true, ModelConfig: true, UploadFiles: true };
+    const project = await app.db.projects.findUnique({ where: { id: 'old-project' }, include });
+    const { id } = admin.user;
+    assert.deepEqual(
+      [project.ownerId, project.ProjectMembers[0].userId, project.ModelConfig[0].userId, project.UploadFiles.length],
+      [id, id, id, 1]
+    );
+    assert.equal(await app.db.projects.count({ where: { id: 'bad-project' } }), 0);
+  });
+});
+
+describe('files stay in the folder of their project', () => {
+  const BAD = ['../x', '..\\x', 'C:\\x', 'C:x', '/etc/x', 'a/b', 'a\\b', '../../Pc_1-x/files/doc'];
+  const url = part => `/api/projects/${idsA.project}/${part}`;
+  /** Nothing in the database or on disk may change, apart from what the request is allowed to */
+  async function refused(requests, status = 400) {
+    const now = await snapshot();
+    for (const [name, request] of requests) {
+      const answer = await request();
+      assert.equal(answer.status, status, `${name}: ${answer.text}`);
+    }
+    assert.deepEqual(changes(now, await snapshot()), {});
+  }
+
+  test('uploaded names', () =>
+    refused(
+      [...BAD, 'x\0'].map(name => [
+        name,
+        () =>
+          people.b.send('POST', url('files'), {
+            headers: { 'x-file-name': encodeURIComponent(`${name}.md`) },
+            body: 'x'
+          })
+      ])
+    ));
+
+  test('names in a request to split', () =>
+    refused([
+      ...BAD.map(name => [
+        name,
+        () => {
+          const fileNames = [
+            { fileName: 'doc.md', fileId: idsA.file },
+            { fileName: `${name}.md`, fileId: idsA.file }
+          ];
+          return people.b.send('POST', url('split'), { json: { fileNames, model: model() } });
+        }
+      ]),
+      ...[undefined, 'doc.md', [{ fileName: 'doc.md' }], ['doc.md']].map(fileNames => [
+        JSON.stringify(fileNames),
+        () => people.b.send('POST', url('split'), { json: { fileNames, model: model() } })
+      ])
+    ]));
+
+  test('names of a zip, of its entries and of a PDF', () => {
+    const upload = (part, name, content) => () =>
+      send(people.b, 'POST', `${P}/images/${part}`, idsA.project, { form: { file: [name, content] } });
+    return refused([
+      // Folders in a zip are left out, so only names that leave the zip are bad
+      ...BAD.filter(name => !/^a.b$/.test(name)).map(name => [
+        `entry ${name}`,
+        upload('zip-import', 'a.zip', zipOf(`${name}.png`))
+      ]),
+      ['entry ..', upload('zip-import', 'a.zip', zipOf('a/../../../x.png'))],
+      ...['../x', '..\\x', 'a/b'].flatMap(name => [
+        [name, upload('zip-import', `${name}.zip`, zipOf('new pic.png'))],
+        [name, upload('pdf-convert', `${name}.pdf`, PDF)]
+      ])
+    ]);
+  });
+
+  test('folders for administrators', async () => {
+    const { admin } = people;
+    const names = ['..', '.', '../leftover', '..\\x', 'a/b', '/etc', 'C:\\x', { a: 1 }, ['leftover']];
+    await refused(
+      ['open-directory', 'delete-directory'].flatMap(part =>
+        names.map(projectId => [
+          `${part} ${projectId}`,
+          () => admin.send('POST', `/api/projects/${part}`, { json: { projectId } })
+        ])
+      ),
+      500
+    );
+    await refused(
+      [idsC.project, idsC.project.toLowerCase()]
+        .filter(name => fs.existsSync(path.join(app.dataDir, 'local-db', name)))
+        .map(projectId => [
+          projectId,
+          () => admin.send('POST', '/api/projects/delete-directory', { json: { projectId } })
+        ]),
+      409
+    );
+  });
+
+  test('images are not imported from the data folder', async () => {
+    const link = path.join(app.dataDir, 'link');
+    const root = path.join(app.dataDir, 'local-db');
+    const images = path.join(root, idsC.project, 'images');
+    fs.symlinkSync(images, link, 'junction');
+    try {
+      const folders = [root, images, link, `local-db/${idsC.project}/images`, path.join(app.importDir, '../local-db')];
+      await refused(
+        [undefined, 'x', [], [1], [''], ...folders.map(folder => [app.importDir, folder])].map(directories => [
+          JSON.stringify(directories),
+          () => people.admin.send('POST', url('images'), { json: { directories } })
+        ])
+      );
+    } finally {
+      fs.rmSync(link);
+    }
+  });
+
+  test('a stored path or name does not lead out of the project', async () => {
+    const { b } = people;
+    const { db } = app;
+    const preview = () => b.send('GET', url(`preview/${idsA.file}`));
+    const where = { id: idsA.file };
+    await db.uploadFiles.update({ where, data: { path: path.join(projectDir(idsC), 'files') } });
+    assert.ok((await preview()).json.content.includes(secretOf(idsA)));
+
+    const fileName = `../../${idsC.project}/files/doc.md`;
+    await db.uploadFiles.update({ where, data: { fileName } });
+    assert.equal((await preview()).status, 400);
+    await db.images.update({ where: { id: idsA.image }, data: { imageName: `../../${idsC.project}/images/pic.png` } });
+    assert.equal((await b.send('GET', url(`images/${idsA.image}`))).json.data.base64, null);
+
+    // It can still be deleted, and the other project keeps its files
+    const now = await snapshot();
+    assert.equal((await b.send('DELETE', url(`files?fileId=${idsA.file}`), { json: {} })).status, 200);
+    assert.equal((await b.send('DELETE', url(`images?imageId=${idsA.image}`))).status, 200);
+    const changed = changes(now, await snapshot());
+    assert.deepEqual([changed[`UploadFiles ${idsA.file}`], changed[`Images ${idsA.image}`]], [null, null]);
+    assert.deepEqual(
+      Object.keys(changed).filter(key => key.startsWith('file ')),
+      [`file ${idsA.project}/toc/doc-toc.json`]
+    );
+  });
+});
+
+test('a provider that refuses the key does not look like an ended session', async t => {
+  const provider = http.createServer((req, res) => res.writeHead(401).end('{}')).listen(0, '127.0.0.1');
+  t.after(() => provider.close());
+  await once(provider, 'listening');
+  const json = { endpoint: `http://127.0.0.1:${provider.address().port}/v1`, providerId: 'openai', apiKey: 'wrong' };
+  const answer = await people.b.send('POST', '/api/llm/fetch-models', { json });
+  assert.deepEqual([answer.status, answer.json], [403, { error: 'Invalid API key' }]);
+});
+
+test('rows of another project are not reached through a row of the own project', async () => {
+  const { b } = people;
+  const url = part => `/api/projects/${idsA.project}/${part}`;
+  await app.db.questions.update({ where: { id: idsA.imageQuestion }, data: { templateId: idsC.template } });
+  const { text } = await b.send('GET', url(`images/${idsA.image}`));
+  assert.ok(text.includes(idsA.imageQuestion) && !text.includes(secretOf(idsC)), text);
+
+  // The person who runs the model decides what it answers
+  const replies = [QUESTIONS[0], JSON.stringify([{ question: 'q', label: 'l', templateId: idsC.template }])];
+  app.ai.reply = () => replies.shift();
+  const json = { model: model(), number: 1, language: 'en' };
+  assert.equal((await b.send('POST', url(`chunks/${idsA.chunk}/questions`), { json })).status, 200);
+  assert.equal(await app.db.questions.count({ where: { projectId: idsA.project, templateId: idsC.template } }), 1);
+
+  // Migrated chunks may have an empty file id
+  await app.db.chunks.update({ where: { id: idsC.chunk }, data: { fileId: '' } });
+  for (const array of [undefined, [''], [null], [idsA.file, '']])
+    assert.equal((await b.send('POST', url('chunks'), { json: { array } })).status, 400, JSON.stringify(array));
+});

@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db as prisma } from '@/lib/db/index';
 import { getImageDetailWithQuestions } from '@/lib/services/images';
+import { withAuth } from '@/lib/auth/guard';
 
 // 获取下一个有未标注问题的图片
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
 
@@ -36,4 +37,4 @@ export async function GET(request, { params }) {
     console.error('Failed to get next unanswered image:', error);
     return NextResponse.json({ error: error.message || 'Failed to get next unanswered image' }, { status: 500 });
   }
-}
+});

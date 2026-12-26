@@ -4,9 +4,11 @@ import { importImagesFromDirectories } from '@/lib/services/images';
 import fs from 'fs/promises';
 import path from 'path';
 import AdmZip from 'adm-zip';
+import { HttpError, withAuth } from '@/lib/auth/guard';
+import { projectFile } from '@/lib/util/project-file';
 
 // 压缩包解压并导入图片
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   let tempZipPath = null;
   let tempExtractDir = null;
 
@@ -23,12 +25,13 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: '只支持 ZIP 格式的压缩包' }, { status: 400 });
     }
 
+    await projectFile(projectId, 'temp', zipFile.name);
     const projectPath = await getProjectPath(projectId);
     const tempDir = path.join(projectPath, 'temp');
     await fs.mkdir(tempDir, { recursive: true });
 
     // 1. 保存压缩包到临时目录
-    tempZipPath = path.join(tempDir, `temp_${Date.now()}_${path.basename(zipFile.name)}`);
+    tempZipPath = path.join(tempDir, `temp_${Date.now()}_${zipFile.name}`);
     const zipBuffer = Buffer.from(await zipFile.arrayBuffer());
     await fs.writeFile(tempZipPath, zipBuffer);
 
@@ -47,23 +50,23 @@ export async function POST(request, { params }) {
 
     // 遍历压缩包中的所有文件
     for (const entry of zipEntries) {
+      // Folders in the zip are left out, but no entry may point outside of it
+      const steps = entry.entryName.split(/[\\/]/);
+      const fileName = steps.at(-1);
+      if (steps.includes('..') || steps[0] === '' || /^[a-z]:/i.test(entry.entryName)) {
+        throw new HttpError(400, 'Invalid file name in the zip file');
+      }
+
       // 跳过目录和隐藏文件
-      if (
-        entry.isDirectory ||
-        entry.entryName.startsWith('__MACOSX') ||
-        path.basename(entry.entryName).startsWith('.')
-      ) {
+      if (entry.isDirectory || entry.entryName.startsWith('__MACOSX') || fileName.startsWith('.')) {
         continue;
       }
 
-      const ext = path.extname(entry.entryName).toLowerCase();
+      const ext = path.extname(fileName).toLowerCase();
       if (imageExtensions.includes(ext)) {
-        // 提取文件名（不包含路径）
-        const fileName = path.basename(entry.entryName);
-        const targetPath = path.join(tempExtractDir, fileName);
-
         // 解压文件
-        zip.extractEntryTo(entry, tempExtractDir, false, true, false, fileName);
+        const folder = path.join('temp', path.basename(tempExtractDir));
+        await fs.writeFile(await projectFile(projectId, folder, fileName), entry.getData());
         extractedCount++;
       }
     }
@@ -118,10 +121,13 @@ export async function POST(request, { params }) {
         }
         await fs.rmdir(tempExtractDir).catch(() => {});
       }
+      // Only goes when it is empty
+      if (tempZipPath) await fs.rmdir(path.dirname(tempZipPath)).catch(() => {});
     } catch (cleanupErr) {
       console.warn('清理临时文件失败:', cleanupErr);
     }
 
+    if (error instanceof HttpError) throw error;
     return NextResponse.json({ error: error.message || 'Failed to import ZIP' }, { status: 500 });
   }
-}
+});

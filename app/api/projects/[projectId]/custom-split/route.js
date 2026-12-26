@@ -3,6 +3,8 @@ import { saveChunks, deleteChunksByFileId } from '@/lib/db/chunks';
 import path from 'path';
 import fs from 'fs/promises';
 import { getProjectRoot } from '@/lib/db/base';
+import { getUploadFileInfoById } from '@/lib/db/upload-files';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * 处理自定义分块请求
@@ -10,46 +12,51 @@ import { getProjectRoot } from '@/lib/db/base';
  * @param {Object} params - 路由参数
  * @returns {Promise<Response>} - 响应对象
  */
-export async function POST(request, { params }) {
-  try {
-    const { projectId } = params;
-    const { fileId, fileName, content, splitPoints } = await request.json();
-
-    // 参数验证
-    if (!projectId || !fileId || !fileName || !content || !splitPoints) {
-      return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
-    }
-
-    // 获取项目根目录
-    const projectRoot = await getProjectRoot();
-    const projectPath = path.join(projectRoot, projectId);
-
-    // 检查项目是否存在
+export const POST = withAuth(
+  { scope: 'project', ids: { body: { fileId: 'uploadFiles' } } },
+  async (request, { params }) => {
     try {
-      await fs.access(projectPath);
+      const { projectId } = params;
+      const { fileId, content, splitPoints } = await request.json();
+
+      // 参数验证
+      if (!projectId || !fileId || !content || !splitPoints) {
+        return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
+      }
+
+      // 获取项目根目录
+      const projectRoot = await getProjectRoot();
+      const projectPath = path.join(projectRoot, projectId);
+
+      // 检查项目是否存在
+      try {
+        await fs.access(projectPath);
+      } catch (error) {
+        return NextResponse.json({ error: 'Project does not exist' }, { status: 404 });
+      }
+
+      const { fileName } = await getUploadFileInfoById(fileId);
+
+      // 先删除该文件已有的文本块
+      await deleteChunksByFileId(projectId, fileId);
+
+      // 根据分块点将文件内容分割成多个块
+      const customChunks = generateCustomChunks(projectId, fileId, fileName, content, splitPoints);
+
+      // 保存新的文本块
+      await saveChunks(customChunks);
+
+      return NextResponse.json({
+        success: true,
+        message: 'Custom chunks saved successfully',
+        totalChunks: customChunks.length
+      });
     } catch (error) {
-      return NextResponse.json({ error: 'Project does not exist' }, { status: 404 });
+      console.error('自定义分块处理出错:', String(error));
+      return NextResponse.json({ error: error.message || 'Failed to process custom split request' }, { status: 500 });
     }
-
-    // 先删除该文件已有的文本块
-    await deleteChunksByFileId(projectId, fileId);
-
-    // 根据分块点将文件内容分割成多个块
-    const customChunks = generateCustomChunks(projectId, fileId, fileName, content, splitPoints);
-
-    // 保存新的文本块
-    await saveChunks(customChunks);
-
-    return NextResponse.json({
-      success: true,
-      message: 'Custom chunks saved successfully',
-      totalChunks: customChunks.length
-    });
-  } catch (error) {
-    console.error('自定义分块处理出错:', String(error));
-    return NextResponse.json({ error: error.message || 'Failed to process custom split request' }, { status: 500 });
   }
-}
+);
 
 /**
  * 根据分块点生成自定义文本块

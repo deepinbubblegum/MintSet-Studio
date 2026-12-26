@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getImageByName } from '@/lib/db/images';
 import imageService from '@/lib/services/images';
+import { withAuth } from '@/lib/auth/guard';
 
 // 生成图片问题
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { imageName, count = 3, model, language = 'zh' } = await request.json();
@@ -24,7 +25,7 @@ export async function POST(request, { params }) {
 
     // 调用图片问题生成服务
     const result = await imageService.generateQuestionsForImage(projectId, image.id, {
-      model,
+      model: { ...model, projectId },
       language,
       count
     });
@@ -37,4 +38,4 @@ export async function POST(request, { params }) {
     console.error('Failed to generate image questions:', error);
     return NextResponse.json({ error: error.message || 'Failed to generate questions' }, { status: 500 });
   }
-}
+});
