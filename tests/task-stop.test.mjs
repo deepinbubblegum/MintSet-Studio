@@ -229,6 +229,55 @@ describe('the check', () => {
     await assert.rejects(running, TaskStoppedError);
   });
 
+  test('a stop is no failure of the AI in the statistics, and an answer that came keeps its tokens', async () => {
+    const task = await makeTask();
+    ai.hold();
+    const rejected = assert.rejects(
+      runTask(task, () => new LLMClient(model).getResponse('x')),
+      TaskStoppedError
+    );
+    await ai.waitFor(1);
+    await stop(task.id);
+    await rejected;
+    const release = ai.hold();
+    const late = assert.rejects(
+      runForUser(person, () => new LLMClient(model).getResponse('x')),
+      TaskStoppedError
+    );
+    await ai.waitFor(2);
+    await removeMember();
+    release();
+    await late;
+    await sleep(200);
+    const logs = await db.llmUsageLogs.findMany();
+    assert.deepEqual(
+      logs.map(({ status, totalTokens }) => [status, totalTokens]),
+      [['SUCCESS', 2]]
+    );
+  });
+
+  test('a stream ends quietly after a stop', async t => {
+    for (const providerId of ['openai', 'ollama']) {
+      const { id } = await makeTask();
+      const release = ai.holdMidway();
+      const count = ai.requests.length;
+      const response = await runInTask(id, () => new LLMClient({ ...model, providerId }).chatStreamAPI('x'));
+      const errors = [];
+      const { mock } = t.mock.method(console, 'error', (...args) => errors.push(args.join(' ')));
+      const text = response.text();
+      await ai.waitFor(count + 1);
+      await stop(id);
+      await text;
+      mock.restore();
+      release();
+      assert.deepEqual(
+        errors.filter(error => error.includes('处理数据流时出错')),
+        [],
+        providerId
+      );
+    }
+  });
+
   test('a task without a model runs, one that lost its model does not', async () => {
     const without = await makeTask({ modelConfigId: null, modelInfo: '{}' });
     await runTask(without, () => assertActive());
@@ -259,8 +308,8 @@ describe('the check', () => {
     await ai.closed(2);
     await assert.rejects(ask(), TaskStoppedError);
     assert.equal(ai.requests.length, 2);
+    assert.equal(globalThis.__taskControllers.has(task.id), false, 'a refused request leaves nothing behind');
     // Inside runTask it is the same controller, which runTask takes away
-    abortTasks([task.id]);
     const other = await makeTask();
     await runTask(other, async () => {
       const signal = currentSignal();
@@ -540,26 +589,71 @@ describe('deleting', () => {
   });
 });
 
+test('a vote while a blind test is deleted leaves no result behind', async t => {
+  process.env.INTERNAL_AUTH_SECRET = 'the secret';
+  const { createSession } = await import('@/lib/auth/session');
+  const { DELETE } = await import('@/app/api/projects/[projectId]/blind-test-tasks/[taskId]/route');
+  const { POST } = await import('@/app/api/projects/[projectId]/blind-test-tasks/[taskId]/vote/route');
+  const headers = { cookie: `easy_dataset_session=${await createSession('b')}` };
+  await seed();
+  const detail = JSON.stringify({ evalDatasetIds: ['e1', 'e2'], currentIndex: 0 });
+  const task = await makeTask({ taskType: 'blind-test', totalCount: 2, detail });
+  const params = { projectId, taskId: task.id };
+  const vote = () => {
+    const body = JSON.stringify({ vote: 'left', questionId: 'e1' });
+    return POST(new Request('http://localhost/x', { method: 'POST', headers, body }), { params });
+  };
+  // The vote arrives right after the results are deleted
+  let voted;
+  const { deleteMany } = db.evalResults;
+  t.after(() => (db.evalResults.deleteMany = deleteMany));
+  db.evalResults.deleteMany = async args => {
+    const deleted = await deleteMany(args);
+    voted = await vote();
+    return deleted;
+  };
+  const response = await DELETE(new Request('http://localhost/x', { method: 'DELETE', headers }), { params });
+  assert.deepEqual([response.status, voted.status], [200, 404]);
+  assert.equal(await db.evalResults.count(), 0);
+});
+
 test('a restart goes on only for people who may still use the project', async () => {
   await seedFor('answer-generation');
   await db.questions.delete({ where: { id: 'q2' } });
   await db.users.create({ data: { id: 'c', username: 'user-c', passwordHash: 'x', disabled: true } });
   await db.projectMembers.create({ data: { projectId, userId: 'c' } });
   const taskType = 'answer-generation';
-  await makeTask({ id: 'nobody', taskType, userId: null });
-  await makeTask({ id: 'disabled', taskType, userId: 'c' });
-  await makeTask({ id: 'stranger', taskType, userId: 'gone' });
-  await makeTask({ id: 'lost', taskType, modelConfigId: null });
-  await makeTask({ id: 'other', taskType: 'data-cleaning' });
-  await makeTask({ id: 'stopped', taskType, status: 3 });
-  await makeTask({ id: 'fine', taskType });
+  const makeOld = data => makeTask({ createAt: new Date(performance.timeOrigin - 1), ...data });
+  await makeOld({ id: 'nobody', taskType, userId: null });
+  await makeOld({ id: 'disabled', taskType, userId: 'c' });
+  await makeOld({ id: 'stranger', taskType, userId: 'gone' });
+  await makeOld({ id: 'lost', taskType, modelConfigId: null });
+  await makeOld({ id: 'other', taskType: 'data-cleaning' });
+  await makeOld({ id: 'stopped', taskType, status: 3 });
+  await makeOld({ id: 'fine', taskType });
+  // Nothing imports the recovery for a blind test, so somebody can go on with one before it runs
+  await makeOld({ id: 'old test', taskType: 'blind-test' });
+  await makeTask({ id: 'new test', taskType: 'blind-test' });
+  ai.holdMidway();
+  const read = async id => {
+    const response = await runInTask(id, () => new LLMClient(model).chatStreamAPI('x'));
+    return response.text();
+  };
+  const oldAnswer = read('old test');
+  await ai.waitFor(1);
+  const newAnswer = read('new test');
+  await ai.waitFor(2);
   delete process.env.INITED;
   await recoverPendingTasks();
-  for (let i = 0; i < 250 && (await db.task.count({ where: { status: 0 } })) > 0; i++) await sleep(20);
+  for (let i = 0; i < 250 && (await db.task.count({ where: { status: 0 } })) > 1; i++) await sleep(20);
   const statuses = Object.fromEntries((await db.task.findMany()).map(({ id, status }) => [id, status]));
   const stopped = { nobody: 3, disabled: 3, stranger: 3, lost: 3, stopped: 3 };
-  assert.deepEqual(statuses, { ...stopped, other: 2, fine: 1 });
-  assert.equal(ai.requests.length, 2, 'an answer and its thoughts, for one task');
+  assert.deepEqual(statuses, { ...stopped, other: 2, fine: 1, 'old test': 2, 'new test': 0 });
+  assert.equal(ai.requests.length, 4, 'an answer and its thoughts, for one task, and the tests');
+  await ai.closed(1);
+  assert.deepEqual([Boolean(ai.requests[0].closedAt), Boolean(ai.requests[1].closedAt)], [true, false]);
+  await stop('new test');
+  await Promise.allSettled([oldAnswer, newAnswer]);
 });
 
 describe('PDF files', () => {

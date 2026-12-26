@@ -22,6 +22,7 @@ export default function useBlindTestDetail(projectId, taskId) {
   const [streamingA, setStreamingA] = useState(false);
   const [streamingB, setStreamingB] = useState(false);
   const abortControllerRef = useRef(null);
+  const stoppingRef = useRef(false);
   const hasAutoLoadedRef = useRef(false);
 
   // 投票状态
@@ -200,6 +201,8 @@ export default function useBlindTestDetail(projectId, taskId) {
           setStreaming(false);
         } catch (err) {
           if (err.name === 'AbortError') return;
+          // The stop ends the answers before its own request comes back
+          if (stoppingRef.current) return setStreaming(false);
           console.error(`模型${modelType}错误:`, err);
           const modelDuration = Date.now() - modelStartTime;
           setAnswer(prev => ({
@@ -287,6 +290,7 @@ export default function useBlindTestDetail(projectId, taskId) {
   const interruptTask = useCallback(async () => {
     if (!projectId || !taskId) return false;
 
+    stoppingRef.current = true;
     try {
       const response = await fetch(`/api/projects/${projectId}/blind-test-tasks/${taskId}`, {
         method: 'PUT',
@@ -312,6 +316,8 @@ export default function useBlindTestDetail(projectId, taskId) {
       console.error('中断任务失败:', err);
       setError('中断任务失败');
       return false;
+    } finally {
+      stoppingRef.current = false;
     }
   }, [projectId, taskId, loadTask]);
 

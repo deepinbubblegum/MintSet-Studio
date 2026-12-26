@@ -166,16 +166,16 @@ export const DELETE = withAuth(
         return NextResponse.json({ code: 404, error: 'Task not found' }, { status: 404 });
       }
 
-      // Delete related EvalResults first
-      await db.evalResults.deleteMany({
-        where: { taskId, projectId }
-      });
-
-      // Then delete the task
+      // Delete the task first: while it runs, a vote can save another result
       await db.task.delete({
         where: { id: taskId }
       });
       abortTasks([taskId]);
+
+      // Delete evaluation results
+      await db.evalResults.deleteMany({
+        where: { taskId, projectId }
+      });
 
       return NextResponse.json({
         code: 0,

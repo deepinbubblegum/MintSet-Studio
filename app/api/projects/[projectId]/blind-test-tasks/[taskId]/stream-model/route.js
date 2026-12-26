@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import LLMClient from '@/lib/llm/core/index';
-import { runInTask } from '@/lib/services/task-context';
+import { runInTask, TaskStoppedError } from '@/lib/services/task-context';
 import { loadModel } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 
@@ -94,6 +94,8 @@ export const POST = withAuth(
       });
     } catch (error) {
       if (error instanceof HttpError) throw error;
+      // The same as after a stop in the middle of the answer: it ends
+      if (error instanceof TaskStoppedError || request.signal.aborted) return new Response('');
       console.error(`Model ${modelType} streaming call failed:`, String(error));
       return NextResponse.json({ error: error.message }, { status: 500 });
     }

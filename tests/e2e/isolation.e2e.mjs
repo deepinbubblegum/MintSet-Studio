@@ -2403,6 +2403,7 @@ describe('tasks', () => {
             const from = app.ai.requests.length;
             const sent = () => app.ai.requests.slice(from);
             const isBefore = moment === 'before';
+            const logged = app.output().length;
             release = isBefore ? app.ai.hold() : app.ai.holdMidway();
             const both = ['A', 'B'].map(model => ask(model));
             await app.ai.waitFor(from + 2);
@@ -2411,8 +2412,10 @@ describe('tasks', () => {
             for (const reader of readers) assert.equal((await reader.read()).done, false);
             assert.equal((await end()).status, 200);
             await closed(sent);
-            if (isBefore) for (const { status } of await Promise.all(both)) assert.equal(status, 500);
-            for (const reader of readers) await reader.cancel().catch(() => {});
+            // The browser gets an answer that ends, not a broken one
+            if (isBefore) for (const answer of await Promise.all(both)) assert.equal(await answer.text(), '');
+            for (const reader of readers) while (!(await reader.read()).done);
+            assert.doesNotMatch(app.output().slice(logged), /error|failed|\n +at /i);
             assert.equal(sent().length, 2);
             assert.ok([3, undefined].includes(await statusOf(idsA.task)));
           });
@@ -2517,12 +2520,6 @@ test('files for LLaMA Factory are written in the folder of the project', async (
 
 // Last, because it starts the app again
 test('tasks that were stored with ids of another project do not reach it after a restart', async () => {
-  const { dataDir } = app;
-  await app.stop({ keep: true });
-  app = await startApp({ dataDir });
-  const c = await app.login('user-c');
-  // The pretended AI has started again too
-  await app.db.modelConfig.update({ where: { id: idsC.model }, data: { endpoint: app.ai.url } });
   const add = (id, taskType, note) =>
     app.db.task.create({
       data: {
@@ -2543,12 +2540,37 @@ test('tasks that were stored with ids of another project do not reach it after a
   // Older tasks do not say who started them
   await add('nobody', 'answer-generation', {});
   await app.db.task.update({ where: { id: 'nobody' }, data: { userId: null } });
+  await addSecondModel(idsC);
+
+  const { dataDir } = app;
+  await app.stop({ keep: true });
+  app = await startApp({ dataDir });
+  const c = await app.login('user-c');
+  // The pretended AI has started again too
+  await app.db.modelConfig.updateMany({ data: { endpoint: app.ai.url } });
+
   // First the questions, then the same with labels
   app.ai.reply = body => QUESTIONS[JSON.stringify(body).includes('What is it') ? 1 : 0];
+  // A blind test of this run, in the middle of an answer
+  const blind = `/api/projects/${idsC.project}/blind-test-tasks`;
+  const pair = {
+    modelA: { id: idsC.model },
+    modelB: { id: `${idsC.model}-2` },
+    evalDatasetIds: [idsC.evalDataset]
+  };
+  const created = await c.send('POST', blind, { json: pair });
+  assert.equal(created.status, 200, created.text);
+  const testId = created.json.data.id;
+  const release = app.ai.holdMidway();
+  const answer = c.send('POST', `${blind}/${testId}/stream-model?model=A`);
+  await app.ai.waitFor(1);
   const before = await snapshot();
   await c.send('GET', `/api/projects/${idsC.project}/tasks`);
-  await untilNoTask({ status: 0 });
+  await untilNoTask({ status: 0, id: { not: testId } });
   const after = await snapshot();
+  assert.deepEqual([after[`Task ${testId}`].status, app.ai.requests[0].closedAt], [0, undefined]);
+  release();
+  assert.equal((await answer).text, QUESTIONS[0]);
   assert.deepEqual(
     ['foreign', 'files', 'questions', 'answers', 'nobody'].map(id => after[`Task ${id}`].status),
     [1, 2, 1, 1, 3],
