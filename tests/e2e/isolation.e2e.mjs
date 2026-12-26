@@ -645,9 +645,8 @@ const ROWS = {
     replies: ['mock answer', '{"score":1,"reason":"fine"}'],
     request: ids => ({
       json: {
-        models: [{ modelId: 'mock', providerId: 'openai' }],
-        judgeModelId: 'mock-2',
-        judgeProviderId: 'openai',
+        models: [{ modelConfigId: ids.model }],
+        judgeModelConfigId: `${ids.model}-2`,
         evalDatasetIds: [ids.evalDataset],
         language: 'en',
         customScoreAnchors: { open_ended: [{ range: '1.0', description: 'good' }] }
@@ -1940,6 +1939,36 @@ describe('tasks', () => {
     ]);
   });
 
+  test('PDF files are not converted by Ollama, nor by a model that sees no pictures', async () => {
+    const note = { fileList: [{ fileId: idsA.file }], strategy: 'vision', domainTreeAction: 'keep' };
+    for (const data of [{ providerId: 'Ollama' }, { providerId: 'openai', type: 'text' }]) {
+      await app.db.modelConfig.update({ where: { id: idsB.model }, data });
+      const answer = () => start('file-processing', { ...note, visionModelConfigId: idsB.model });
+      await refused([[400, answer]]);
+      assert.match((await answer()).json.error, /cannot convert PDF files/);
+    }
+  });
+
+  test('a file task in which every file fails does not end as successful', async () => {
+    const row = await app.db.uploadFiles.findUnique({ where: { id: idsA.file } });
+    await app.db.uploadFiles.create({ data: { ...row, id: 'missing', fileName: 'missing.pdf', fileExt: '.pdf' } });
+    const asked = app.ai.requests.length;
+    const process = async (...ids) => {
+      const note = { strategy: 'default', domainTreeAction: 'rebuild', fileList: ids.map(fileId => ({ fileId })) };
+      const task = await ended(await start('file-processing', note));
+      return [task.status, JSON.parse(task.detail)];
+    };
+    const [status, { stepInfo, errorList }] = await process('missing');
+    assert.equal(status, 2);
+    assert.match(stepInfo, /^File processing failed/);
+    assert.equal(errorList.length, 1);
+    assert.equal(app.ai.requests.length, asked, 'there is nothing new for the domain tree');
+
+    app.ai.reply = () => '[{"label":"1 New"}]';
+    const [mixed, detail] = await process('missing', idsA.file);
+    assert.deepEqual([mixed, detail.errorList.length, detail.processedFiles], [1, 1, 1]);
+  });
+
   test('a file task takes the project and the names from the database', async () => {
     app.ai.reply = () => '[{"label":"1 New"}]';
     const before = await snapshot();
@@ -2053,30 +2082,73 @@ describe('tasks', () => {
   });
 
   describe('evaluations', () => {
-    const mock = { modelId: 'mock', providerId: 'openai' };
-    const second = { modelId: 'mock-2', providerId: 'openai' };
     const evaluate = json => () => people.b.send('POST', url('eval-tasks'), { json });
 
     test('only take questions of the project and own models', async () => {
-      // A has both models, B only one
-      await addSecondModel(idsA);
-      const good = {
-        models: [mock],
-        judgeModelId: 'mock',
-        judgeProviderId: 'openai',
-        evalDatasetIds: [idsA.evalDataset]
-      };
+      const own = { modelConfigId: idsB.model };
+      const good = { models: [own], evalDatasetIds: [idsA.evalDataset] };
+      await refused([[400, evaluate(good)]]); // An open question needs a judge
       await app.db.evalDatasets.update({ where: { id: idsA.evalDataset }, data: { questionType: 'true_false' } });
       await refused([
-        [400, evaluate({ ...good, models: [mock, second] })],
-        [400, evaluate({ ...good, judgeModelId: 'mock-2' })],
-        ...[undefined, [], 'mock', [{}], [{ modelId: { not: '' }, providerId: { not: '' } }]].map(models => [
+        ...[idsA.model, idsB.model, 'deleted', { not: '' }].map(id => [
           400,
-          evaluate({ ...good, models })
+          evaluate({ ...good, judgeModelConfigId: id })
         ]),
+        ...[
+          undefined,
+          [],
+          'mock',
+          [{}],
+          [null],
+          [{ modelConfigId: { not: '' } }],
+          [own, { modelConfigId: idsA.model }],
+          [{ modelId: 'mock', providerId: 'openai' }]
+        ].map(models => [400, evaluate({ ...good, models })]),
         ...[undefined, [], [''], idsA.evalDataset].map(ids => [400, evaluate({ ...good, evalDatasetIds: ids })]),
         [404, evaluate({ ...good, evalDatasetIds: [idsA.evalDataset, idsC.evalDataset] })]
       ]);
+    });
+
+    test('use the chosen models, also when another one has the same names', async () => {
+      await addSecondModel(idsB);
+      const [first, second] = [idsB.model, `${idsB.model}-2`];
+      for (const id of [first, second]) {
+        const row = await app.db.modelConfig.update({ where: { id }, data: { apiKey: `KEY ${id}` } });
+        const twin = `${id}-twin`;
+        await app.db.modelConfig.create({ data: { ...row, id: twin, apiKey: `KEY ${twin}`, status: 0 } });
+      }
+      for (const [chosen, judge] of [
+        [first, `${second}-twin`],
+        [`${first}-twin`, second]
+      ]) {
+        const replies = ['mock answer', '{"score":1,"reason":"fine"}'];
+        app.ai.reply = () => replies.shift();
+        const asked = app.ai.requests.length;
+        const json = {
+          models: [{ modelConfigId: chosen, modelId: 'mock', providerId: 'openai' }],
+          judgeModelConfigId: judge,
+          judgeModelId: 'mock-2',
+          judgeProviderId: 'openai',
+          evalDatasetIds: [idsA.evalDataset]
+        };
+        const answer = await evaluate(json)();
+        assert.equal(answer.status, 200, answer.text);
+        const [{ id }] = answer.json.data;
+        await untilNoTask({ id, status: 0 });
+        assert.deepEqual(
+          app.ai.requests.slice(asked).map(({ key }) => key),
+          [`KEY ${chosen}`, `KEY ${judge}`]
+        );
+
+        // What the pages show
+        const { items } = (await people.b.send('GET', url('eval-tasks'))).json.data;
+        const { task } = (await people.b.send('GET', url(`eval-tasks/${id}`))).json.data;
+        for (const { status, modelInfo, detail } of [items.find(item => item.id === id), task]) {
+          assert.deepEqual([status, detail.finalScore], [1, 100]);
+          assert.deepEqual([modelInfo.modelName, modelInfo.providerName], ['mock', 'p']);
+          assert.deepEqual([detail.judgeModelId, detail.judgeProviderId], ['mock-2', 'openai']);
+        }
+      }
     });
 
     test('leave results about questions of other projects out', async () => {

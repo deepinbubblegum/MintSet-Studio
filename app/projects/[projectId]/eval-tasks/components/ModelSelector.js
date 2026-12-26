@@ -18,8 +18,6 @@ import { useTranslation } from 'react-i18next';
 export default function ModelSelector({ models, selectedModels, onSelectionChange, error }) {
   const { t } = useTranslation();
 
-  const getModelKey = model => `${model.providerId}::${model.modelId}`;
-
   const handleChange = event => {
     const {
       target: { value }
@@ -28,9 +26,9 @@ export default function ModelSelector({ models, selectedModels, onSelectionChang
     onSelectionChange(typeof value === 'string' ? value.split(',') : value);
   };
 
-  const getModelLabel = modelKey => {
-    const model = models.find(m => getModelKey(m) === modelKey);
-    if (!model) return modelKey;
+  const getModelLabel = id => {
+    const model = models.find(m => m.id === id);
+    if (!model) return id;
     return `${model.providerName || model.providerId} / ${model.modelName || model.modelId}`;
   };
 
@@ -67,17 +65,12 @@ export default function ModelSelector({ models, selectedModels, onSelectionChang
               </Typography>
             </MenuItem>
           ) : (
-            models.map(model => {
-              const modelKey = getModelKey(model);
-              return (
-                <MenuItem key={modelKey} value={modelKey}>
-                  <Checkbox checked={selectedModels.includes(modelKey)} />
-                  <ListItemText
-                    primary={`${model.providerName || model.providerId} / ${model.modelName || model.modelId}`}
-                  />
-                </MenuItem>
-              );
-            })
+            models.map(model => (
+              <MenuItem key={model.id} value={model.id}>
+                <Checkbox checked={selectedModels.includes(model.id)} />
+                <ListItemText primary={getModelLabel(model.id)} />
+              </MenuItem>
+            ))
           )}
         </Select>
         <FormHelperText>{error || t('evalTasks.selectModelsHint')}</FormHelperText>

@@ -70,7 +70,7 @@ export default function useFileProcessing(projectId) {
         //提示后台任务进行中
         toast.success(t('textSplit.pdfProcessingToast'));
       } catch (error) {
-        toast.error(t('textSplit.pdfProcessingFailed') + error.message || '');
+        toast.error(t('textSplit.pdfProcessingFailed') + (error.response?.data?.error || error.message));
       }
     },
     [projectId, t, resetProgress, model]

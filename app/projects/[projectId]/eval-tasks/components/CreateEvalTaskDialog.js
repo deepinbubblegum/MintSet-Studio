@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import ModelSelector from './ModelSelector';
 import QuestionFilter from './QuestionFilter';
 import ScoreAnchorsForm from './ScoreAnchorsForm';
+import { isSameModel } from '@/lib/util/model';
 import { useEvalTaskForm } from '../hooks/useEvalTaskForm';
 
 import { useEffect } from 'react';
@@ -77,7 +78,7 @@ export default function CreateEvalTaskDialog({ open, onClose, projectId, onSucce
     typeStats[d.questionType] = (typeStats[d.questionType] || 0) + 1;
   });
 
-  const getModelKey = model => `${model.providerId}::${model.modelId}`;
+  const isBeingTested = model => models.some(m => selectedModels.includes(m.id) && isSameModel(m, model));
 
   const handleModelSelectionChange = newSelection => {
     setSelectedModels(newSelection);
@@ -105,7 +106,7 @@ export default function CreateEvalTaskDialog({ open, onClose, projectId, onSucce
     }
 
     // 验证教师模型不在测试模型中
-    if (judgeModel && selectedModels.includes(judgeModel)) {
+    if (models.some(m => m.id === judgeModel && isBeingTested(m))) {
       setError(t('evalTasks.errorJudgeSameAsTest'));
       return;
     }
@@ -113,21 +114,6 @@ export default function CreateEvalTaskDialog({ open, onClose, projectId, onSucce
     try {
       setSubmitting(true);
       setError('');
-
-      // 解析选中的模型
-      const models = selectedModels.map(m => {
-        const [providerId, modelId] = m.split('::');
-        return { modelId, providerId }; // 注意顺序：modelId 在前
-      });
-
-      // 解析教师模型
-      let judgeModelId = null;
-      let judgeProviderId = null;
-      if (judgeModel) {
-        const [pId, mId] = judgeModel.split('::');
-        judgeProviderId = pId;
-        judgeModelId = mId;
-      }
 
       // 调用后端采样接口获取题目 ID
       const sampleBody = {
@@ -171,9 +157,8 @@ export default function CreateEvalTaskDialog({ open, onClose, projectId, onSucce
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          models, // 后端期望的字段名
-          judgeModelId, // 分开传递
-          judgeProviderId, // 分开传递
+          models: selectedModels.map(modelConfigId => ({ modelConfigId })),
+          judgeModelConfigId: judgeModel || undefined,
           evalDatasetIds: ids,
           language: i18n.language,
           customScoreAnchors: Object.keys(customScoreAnchors).length > 0 ? customScoreAnchors : undefined
@@ -271,18 +256,12 @@ export default function CreateEvalTaskDialog({ open, onClose, projectId, onSucce
                     <em>{t('evalTasks.selectJudgeModelPlaceholder')}</em>
                   </MenuItem>
                   {models
-                    .filter(m => {
-                      const key = `${m.providerId}::${m.modelId}`;
-                      return !selectedModels.includes(key);
-                    })
-                    .map(model => {
-                      const key = `${model.providerId}::${model.modelId}`;
-                      return (
-                        <MenuItem key={key} value={key}>
-                          {model.providerName} / {model.modelName}
-                        </MenuItem>
-                      );
-                    })}
+                    .filter(model => !isBeingTested(model))
+                    .map(model => (
+                      <MenuItem key={model.id} value={model.id}>
+                        {model.providerName} / {model.modelName}
+                      </MenuItem>
+                    ))}
                 </Select>
                 <FormHelperText>{t('evalTasks.selectJudgeModelHint')}</FormHelperText>
               </FormControl>

@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
-import { getOwnModelConfigs } from '@/lib/db/model-config';
 import { processTask } from '@/lib/services/tasks';
 import { publicParsedTask, publicTask } from '@/lib/services/task-view';
-import { MODEL_NOT_READY } from '@/constant/model';
-import { hasOwnKey } from '@/lib/services/model-access';
-import { withAuth } from '@/lib/auth/guard';
+import { loadModel } from '@/lib/services/model-access';
+import { HttpError, withAuth } from '@/lib/auth/guard';
+import { isSameModel } from '@/lib/util/model';
 import { pickFields } from '@/lib/util/pick-fields';
 
 /** The score anchors of one type of question, as the prompt for the judge model uses them */
@@ -72,10 +71,9 @@ export const POST = withAuth(
       const data = await request.json();
 
       const {
-        models, // Models to evaluate: [{ modelId, providerId }]
+        models, // Models to evaluate: [{ modelConfigId }]
         evalDatasetIds, // Evaluation question IDs
-        judgeModelId, // Judge model ID (for subjective grading)
-        judgeProviderId, // Judge provider ID
+        judgeModelConfigId, // Judge model (for subjective grading)
         language = 'zh-CN',
         customScoreAnchors = null // Custom score anchors for subjective grading
       } = data;
@@ -103,54 +101,44 @@ export const POST = withAuth(
       );
 
       // If there are subjective questions, a judge model is required
-      if (hasSubjectiveQuestions && (!judgeModelId || !judgeProviderId)) {
+      if (hasSubjectiveQuestions && !judgeModelConfigId) {
         return NextResponse.json(
           { code: 400, error: 'Short-answer or open-ended questions found. Please select a judge model for grading' },
           { status: 400 }
         );
       }
 
-      // Judge model must not be the same as any test model
-      if (judgeModelId && judgeProviderId) {
-        const judgeModel = { modelId: judgeModelId, providerId: judgeProviderId };
-        const isJudgeInTestModels = models.some(
-          m => m.modelId === judgeModel.modelId && m.providerId === judgeModel.providerId
-        );
-        if (isJudgeInTestModels) {
-          return NextResponse.json(
-            { code: 400, error: 'Judge model cannot be the same as a test model' },
-            { status: 400 }
-          );
-        }
-      }
+      const load = modelConfigId => loadModel({ projectId, userId: user.id, modelConfigId });
+      const modelConfigs = await Promise.all(models.map(model => load(model?.modelConfigId)));
+      const judge = judgeModelConfigId ? await load(judgeModelConfigId) : null;
 
-      // Everybody in the project may use the same models, but each with their own settings
-      const ownModels = (await getOwnModelConfigs(projectId, user.id)).filter(hasOwnKey);
-      const findOwn = (modelId, providerId) =>
-        ownModels.find(m => m.modelId === modelId && m.providerId === providerId);
-      const modelConfigs = models.map(m => findOwn(m.modelId, m.providerId));
-      const judgeMissing = judgeModelId && judgeProviderId && !findOwn(judgeModelId, judgeProviderId);
-      if (judgeMissing || !modelConfigs.every(Boolean)) {
-        return NextResponse.json({ code: 400, error: MODEL_NOT_READY }, { status: 400 });
+      // Judge model must not be the same as any test model
+      if (judge && modelConfigs.some(m => isSameModel(m, judge))) {
+        return NextResponse.json(
+          { code: 400, error: 'Judge model cannot be the same as a test model' },
+          { status: 400 }
+        );
       }
 
       // Create one task per model
       const createdTasks = [];
 
-      for (const { modelId, modelName, providerId, providerName } of modelConfigs) {
-        // Keep providerId for lookup, add providerName for display
+      for (const { id, modelId, modelName, providerId, providerName } of modelConfigs) {
+        // The id for lookup, the names for display
         const modelInfo = {
+          id,
           modelId,
           modelName: modelName || modelId,
-          providerId, // Provider ID (DB ID)
+          providerId,
           providerName: providerName || providerId // Provider display name
         };
 
         // Build task detail
         const taskDetail = {
           evalDatasetIds,
-          judgeModelId: judgeModelId || null,
-          judgeProviderId: judgeProviderId || null,
+          judgeModelConfigId: judge?.id ?? null,
+          judgeModelId: judge?.modelId ?? null,
+          judgeProviderId: judge?.providerId ?? null,
           hasSubjectiveQuestions,
           // Store custom score anchors
           customScoreAnchors: customScoreAnchors && {
@@ -189,6 +177,7 @@ export const POST = withAuth(
         message: `Successfully created ${createdTasks.length} evaluation tasks`
       });
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       console.error('Failed to create evaluation task:', error);
       return NextResponse.json(
         { code: 500, error: 'Failed to create evaluation task', message: error.message },

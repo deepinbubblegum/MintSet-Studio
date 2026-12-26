@@ -8,6 +8,7 @@ import { publicTask } from '@/lib/services/task-view';
 import { db } from '@/lib/db/index';
 import { getTokenStatus, loadModel, saveUserTokens, taskModel } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
+import { canConvertPdf } from '@/lib/util/model';
 import { pickFields } from '@/lib/util/pick-fields';
 
 // Evaluations and blind tests have routes of their own, which check what is in their detail
@@ -161,6 +162,8 @@ export const POST = withAuth(
           return refuse('Please select files to process');
         const vsionModel =
           strategy === 'vision' && taskModel(await loadModel({ ...person, modelConfigId: visionModelConfigId }));
+        if (vsionModel && !canConvertPdf(vsionModel))
+          return refuse('This model cannot convert PDF files. Please choose a vision model that is not from Ollama');
         taskNote = {
           ...pickFields(note, ['strategy', 'domainTreeAction']),
           // The task looks the names up

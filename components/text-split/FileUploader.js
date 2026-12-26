@@ -15,7 +15,7 @@ import FileLoadingProgress from './components/FileLoadingProgress';
 import { fileApi, taskApi } from '@/lib/api';
 import { getContent, checkMaxSize, checkInvalidFiles, getvalidFiles } from '@/lib/file/file-process';
 import { toast } from 'sonner';
-import { isModelReady } from '@/lib/util/model';
+import { canConvertPdf, isModelReady } from '@/lib/util/model';
 
 export default function FileUploader({
   projectId,
@@ -57,7 +57,7 @@ export default function FileUploader({
 
   //过滤出视觉模型
   const models = useAtomValue(modelConfigListAtom);
-  const visionModels = useMemo(() => models.filter(item => item.type === 'vision' && isModelReady(item)), [models]);
+  const visionModels = useMemo(() => models.filter(item => canConvertPdf(item) && isModelReady(item)), [models]);
 
   //先默认选择第一个配置的视觉模型
   useEffect(() => {

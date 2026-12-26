@@ -122,6 +122,12 @@ test('a model is only loaded for its owner, and with a key', async () => {
   await assert.rejects(load('a', 'm'), notReady);
   await db.modelConfig.update({ where: { id: 'm' }, data: { providerId: 'Ollama' } });
   assert.equal((await load('a', 'm')).id, 'm');
+  // Without an address, some clients send the key to one of their own
+  for (const providerId of ['openai', 'minimax', 'ollama'])
+    for (const endpoint of ['', '  ', '/chat/completions']) {
+      await db.modelConfig.update({ where: { id: 'm' }, data: { providerId, endpoint, apiKey: 'KEY-A' } });
+      await assert.rejects(load('a', 'm'), notReady, `${providerId} "${endpoint}"`);
+    }
 });
 
 test('the default model is the one of the person who asks', async () => {
