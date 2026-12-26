@@ -1,59 +1,60 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
 import fs from 'fs/promises';
-import { getProjectRoot } from '@/lib/db/base';
+import { getProjectPath } from '@/lib/db/base';
 import { getTaskConfig } from '@/lib/db/projects';
 import { processTask } from '@/lib/services/tasks';
+import { publicTask } from '@/lib/services/task-view';
 import { db } from '@/lib/db/index';
+import { withAuth } from '@/lib/auth/guard';
+import { pickFields } from '@/lib/util/pick-fields';
 
-function normalizeModelEndpoint(endpoint = '') {
-  let normalizedEndpoint = String(endpoint).trim();
-  if (!normalizedEndpoint) {
-    return '';
-  }
-  if (normalizedEndpoint.includes('/chat/completions')) {
-    normalizedEndpoint = normalizedEndpoint.replace('/chat/completions', '');
-  }
-  return normalizedEndpoint;
-}
+// Evaluations and blind tests have routes of their own, which check what is in their detail
+const TASK_TYPES = [
+  'question-generation',
+  'answer-generation',
+  'data-cleaning',
+  'data-distillation',
+  'eval-generation',
+  'file-processing',
+  'image-dataset-generation',
+  'image-question-generation',
+  'multi-turn-generation'
+];
 
-function normalizeTaskModelInfo(modelInfo) {
-  if (!modelInfo) {
-    return {};
-  }
-  let parsedModelInfo = modelInfo;
-  if (typeof modelInfo === 'string') {
-    try {
-      parsedModelInfo = JSON.parse(modelInfo);
-    } catch (error) {
-      return {};
-    }
-  }
-  if (parsedModelInfo && typeof parsedModelInfo === 'object' && parsedModelInfo.endpoint) {
-    parsedModelInfo.endpoint = normalizeModelEndpoint(parsedModelInfo.endpoint);
-  }
-  return parsedModelInfo;
+/** The settings of a model as a task keeps them. The use of a model is written down for its projectId. */
+const settingsOf = (model, projectId) => ({
+  ...pickFields(model, [
+    'id',
+    'providerId',
+    'providerName',
+    'endpoint',
+    'apiKey',
+    'modelId',
+    'modelName',
+    'type',
+    'temperature',
+    'maxTokens',
+    'topP',
+    'topK'
+  ]),
+  projectId
+});
+
+function normalizeModelEndpoint(endpoint) {
+  return String(endpoint || '')
+    .trim()
+    .replace('/chat/completions', '');
 }
 
 // 获取任务配置
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
   try {
-    const { projectId } = params;
-
-    // 验证项目 ID
-    if (!projectId) {
-      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
-    }
-
-    // 获取项目根目录
-    const projectRoot = await getProjectRoot();
-    const projectPath = path.join(projectRoot, projectId);
-
     // 检查项目是否存在
     try {
-      await fs.access(projectPath);
+      await fs.access(await getProjectPath(projectId));
     } catch (error) {
-      return NextResponse.json({ error: 'Project does not exist' + projectPath }, { status: 404 });
+      return NextResponse.json({ error: 'Project does not exist' }, { status: 404 });
     }
 
     const taskConfig = await getTaskConfig(projectId);
@@ -62,29 +63,56 @@ export async function GET(request, { params }) {
     console.error('Failed to obtain task configuration:', String(error));
     return NextResponse.json({ error: 'Failed to obtain task configuration' }, { status: 500 });
   }
-}
+});
 
 // 更新任务配置
-export async function PUT(request, { params }) {
+export const PUT = withAuth({ scope: 'project' }, async (request, { projectId }) => {
   try {
-    const { projectId } = params;
+    const body = await request.json();
 
-    // 验证项目 ID
-    if (!projectId) {
-      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
-    }
-
-    // 获取请求体
-    const taskConfig = await request.json();
-
+    // The tokens belong to one person, and this file to everybody in the project
+    const settings = pickFields(body, [
+      'textSplitMinLength',
+      'textSplitMaxLength',
+      'questionGenerationLength',
+      'questionMaskRemovingProbability',
+      'concurrencyLimit',
+      'visionConcurrencyLimit',
+      'multiTurnSystemPrompt',
+      'multiTurnScenario',
+      'multiTurnRounds',
+      'multiTurnRoleA',
+      'multiTurnRoleB',
+      'evalQuestionTypeRatios',
+      'chunkSize',
+      'chunkOverlap',
+      'separator',
+      'separators',
+      'separatorsInput',
+      'customSeparator',
+      'splitLanguage',
+      'splitType',
+      'minerULocalUrl'
+    ]);
     // 验证请求体
-    if (!taskConfig) {
+    if (Object.keys(settings).length === 0) {
       return NextResponse.json({ error: 'Task configuration cannot be empty' }, { status: 400 });
     }
+    const { evalQuestionTypeRatios: ratios } = settings;
+    const taskConfig = {
+      ...settings,
+      ...(ratios && {
+        evalQuestionTypeRatios: pickFields(ratios, [
+          'true_false',
+          'single_choice',
+          'multiple_choice',
+          'short_answer',
+          'open_ended'
+        ])
+      })
+    };
 
-    // 获取项目根目录
-    const projectRoot = await getProjectRoot();
-    const projectPath = path.join(projectRoot, projectId);
+    const projectPath = await getProjectPath(projectId);
 
     // 检查项目是否存在
     try {
@@ -93,72 +121,109 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ error: 'Project does not exist' }, { status: 404 });
     }
 
-    // 获取任务配置文件路径
-    const taskConfigPath = path.join(projectPath, 'task-config.json');
-
     // 写入任务配置文件
-    await fs.writeFile(taskConfigPath, JSON.stringify(taskConfig, null, 2), 'utf-8');
+    await fs.writeFile(path.join(projectPath, 'task-config.json'), JSON.stringify(taskConfig, null, 2), 'utf-8');
 
     return NextResponse.json({ message: 'Task configuration updated successfully' });
   } catch (error) {
     console.error('Failed to update task configuration:', String(error));
     return NextResponse.json({ error: 'Failed to update task configuration' }, { status: 500 });
   }
-}
+});
 
 // 创建新任务
-export async function POST(request, { params }) {
-  try {
-    const { projectId } = params;
-    const data = await request.json();
+export const POST = withAuth(
+  {
+    scope: 'project',
+    ids: {
+      body: {
+        'modelInfo.id': 'modelConfig',
+        'note.chunkIds': 'chunks',
+        'note.fileList[].fileId': 'uploadFiles',
+        'note.vsionModel.id': 'modelConfig'
+      }
+    }
+  },
+  async (request, { projectId, user }) => {
+    try {
+      const { taskType, modelInfo, language, detail, totalCount, note } = await request.json();
+      const refuse = error => NextResponse.json({ code: 400, error }, { status: 400 });
 
-    // 验证必填字段
-    const { taskType, modelInfo, language, detail = '', totalCount = 0, note } = data;
+      // 验证必填字段
+      if (!taskType) return refuse('Missing required parameter: taskType');
+      if (!TASK_TYPES.includes(taskType)) return refuse('Unknown task type');
 
-    if (!taskType) {
+      // What each type of task reads from its note
+      let taskNote;
+      if (taskType === 'question-generation' || taskType === 'data-cleaning') {
+        taskNote = pickFields(note, ['chunkIds']);
+        const { chunkIds } = taskNote;
+        // Without ids, the task would take every chunk
+        if (chunkIds !== undefined && !(Array.isArray(chunkIds) && chunkIds.length > 0 && chunkIds.every(Boolean)))
+          return refuse('chunkIds must be a list of ids');
+      } else if (taskType === 'image-question-generation') {
+        taskNote = pickFields(note, ['questionCount']);
+      } else if (taskType === 'data-distillation') {
+        taskNote = pickFields(note, [
+          'topic',
+          'levels',
+          'tagsPerLevel',
+          'questionsPerTag',
+          'datasetType',
+          'estimatedTags',
+          'estimatedQuestions'
+        ]);
+      } else if (taskType === 'file-processing') {
+        const { fileList, vsionModel } = note ?? {};
+        if (!Array.isArray(fileList) || fileList.length === 0 || fileList.some(file => !file.fileId))
+          return refuse('Please select files to process');
+        taskNote = {
+          ...pickFields(note, ['strategy', 'domainTreeAction']),
+          // The task looks the names up
+          fileList: fileList.map(({ fileId }) => ({ fileId })),
+          ...(vsionModel && { vsionModel: settingsOf(vsionModel, projectId) })
+        };
+      }
+
+      const model = modelInfo ? settingsOf(modelInfo, projectId) : {};
+      if (model.endpoint) model.endpoint = normalizeModelEndpoint(model.endpoint);
+
+      // 创建新任务
+      const newTask = await db.task.create({
+        data: {
+          projectId,
+          userId: user.id,
+          taskType,
+          status: 0, // 初始状态: 处理中
+          modelInfo: JSON.stringify(model),
+          language: String(language || 'zh-CN'),
+          detail: String(detail || ''),
+          totalCount: totalCount | 0, // always fits: the error of Prisma would show the key in the log
+          note: note && taskNote ? JSON.stringify(taskNote) : '',
+          completedCount: 0
+        }
+      });
+
+      // 异步启动任务处理
+      processTask(newTask.id).catch(err => {
+        console.error(`Task startup failed: ${newTask.id}`, String(err));
+      });
+
+      return NextResponse.json({
+        code: 0,
+        data: publicTask(newTask),
+        message: 'Task created successfully'
+      });
+    } catch (error) {
+      console.error('Failed to create task:', String(error));
       return NextResponse.json(
         {
-          code: 400,
-          error: 'Missing required parameter: taskType'
+          code: 500,
+          error: 'Failed to create task',
+          message: error.message
         },
-        { status: 400 }
+        { status: 500 }
       );
     }
-
-    // 创建新任务
-    const newTask = await db.task.create({
-      data: {
-        projectId,
-        taskType,
-        status: 0, // 初始状态: 处理中
-        modelInfo: JSON.stringify(normalizeTaskModelInfo(modelInfo)),
-        language: language || 'zh-CN',
-        detail: detail || '',
-        totalCount,
-        note: note ? JSON.stringify(note) : '',
-        completedCount: 0
-      }
-    });
-
-    // 异步启动任务处理
-    processTask(newTask.id).catch(err => {
-      console.error(`Task startup failed: ${newTask.id}`, String(err));
-    });
-
-    return NextResponse.json({
-      code: 0,
-      data: newTask,
-      message: 'Task created successfully'
-    });
-  } catch (error) {
-    console.error('Failed to create task:', String(error));
-    return NextResponse.json(
-      {
-        code: 500,
-        error: 'Failed to create task',
-        message: error.message
-      },
-      { status: 500 }
-    );
   }
-}
+);

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db as prisma } from '@/lib/db/index';
+import { withAuth } from '@/lib/auth/guard';
+import { publicTask } from '@/lib/services/task-view';
 
 // 获取项目的所有任务列表
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
   try {
-    const { projectId } = params;
     const { searchParams } = new URL(request.url);
 
     // 可选参数: 任务类型和任务状态
@@ -41,7 +42,7 @@ export async function GET(request, { params }) {
 
     return NextResponse.json({
       code: 0,
-      data: tasks,
+      data: tasks.map(publicTask),
       total,
       page,
       limit,
@@ -58,4 +59,4 @@ export async function GET(request, { params }) {
       { status: 500 }
     );
   }
-}
+});
