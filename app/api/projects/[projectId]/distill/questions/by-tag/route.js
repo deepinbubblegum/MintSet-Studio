@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getDistillChunk } from '@/lib/db/chunks';
 import { withAuth } from '@/lib/auth/guard';
 
 /**
@@ -30,28 +31,7 @@ export const GET = withAuth({ scope: 'project', ids: { query: { tagId: 'tags' } 
     }
 
     // 获取或创建蒸馏文本块
-    let distillChunk = await db.chunks.findFirst({
-      where: {
-        projectId,
-        name: 'Distilled Content'
-      }
-    });
-
-    if (!distillChunk) {
-      // 创建一个特殊的蒸馏文本块
-      distillChunk = await db.chunks.create({
-        data: {
-          name: 'Distilled Content',
-          projectId,
-          fileId: 'distilled',
-          fileName: 'distilled.md',
-          content:
-            'This text block is used to store questions generated through data distillation and is not related to actual literature.',
-          summary: 'Questions generated through data distillation',
-          size: 0
-        }
-      });
-    }
+    const distillChunk = await getDistillChunk(projectId);
     const questions = await db.questions.findMany({
       where: {
         projectId,

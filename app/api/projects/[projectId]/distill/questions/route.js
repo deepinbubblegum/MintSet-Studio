@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { distillQuestionsPrompt } from '@/lib/llm/prompts/distillQuestions';
 import { db } from '@/lib/db';
+import { getDistillChunk } from '@/lib/db/chunks';
 
 import LLMClient from '@/lib/llm/core';
 import { withAuth } from '@/lib/auth/guard';
@@ -27,28 +28,7 @@ export const POST = withAuth(
       }
 
       // 首先获取或创建蒸馏文本块
-      let distillChunk = await db.chunks.findFirst({
-        where: {
-          projectId,
-          name: 'Distilled Content'
-        }
-      });
-
-      if (!distillChunk) {
-        // 创建一个特殊的蒸馏文本块
-        distillChunk = await db.chunks.create({
-          data: {
-            name: 'Distilled Content',
-            projectId,
-            fileId: 'distilled',
-            fileName: 'distilled.md',
-            content:
-              'This text block is used to store questions generated through data distillation and is not related to actual literature.',
-            summary: 'Questions generated through data distillation',
-            size: 0
-          }
-        });
-      }
+      const distillChunk = await getDistillChunk(projectId);
 
       // 获取已有的问题，避免重复
       const existingQuestions = await db.questions.findMany({
