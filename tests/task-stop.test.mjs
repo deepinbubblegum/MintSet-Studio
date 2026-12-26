@@ -708,10 +708,11 @@ describe('PDF files', () => {
   });
 
   /**
-   * MinerU as far as the app uses it. Requests for the step in `held` get the first half of an answer only.
+   * MinerU as far as the app uses it. Requests for the step in `held` get the first half of an answer only,
+   * those for `silent` none at all, and `broken` hangs up in place of an answer.
    * With `states`, the service names these one after the other, the last one again and again
    */
-  async function startMinerU(t, { held, states = ['done'] } = {}) {
+  async function startMinerU(t, { held, silent, broken, states = ['done'] } = {}) {
     const zip = new AdmZip();
     zip.addFile('full.md', Buffer.from('# From MinerU\n\ntext'));
     const service = { asked: [], tokens: [], closed: 0, uploaded: '' };
@@ -723,6 +724,8 @@ describe('PDF files', () => {
         res.on('close', () => (service.closed += res.writableFinished ? 0 : 1));
         const body = Buffer.concat(await req.toArray().catch(() => [])).toString();
         if (step === 'upload' || step === 'file_parse') service.uploaded = body;
+        if (step === silent) return;
+        if (step === broken) return req.socket.destroy();
         const state = step === 'results' && states.length > 1 ? states.shift() : states[0];
         const url = `http://127.0.0.1:${server.address().port}`;
         const answers = {
@@ -790,30 +793,45 @@ describe('PDF files', () => {
     assert.match((await db.chunks.findFirst()).content, /From MinerU/);
   });
 
-  for (const [strategy, held] of [
+  for (const [strategy, step] of [
     ['mineru', 'file-urls'],
     ['mineru', 'upload'],
     ['mineru', 'results'],
     ['mineru', 'zip'],
     ['mineru-local', 'file_parse']
   ])
-    test(`${strategy} stops in the middle of "${held}", and leaves what was there`, async t => {
-      const service = await startMinerU(t, { held });
+    for (const [moment, mode] of [
+      ['in the middle of', 'held'],
+      ['before the answer to', 'silent']
+    ])
+      test(`${strategy} stops ${moment} "${step}", and leaves what was there`, { timeout: 10_000 }, async t => {
+        const service = await startMinerU(t, { [mode]: step });
+        const task = await start(strategy);
+        fs.writeFileSync(convertedFile(), 'converted before');
+        const running = processTask(task.id);
+        await isAsked(service, step);
+        const { length } = service.asked;
+        const from = Date.now();
+        await stop(task.id);
+        await running;
+        assert.ok(Date.now() - from < 1000);
+        for (let i = 0; i < 100 && service.closed === 0; i++) await sleep(10);
+        assert.deepEqual([service.closed, service.asked.length], [1, length]);
+        assert.deepEqual([await statusOf(task.id), await db.chunks.count()], [3, 0]);
+        assert.equal(fs.readFileSync(convertedFile(), 'utf8'), 'converted before');
+        // Windows refuses this while the upload still reads it
+        fs.rmSync(path.join(dir, 'local-db', projectId, 'files/doc.pdf'));
+      });
+
+  for (const [strategy, broken] of [
+    ['mineru', 'upload'],
+    ['mineru-local', 'file_parse']
+  ])
+    test(`${strategy} fails when the service hangs up after "${broken}"`, { timeout: 10_000 }, async t => {
+      await startMinerU(t, { broken });
       const task = await start(strategy);
-      fs.writeFileSync(convertedFile(), 'converted before');
-      const running = processTask(task.id);
-      await isAsked(service, held);
-      const { length } = service.asked;
-      const from = Date.now();
-      await stop(task.id);
-      await running;
-      assert.ok(Date.now() - from < 1000);
-      for (let i = 0; i < 100 && service.closed === 0; i++) await sleep(10);
-      assert.deepEqual([service.closed, service.asked.length], [1, length]);
-      assert.deepEqual([await statusOf(task.id), await db.chunks.count()], [3, 0]);
-      assert.equal(fs.readFileSync(convertedFile(), 'utf8'), 'converted before');
-      // Windows refuses this while the upload still reads it
-      fs.rmSync(path.join(dir, 'local-db', projectId, 'files/doc.pdf'));
+      await processTask(task.id);
+      assert.equal(await statusOf(task.id), 2);
     });
 
   test('MinerU is not asked again after a stop between two questions, or after access ended', async t => {
