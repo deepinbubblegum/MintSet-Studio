@@ -1,5 +1,5 @@
 // Usage: node start.cjs [--dev]. Listens on PORT, 1717 by default.
-const { startServer } = require('../modules/launcher.cjs');
+const { startServer } = require('../server/launcher.cjs');
 
 const dev = process.argv.includes('--dev');
 const port = Number(process.env.PORT || 1717);

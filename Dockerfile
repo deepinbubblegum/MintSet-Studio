@@ -68,7 +68,8 @@ COPY --from=builder /app/node_modules ./node_modules
 # 从构建阶段复制构建产物
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
-COPY --from=builder /app/electron ./electron
+COPY --from=builder /app/server ./server
+COPY --from=builder /app/scripts ./scripts
 
 # 复制 prisma 到模板目录（用于自动初始化）
 COPY --from=builder /app/prisma /app/prisma-template

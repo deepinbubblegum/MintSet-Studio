@@ -2,12 +2,12 @@
 
 ![](./public//imgs/bg2.png)
 
-<img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/ConardLi/easy-dataset">
-<img alt="GitHub Downloads (all assets, all releases)" src="https://img.shields.io/github/downloads/ConardLi/easy-dataset/total">
-<img alt="GitHub Release" src="https://img.shields.io/github/v/release/ConardLi/easy-dataset">
+<img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/deepinbubblegum/easy-dataset">
+<img alt="GitHub Downloads (all assets, all releases)" src="https://img.shields.io/github/downloads/deepinbubblegum/easy-dataset/total">
+<img alt="GitHub Release" src="https://img.shields.io/github/v/release/deepinbubblegum/easy-dataset">
 <img src="https://img.shields.io/badge/license-AGPL--3.0-green.svg" alt="AGPL 3.0 License"/>
-<img alt="GitHub contributors" src="https://img.shields.io/github/contributors/ConardLi/easy-dataset">
-<img alt="GitHub last commit" src="https://img.shields.io/github/last-commit/ConardLi/easy-dataset">
+<img alt="GitHub contributors" src="https://img.shields.io/github/contributors/deepinbubblegum/easy-dataset">
+<img alt="GitHub last commit" src="https://img.shields.io/github/last-commit/deepinbubblegum/easy-dataset">
 <a href="https://arxiv.org/abs/2507.04009v1" target="_blank">
   <img src="https://img.shields.io/badge/arXiv-2507.04009-b31b1b.svg" alt="arXiv:2507.04009">
 </a>
@@ -109,28 +109,28 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
   </tr>
   <tr style="text-align: center">
     <td align="center" valign="middle">
-      <a href='https://github.com/ConardLi/easy-dataset/releases/latest'>
+      <a href='https://github.com/deepinbubblegum/easy-dataset/releases/latest'>
         <img src='./public/imgs/windows.png' style="height:24px; width: 24px" />
         <br />
         <b>Setup.exe</b>
       </a>
     </td>
     <td align="center" valign="middle">
-      <a href='https://github.com/ConardLi/easy-dataset/releases/latest'>
+      <a href='https://github.com/deepinbubblegum/easy-dataset/releases/latest'>
         <img src='./public/imgs/mac.png' style="height:24px; width: 24px" />
         <br />
         <b>Intel</b>
       </a>
     </td>
     <td align="center" valign="middle">
-      <a href='https://github.com/ConardLi/easy-dataset/releases/latest'>
+      <a href='https://github.com/deepinbubblegum/easy-dataset/releases/latest'>
         <img src='./public/imgs/mac.png' style="height:24px; width: 24px" />
         <br />
         <b>M</b>
       </a>
     </td>
     <td align="center" valign="middle">
-      <a href='https://github.com/ConardLi/easy-dataset/releases/latest'>
+      <a href='https://github.com/deepinbubblegum/easy-dataset/releases/latest'>
         <img src='./public/imgs/linux.png' style="height:24px; width: 24px" />
         <br />
         <b>AppImage</b>
@@ -144,7 +144,7 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
 1. Depoyu klonlayın:
 
 ```bash
-   git clone https://github.com/ConardLi/easy-dataset.git
+   git clone https://github.com/deepinbubblegum/easy-dataset.git
    cd easy-dataset
 ```
 
@@ -166,12 +166,12 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
 
 ### Resmi Docker İmajını Kullanma
 
-> **Uyarı:** Hazır imajda (`ghcr.io/conardli/easy-dataset`) henüz oturum açma yoktur; uygulamaya erişebilen herkes onu kullanabilir.
+> **Uyarı:** Hazır imajda (`ghcr.io/deepinbubblegum/easy-dataset`) henüz oturum açma yoktur; uygulamaya erişebilen herkes onu kullanabilir.
 
 1. Depoyu klonlayın:
 
 ```bash
-git clone https://github.com/ConardLi/easy-dataset.git
+git clone https://github.com/deepinbubblegum/easy-dataset.git
 cd easy-dataset
 ```
 
@@ -180,7 +180,7 @@ cd easy-dataset
 ```yml
 services:
   easy-dataset:
-    image: ghcr.io/conardli/easy-dataset
+    image: ghcr.io/deepinbubblegum/easy-dataset
     container_name: easy-dataset
     ports:
       - '1717:1717'
@@ -209,7 +209,7 @@ docker-compose up -d
 1. Depoyu klonlayın:
 
 ```bash
-git clone https://github.com/ConardLi/easy-dataset.git
+git clone https://github.com/deepinbubblegum/easy-dataset.git
 cd easy-dataset
 ```
 
@@ -289,8 +289,8 @@ Bu çalışma faydalı olduysa, lütfen şu şekilde alıntı yapın:
 
 ## Yıldız Geçmişi
 
-[![Star History Chart](https://api.star-history.com/svg?repos=ConardLi/easy-dataset&type=Date)](https://www.star-history.com/#ConardLi/easy-dataset&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=deepinbubblegum/easy-dataset&type=Date)](https://www.star-history.com/#deepinbubblegum/easy-dataset&Date)
 
 <div align="center">
-  <sub>❤️ ile <a href="https://github.com/ConardLi">ConardLi</a> tarafından geliştirilmiştir</sub>
+  <sub><a href="https://github.com/deepinbubblegum">deepinbubblegum</a> tarafından sürdürülen bağımsız fork • Orijinal proje: <a href="https://github.com/ConardLi">ConardLi</a> (AGPL-3.0)</sub>
 </div>

@@ -9,7 +9,6 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import LanguageSwitcher from '../LanguageSwitcher';
-import UpdateChecker from '../UpdateChecker';
 import TaskIcon from '../TaskIcon';
 import ModelSelect from '../ModelSelect';
 import AccountMenu from '../auth/AccountMenu';
@@ -93,7 +92,7 @@ export default function ActionButtons({
       <Tooltip title={t('common.visitGitHub', 'View on GitHub')}>
         <IconButton
           component="a"
-          href="https://github.com/ConardLi/easy-dataset"
+          href="https://github.com/deepinbubblegum/easy-dataset"
           target="_blank"
           rel="noopener noreferrer"
           size="medium"
@@ -103,11 +102,6 @@ export default function ActionButtons({
           <GitHubIcon fontSize="small" />
         </IconButton>
       </Tooltip>
-
-      {/* Update Checker - Hide below xl */}
-      <Box sx={{ display: { xs: 'none', xl: 'flex' } }}>
-        <UpdateChecker />
-      </Box>
 
       <AccountMenu theme={theme} />
     </Box>

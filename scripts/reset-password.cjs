@@ -3,7 +3,7 @@
 // --stdin reads one from standard input: an argument would show in the process list.
 const fs = require('fs');
 const path = require('path');
-const { resetPassword } = require('../modules/password.cjs');
+const { resetPassword } = require('../server/password.cjs');
 
 async function main() {
   const [name, option, ...rest] = process.argv.slice(2);
@@ -17,7 +17,7 @@ async function main() {
     throw new Error('The password needs 8 to 128 characters');
 
   // The database the app uses; variables that are already set win
-  const envFile = path.join(__dirname, '../../.env');
+  const envFile = path.join(__dirname, '../.env');
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
   const { PrismaClient } = require('@prisma/client');
   const db = new PrismaClient();

@@ -11,7 +11,7 @@ process.env.DATABASE_URL = `file:${path.join(dir, 'test.sqlite').replaceAll('\\'
 execSync('npx prisma db push --skip-generate', { stdio: 'pipe' });
 
 const { db } = await import('@/lib/db/index');
-const { verifyPassword } = await import('../electron/modules/password.cjs');
+const { verifyPassword } = await import('../server/password.cjs');
 const { addMember, createUser, removeMember, setUserDisabled } = await import('@/lib/auth/accounts');
 const { createSession } = await import('@/lib/auth/session');
 const { assertActive, currentSignal, runForUser, runInTask, TaskStoppedError } =

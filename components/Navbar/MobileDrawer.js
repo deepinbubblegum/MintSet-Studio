@@ -34,7 +34,6 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay';
 import VisibilityIcon from '@mui/icons-material/Visibility';
-import UpdateChecker from '../UpdateChecker';
 import AccountMenu from '../auth/AccountMenu';
 import * as styles from './styles';
 
@@ -380,7 +379,7 @@ export default function MobileDrawer({
           <ListItem disablePadding sx={{ mb: 0.5 }}>
             <ListItemButton
               onClick={() => {
-                window.open('https://github.com/ConardLi/easy-dataset', '_blank');
+                window.open('https://github.com/deepinbubblegum/easy-dataset', '_blank');
                 toggleDrawer();
               }}
               sx={styles.getDrawerListItemButtonStyles(theme)}
@@ -393,12 +392,6 @@ export default function MobileDrawer({
                 primaryTypographyProps={styles.listItemTextStyles}
               />
             </ListItemButton>
-          </ListItem>
-
-          <ListItem disablePadding sx={{ mb: 1 }}>
-            <Box sx={{ px: 1, width: '100%' }}>
-              <UpdateChecker />
-            </Box>
           </ListItem>
         </Box>
       </List>

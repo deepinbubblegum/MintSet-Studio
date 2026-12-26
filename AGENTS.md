@@ -122,7 +122,7 @@ npm run test:e2e
 
 ### 5. 账号与权限 (`lib/auth/`)
 
-- **启动**: 所有模式都通过 `electron/modules/launcher.cjs` 启动，它生成内部密钥和设置码，不要直接运行 `next start`；修改 `next.config.js` 后需手动重启 `npm run dev`
+- **启动**: 所有模式都通过 `server/launcher.cjs` 启动，它生成内部密钥和设置码，不要直接运行 `next start`；修改 `next.config.js` 后需手动重启 `npm run dev`
 - **两层检查**: `middleware.js` 默认拒绝所有请求；每个 API 处理函数还必须用 `withAuth`（`lib/auth/guard.js`）包装，并声明范围 `public`、`user`、`project`、`owner` 或 `admin`
 - **密钥**: 每个成员使用自己的 API 密钥和令牌，通过 `lib/services/model-access.js` 读取，不返回给浏览器，也不写入日志
 - **数据库变更**: 同时修改 `prisma/schema.prisma` 和 `prisma/sql.json`；后者只能新增表、列和索引

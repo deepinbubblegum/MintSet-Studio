@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { PrismaClient } = require('@prisma/client');
-const { hashPassword } = require('../../electron/modules/password.cjs');
+const { hashPassword } = require('../../server/password.cjs');
 
 export const root = path.resolve(import.meta.dirname, '../..');
 export const PASSWORD = 'e2e test password';
@@ -203,7 +203,7 @@ export async function startApp({ dataDir, admin = true, env = {} } = {}) {
   const dir = dataDir ?? makeDir();
   if (!dataDir) createDatabase(dir);
   const adminEnv = admin ? { ADMIN_USERNAME: 'admin', ADMIN_PASSWORD: PASSWORD } : {};
-  const { child, output, kill } = start([path.join(root, 'electron/scripts/start.cjs')], {
+  const { child, output, kill } = start([path.join(root, 'scripts/start.cjs')], {
     cwd: dir,
     env: cleanEnv(dir, { PORT: '0', ...adminEnv, ...env })
   });

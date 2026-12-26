@@ -19,7 +19,7 @@ const { NODE_OPTIONS, ...cleanEnv } = process.env;
 const url = file => `file:${file.replaceAll('\\', '/')}`;
 process.env.DATABASE_URL = url(path.join(dir, 'unused.sqlite'));
 
-const { backupDatabase, upgradeDatabase } = await import('../electron/modules/db-upgrade.cjs');
+const { backupDatabase, upgradeDatabase } = await import('../server/db-upgrade.cjs');
 const { PrismaClient } = await import('@prisma/client');
 
 const prisma = (...args) =>
@@ -271,7 +271,7 @@ function setUpFailing(mode) {
   // A real start is another process. On Linux, two copies of SQLite in one process break each other's locks,
   // and what the writer adds later is lost
   const failApart = () => {
-    const code = `require('./electron/modules/db-upgrade.cjs').upgradeDatabase(${JSON.stringify(failing)})`;
+    const code = `require('./server/db-upgrade.cjs').upgradeDatabase(${JSON.stringify(failing)})`;
     const { status, stderr } = spawnSync(process.execPath, ['-e', code], { cwd: root, encoding: 'utf-8' });
     assert.notEqual(status, 0);
     assert.match(stderr, /NoSuchTable/);
@@ -368,7 +368,7 @@ test('deleting a model keeps its task history', async () => {
 test('the Docker command upgrades, and exits with an error when it cannot', () => {
   const { folder, dbPath, backupDir } = setUp(oldTemplate);
   const run = sql =>
-    spawnSync(process.execPath, [path.join(root, 'electron/scripts/upgrade-db.cjs'), dbPath, sql, backupDir], {
+    spawnSync(process.execPath, [path.join(root, 'scripts/upgrade-db.cjs'), dbPath, sql, backupDir], {
       cwd: folder,
       env: cleanEnv,
       encoding: 'utf-8'
@@ -394,7 +394,7 @@ function setUpCheckout() {
   const { DATABASE_URL, ...env } = cleanEnv;
   const run = () =>
     // Without --skip-generate it would replace the client these tests use
-    spawnSync(process.execPath, [path.join(root, 'electron/scripts/prepare-db.cjs'), '--skip-generate'], {
+    spawnSync(process.execPath, [path.join(root, 'scripts/prepare-db.cjs'), '--skip-generate'], {
       cwd: folder,
       env,
       encoding: 'utf-8'
@@ -434,72 +434,4 @@ test('running from source stops when the database cannot be compared', () => {
   assert.notEqual(run().status, 0);
   assert.ok(fs.readFileSync(dbPath).equals(bytes));
   assert.deepEqual(backups(), []);
-});
-
-/** Runs code in plain Node with a stand-in for Electron; `events` records windows, dialogs and exits. */
-function runElectron(userData, resources, code) {
-  const script = `
-    const Module = require('module');
-    const events = [];
-    const handlers = {};
-    const app = {
-      getPath: () => ${JSON.stringify(userData)},
-      whenReady: () => Promise.resolve(),
-      on: (name, handler) => (handlers[name] = handler),
-      exit: exitCode => events.push('exit ' + exitCode)
-    };
-    const electron = {
-      app,
-      dialog: { showErrorBox: (title, text) => events.push('dialog ' + text) },
-      ipcMain: { on() {}, handle() {} },
-      BrowserWindow: class { constructor() { events.push('window'); } }
-    };
-    const load = Module._load;
-    Module._load = function (request, ...rest) {
-      if (request === 'electron') return electron;
-      if (request === 'electron-updater') return { autoUpdater: {} };
-      return load.call(this, request, ...rest);
-    };
-    process.resourcesPath = ${JSON.stringify(resources)};
-    global.appLog = () => {};
-    process.on('exit', () => require('fs').writeFileSync(${JSON.stringify(path.join(userData, 'events.json'))}, JSON.stringify(events)));
-    ${code}`;
-  const { NODE_ENV, ...env } = cleanEnv;
-  execFileSync(process.execPath, ['-e', script], { cwd: root, env, stdio: 'pipe' });
-  return JSON.parse(fs.readFileSync(path.join(userData, 'events.json'), 'utf-8'));
-}
-
-function setUpElectron(sql) {
-  const { folder, dbPath } = setUp(oldTemplate);
-  const localDb = path.join(folder, 'local-db');
-  const resources = path.join(folder, 'resources');
-  fs.mkdirSync(localDb);
-  fs.mkdirSync(path.join(resources, 'prisma'), { recursive: true });
-  fs.renameSync(dbPath, path.join(localDb, 'db.sqlite'));
-  fs.writeFileSync(path.join(localDb, 'cache.json'), '');
-  fs.writeFileSync(path.join(resources, 'prisma', 'sql.json'), sql);
-  return { userData: folder, localDb, resources };
-}
-
-test('desktop backups survive clearing the cache', () => {
-  const { userData, localDb, resources } = setUpElectron(fs.readFileSync(sqlPath));
-  runElectron(
-    userData,
-    resources,
-    `const { initializeDatabase, clearDatabaseCache } = require('./electron/modules/database');
-     initializeDatabase(app).then(() => clearDatabaseCache(app));`
-  );
-  assert.deepEqual(fs.readdirSync(localDb), ['db.sqlite']);
-  assert.ok(columns(path.join(localDb, 'db.sqlite'), 'Projects').includes('ownerId'));
-  const [backup] = fs.readdirSync(path.join(userData, 'db-backups'));
-  assert.equal(dump(path.join(userData, 'db-backups', backup)).Projects.length, 1);
-});
-
-test('the desktop app shows why and closes when the upgrade fails', () => {
-  const { userData, resources } = setUpElectron('[{ "version": "x", "sql": "DROP TABLE Projects" }]');
-  // activate: a click on the macOS dock icon while the upgrade runs must not open a window
-  const events = runElectron(userData, resources, `require('./electron/main.js'); handlers.activate();`);
-  assert.equal(events.length, 2, JSON.stringify(events));
-  assert.match(events[0], /^dialog [\s\S]*Unsupported statement/);
-  assert.equal(events[1], 'exit 1');
 });

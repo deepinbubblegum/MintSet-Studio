@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { resetPassword } from '@/electron/modules/password.cjs';
+import { resetPassword } from '@/server/password.cjs';
 import { assertPassword, setUserDisabled, USER_FIELDS } from '@/lib/auth/accounts';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 import { db } from '@/lib/db/index';

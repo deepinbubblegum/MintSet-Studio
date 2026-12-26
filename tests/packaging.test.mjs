@@ -1,4 +1,4 @@
-// What the Docker image and the desktop app need around the code itself.
+// What the Docker image needs around the code itself.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,15 +12,14 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8').replaceAll('
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-packaging-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
-test('the image and the desktop app contain next.config.js, which Next also reads at runtime', () => {
+test('the image contains next.config.js, which Next also reads at runtime', () => {
   assert.match(read('Dockerfile').split(' AS runner')[1], /^COPY .*\bnext\.config\.js /m);
-  assert.ok(JSON.parse(read('package.json')).build.files.includes('next.config.js'));
 });
 
 test('every package that the code imports is declared', () => {
   const { dependencies } = JSON.parse(read('package.json'));
   const undeclared = new Set();
-  for (const folder of ['app', 'components', 'constant', 'electron', 'hooks', 'lib', 'styles'])
+  for (const folder of ['app', 'components', 'constant', 'hooks', 'lib', 'scripts', 'server', 'styles'])
     for (const file of fs.readdirSync(path.join(root, folder), { recursive: true })) {
       if (!/\.(c|m)?js$/.test(file)) continue;
       const code = read(path.join(folder, file));
@@ -29,7 +28,7 @@ test('every package that the code imports is declared', () => {
       )) {
         const [scope, rest] = name.split('/');
         const pkg = scope.startsWith('@') ? `${scope}/${rest}` : scope;
-        if (!/^(\.|@\/|node:)/.test(name) && !builtinModules.includes(pkg) && !dependencies[pkg] && pkg !== 'electron')
+        if (!/^(\.|@\/|node:)/.test(name) && !builtinModules.includes(pkg) && !dependencies[pkg])
           undeclared.add(`${pkg} in ${folder}/${file}`);
       }
     }

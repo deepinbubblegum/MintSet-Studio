@@ -10,13 +10,13 @@ import { after, afterEach, test } from 'node:test';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-setup-'));
 process.env.DATABASE_URL = `file:${path.join(dir, 'test.sqlite').replaceAll('\\', '/')}`;
 execSync('npx prisma db push --skip-generate', { stdio: 'pipe' });
-const script = path.resolve('electron/scripts/reset-password.cjs');
+const script = path.resolve('scripts/reset-password.cjs');
 // Project files are looked up under the current folder
 const home = process.cwd();
 process.chdir(dir);
 
 const { db } = await import('@/lib/db/index');
-const { verifyPassword } = await import('../electron/modules/password.cjs');
+const { verifyPassword } = await import('../server/password.cjs');
 const { createSession } = await import('@/lib/auth/session');
 const { getProjectAccess } = await import('@/lib/auth/access');
 const { createFirstAdmin, hasAccounts } = await import('@/lib/auth/setup');
@@ -347,70 +347,4 @@ test('reset-password sets a new password and ends the sessions of that account',
     assert.notEqual(result.stderr, '');
   }
   assert.equal(await hash(), before);
-});
-
-test('the Electron menu resets an admin who can log in, and says when it cannot', async t => {
-  const require = createRequire(import.meta.url);
-  const shown = [];
-  let choose;
-  let copied;
-  const answer = options => {
-    shown.push(options);
-    return choose(options);
-  };
-  const electron = {
-    dialog: {
-      showMessageBox: async (window, options) => ({ response: answer(options) }),
-      showErrorBox: (title, text) => shown.push({ title, message: text })
-    },
-    clipboard: { writeText: text => (copied = text) }
-  };
-  for (const [name, exports] of [
-    ['electron', electron],
-    ['../electron/modules/server.js', { startedServer: () => started }]
-  ]) {
-    const file = require.resolve(name);
-    require.cache[file] = { id: file, filename: file, loaded: true, exports };
-  }
-  let started = false;
-  global.appLog = () => {};
-  t.after(() => delete global.appLog);
-  const { resetAdminPassword } = require('../electron/modules/menu.js');
-
-  // The window shows another server, whose database this is not
-  await db.users.create({ data: { id: 'boss', username: 'boss', passwordHash: 'x', role: 'admin' } });
-  choose = () => 0;
-  await resetAdminPassword(null);
-  assert.match(shown.pop().detail, /npm run reset-password/);
-
-  started = true;
-  for (const [id, data] of Object.entries({
-    chief: { role: 'admin' },
-    closed: { role: 'admin', disabled: true },
-    person: {}
-  }))
-    await db.users.create({ data: { id, username: id, passwordHash: 'x', ...data } });
-  for (const id of ['boss', 'chief']) await createSession(id);
-  const hashes = async () => (await db.users.findMany({ orderBy: { id: 'asc' } })).map(user => user.passwordHash);
-
-  // Cancel
-  await resetAdminPassword(null);
-  assert.deepEqual(shown.pop().buttons, ['Cancel', 'boss', 'chief']);
-  assert.deepEqual(await hashes(), ['x', 'x', 'x', 'x']);
-
-  choose = ({ buttons }) => Math.max(buttons.indexOf('chief'), buttons.indexOf('Copy Password'));
-  await resetAdminPassword(null);
-  assert.match(shown.at(-1).message, /"chief"/);
-  assert.ok(shown.at(-1).detail.includes(copied));
-  assert.equal(await verifyPassword(copied, (await hashes())[1]), true);
-  assert.deepEqual([(await hashes()).filter(hash => hash === 'x').length, shown.length], [3, 2]);
-  assert.deepEqual(
-    (await db.sessions.findMany()).map(session => session.userId),
-    ['boss']
-  );
-
-  await db.users.deleteMany();
-  shown.length = 0;
-  await resetAdminPassword(null);
-  assert.match(shown[0].message, /no admin/);
 });

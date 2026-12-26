@@ -3,7 +3,7 @@
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { backupDatabase } = require('../modules/db-upgrade.cjs');
+const { backupDatabase } = require('../server/db-upgrade.cjs');
 
 const SCHEMA = path.join('prisma', 'schema.prisma');
 

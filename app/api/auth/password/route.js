@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { hashPassword, verifyPassword } from '@/electron/modules/password.cjs';
+import { hashPassword, verifyPassword } from '@/server/password.cjs';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 import { loginLimiter } from '@/lib/auth/rate-limit';
 import { rotateSession } from '@/lib/auth/session';

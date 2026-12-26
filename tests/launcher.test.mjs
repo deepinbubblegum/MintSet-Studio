@@ -9,7 +9,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const { prepareEnv, stampRequest, startServer } = require('../electron/modules/launcher.cjs');
+const { prepareEnv, stampRequest, startServer } = require('../server/launcher.cjs');
 
 const nextPath = require.resolve('next');
 const open = [];
@@ -26,12 +26,16 @@ afterEach(() => {
   }
 });
 
-// electron/modules/server.js only needs `dialog`, and the package may have no binary here
-const electronPath = require.resolve('electron');
-const dialogs = [];
-const dialog = { showErrorBox: (title, text) => dialogs.push(`${title}: ${text}`) };
-require.cache[electronPath] = { id: electronPath, filename: electronPath, loaded: true, exports: { dialog } };
-const { attachToServer, checkPort, startNextServer, startedServer } = require('../electron/modules/server.js');
+async function checkPort(port) {
+  return new Promise(resolve => {
+    const socket = net.connect(port, '127.0.0.1');
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+  });
+}
 
 const track = item => {
   open.push(item);
@@ -263,22 +267,6 @@ for (const dev of [true, false])
     assert.equal(app.didWebSocketSetup, true, 'Next would add its own upgrade listener');
   });
 
-test('clearing the cache leaves the database, its journals and backups alone', async t => {
-  const { clearDatabaseCache } = require('../electron/modules/database.js');
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-cache-'));
-  global.appLog = () => {};
-  t.after(() => {
-    delete global.appLog;
-    fs.rmSync(userData, { recursive: true, force: true });
-  });
-  const folder = path.join(userData, 'local-db');
-  fs.mkdirSync(path.join(folder, 'project'), { recursive: true });
-  const kept = ['db-backup-20261226-120000.sqlite', 'db.sqlite', 'db.sqlite-journal', 'db.sqlite-shm', 'db.sqlite-wal'];
-  for (const name of [...kept, 'db.json', 'other.tmp']) fs.writeFileSync(path.join(folder, name), 'x');
-  await clearDatabaseCache({ getPath: () => userData });
-  assert.deepEqual(fs.readdirSync(folder).sort(), [...kept, 'project'].sort());
-});
-
 test('a failing handler ends the request and is logged without headers', async t => {
   const log = t.mock.method(console, 'error', () => {});
   fakeNext({
@@ -343,113 +331,6 @@ test('the setup token is printed only while there is no account', async t => {
   assert.match(output(log), new RegExp(process.env.SETUP_TOKEN));
   assert.ok(!output(log).includes(process.env.INTERNAL_AUTH_SECRET));
   assert.equal(seen.calls.length, 1);
-});
-
-/** An Electron app whose files go to a throwaway folder. */
-function electronApp(t) {
-  const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-electron-'));
-  // startNextServer replaces both for good
-  const { log, error } = console;
-  t.after(() => {
-    Object.assign(console, { log, error });
-    fs.rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
-  });
-  const app = { quits: 0, getPath: () => userData, quit: () => app.quits++ };
-  app.logs = () =>
-    fs.readdirSync(path.join(userData, 'logs')).map(f => fs.readFileSync(path.join(userData, 'logs', f), 'utf8'));
-  return app;
-}
-
-/** Another program on a port of its own; `answer` handles its requests. */
-async function otherProgram(answer) {
-  const server = track(http.createServer(answer));
-  server.listen(0);
-  await once(server, 'listening');
-  return server.address().port;
-}
-const easyDataset = (req, res) => {
-  const isMe = req.method === 'GET' && req.url === '/api/auth/me';
-  res.writeHead(isMe ? 401 : 404, { 'content-type': 'application/json' });
-  res.end(JSON.stringify({ error: isMe ? 'Not logged in' : 'Not found' }));
-};
-
-test('Electron attaches to a running Easy Dataset, and to nothing else', async t => {
-  t.mock.method(console, 'log', () => {});
-  const app = electronApp(t);
-  const port = await otherProgram(easyDataset);
-  assert.equal(await startNextServer(port, app), `http://localhost:${port}`);
-  assert.equal(startedServer(), false);
-  assert.deepEqual([dialogs, app.quits], [[], 0]);
-
-  for (const answer of [
-    (req, res) => res.end('hello'),
-    (req, res) => res.writeHead(401).end(),
-    (req, res) => res.writeHead(401).end('{"error":"Unauthorized"}'),
-    (req, res) => res.writeHead(401).end('null'),
-    (req, res) => res.writeHead(302, { location: `http://localhost:${port}/api/auth/me` }).end(),
-    (req, res) => res.destroy()
-  ]) {
-    const other = await otherProgram(answer);
-    assert.equal(await startNextServer(other, app), '');
-    assert.match(dialogs.pop(), new RegExp(`Port ${other} `));
-  }
-  assert.equal(app.quits, 6);
-
-  // One that accepts and never answers
-  assert.equal(await attachToServer(await otherProgram(() => {}), app, 100), '');
-  assert.equal(dialogs.splice(0).length, 1);
-});
-
-test('Electron hands the setup token to the window and keeps it out of the log', async t => {
-  t.mock.method(console, 'log', () => {});
-  const app = electronApp(t);
-  fakeNext(readyApp(), { '/api/internal/auth-check': setup });
-  // The server that startNextServer opens is only reachable through this
-  t.mock.method(
-    http,
-    'createServer',
-    (
-      createServer =>
-      (...args) =>
-        track(createServer(...args))
-    )(http.createServer)
-  );
-  let port = await freePort();
-  assert.equal(await startNextServer(port, app), `http://localhost:${port}/setup#token=${process.env.SETUP_TOKEN}`);
-  assert.equal(startedServer(), true);
-  await new Promise(resolve => setTimeout(resolve, 100));
-  const logs = app.logs().join();
-  assert.match(logs, /启动 Next\.js/);
-  assert.ok(!logs.includes(process.env.SETUP_TOKEN));
-
-  fakeNext(readyApp());
-  port = await freePort();
-  assert.equal(await startNextServer(port, app), `http://localhost:${port}`);
-});
-
-test('secrets that reach the console in Electron stay out of its log file', async t => {
-  const app = electronApp(t);
-  for (const name of ['log', 'error']) t.mock.method(console, name, () => {});
-  await startNextServer(await otherProgram(easyDataset), app);
-  const token = 'a1'.repeat(32);
-  const secret = 'b2'.repeat(32);
-  for (const [name, write] of Object.entries({ log: console.log, error: console.error })) {
-    Object.assign(process.env, { SETUP_TOKEN: token, INTERNAL_AUTH_SECRET: secret });
-    write(`${name} text http://localhost:1717/setup#token=${token} failed, again ${token}`);
-    write(new Error(`${name} error ${token}`, { cause: new Error(`cause ${secret}`) }));
-    write(`${name} object`, { headers: { 'x-internal-secret': secret } });
-    process.env.SETUP_TOKEN = '';
-    delete process.env.INTERNAL_AUTH_SECRET;
-    write(`${name} undefined stays as it is`);
-  }
-  await new Promise(resolve => setTimeout(resolve, 100));
-  const logs = app.logs().join();
-  assert.ok(!logs.includes(token) && !logs.includes(secret), logs);
-  for (const name of ['log', 'error']) {
-    for (const text of [`${name} text http://localhost:1717/setup#token=`, `Error: ${name} error `, `${name} object`])
-      assert.ok(logs.includes(text), text);
-    assert.match(logs, new RegExp(`\\] ${name} undefined stays as it is\\n`));
-  }
 });
 
 test('ADMIN_USERNAME and ADMIN_PASSWORD create the first admin, and are ignored once an account exists', async t => {
