@@ -27,9 +27,9 @@ export default function ActionButtons({
   onActionAreaEnter
 }) {
   const { t, i18n } = useTranslation();
-  const isZhLanguage = String(i18n.language || '')
+  const isThLanguage = String(i18n.language || '')
     .toLowerCase()
-    .startsWith('zh');
+    .startsWith('th');
 
   return (
     <Box sx={styles.actionAreaStyles} onMouseEnter={onActionAreaEnter}>
@@ -78,7 +78,11 @@ export default function ActionButtons({
       <Tooltip title={t('documentation')}>
         <IconButton
           component="a"
-          href={isZhLanguage ? 'https://docs.easy-dataset.com/' : 'https://docs.easy-dataset.com/ed/en'}
+          href={
+            isThLanguage
+              ? 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.th.md'
+              : 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.md'
+          }
           target="_blank"
           rel="noopener noreferrer"
           size="medium"

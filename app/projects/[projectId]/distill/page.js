@@ -299,10 +299,11 @@ export default function DistillPage() {
               <IconButton
                 size="small"
                 onClick={() => {
-                  const helpUrl =
-                    i18n.language === 'en'
-                      ? 'https://docs.easy-dataset.com/ed/en/advanced/images-and-media'
-                      : 'https://docs.easy-dataset.com/jin-jie-shi-yong/images-and-media';
+                  const helpUrl = String(i18n.language || '')
+                    .toLowerCase()
+                    .startsWith('th')
+                    ? 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.th.md'
+                    : 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.md';
                   window.open(helpUrl, '_blank');
                 }}
                 sx={{ color: 'text.secondary' }}>

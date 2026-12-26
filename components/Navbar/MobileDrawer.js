@@ -359,7 +359,11 @@ export default function MobileDrawer({
             <ListItemButton
               component="a"
               href={
-                i18n.language === 'zh-CN' ? 'https://docs.easy-dataset.com/' : 'https://docs.easy-dataset.com/ed/en'
+                String(i18n.language || '')
+                  .toLowerCase()
+                  .startsWith('th')
+                  ? 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.th.md'
+                  : 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.md'
               }
               target="_blank"
               rel="noopener noreferrer"
