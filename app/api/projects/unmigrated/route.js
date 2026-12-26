@@ -3,12 +3,13 @@ import { db } from '@/lib/db/index';
 import fs from 'fs';
 import path from 'path';
 import { NextResponse } from 'next/server';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * Get list of unmigrated projects
  * @returns {Promise<Response>} Response containing unmigrated project IDs
  */
-export async function GET(request) {
+export const GET = withAuth({ scope: 'admin' }, async request => {
   // Read query params from request URL
   const { searchParams } = new URL(request.url);
   // Force a unique value per request
@@ -72,4 +73,4 @@ export async function GET(request) {
       { status: 500 }
     );
   }
-}
+});

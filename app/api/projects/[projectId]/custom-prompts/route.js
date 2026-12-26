@@ -8,9 +8,10 @@ import {
   toggleCustomPrompt,
   getPromptTemplates
 } from '@/lib/db/custom-prompts';
+import { withAuth } from '@/lib/auth/guard';
 
 // 获取项目的自定义提示词
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
@@ -33,10 +34,10 @@ export async function GET(request, { params }) {
     console.error('获取自定义提示词失败:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});
 
 // 保存自定义提示词
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const body = await request.json();
@@ -74,10 +75,10 @@ export async function POST(request, { params }) {
     console.error('保存自定义提示词失败:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});
 
 // 删除自定义提示词
-export async function DELETE(request, { params }) {
+export const DELETE = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
@@ -102,4 +103,4 @@ export async function DELETE(request, { params }) {
     console.error('删除自定义提示词失败:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});

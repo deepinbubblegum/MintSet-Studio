@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import axios from 'axios';
+import { withAuth } from '@/lib/auth/guard';
 
 // Fetch model list from provider
-export async function POST(request) {
+export const POST = withAuth({ scope: 'user' }, async request => {
   try {
     const { endpoint, providerId, apiKey } = await request.json();
 
@@ -73,4 +74,4 @@ export async function POST(request) {
 
     return NextResponse.json({ error: `Failed to fetch model list: ${error.message}` }, { status: 500 });
   }
-}
+});

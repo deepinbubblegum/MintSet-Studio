@@ -25,6 +25,7 @@ import QuizIcon from '@mui/icons-material/Quiz';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
+import useCurrentUser from '@/hooks/useCurrentUser';
 
 /**
  * 统计项组件
@@ -62,6 +63,7 @@ export default function ProjectCard({ project, onDeleteClick }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [processingId, setProcessingId] = useState(false);
+  const { user } = useCurrentUser();
 
   // 菜单状态
   const [anchorEl, setAnchorEl] = useState(null);
@@ -231,14 +233,16 @@ export default function ProjectCard({ project, onDeleteClick }) {
           }
         }}
       >
-        <MenuItem onClick={handleOpenDirectoryClick}>
-          <ListItemIcon>
-            <FolderOpenIcon fontSize="small" />
-          </ListItemIcon>
-          <Typography variant="body2">{t('projects.openDirectory')}</Typography>
-        </MenuItem>
+        {user?.role === 'admin' && (
+          <MenuItem onClick={handleOpenDirectoryClick}>
+            <ListItemIcon>
+              <FolderOpenIcon fontSize="small" />
+            </ListItemIcon>
+            <Typography variant="body2">{t('projects.openDirectory')}</Typography>
+          </MenuItem>
+        )}
 
-        <Divider sx={{ my: 0.5, opacity: 0.5 }} />
+        {user?.role === 'admin' && <Divider sx={{ my: 0.5, opacity: 0.5 }} />}
 
         <MenuItem onClick={handleDeleteClick} sx={{ color: 'error.main' }}>
           <ListItemIcon>

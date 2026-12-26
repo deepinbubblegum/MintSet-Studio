@@ -1,12 +1,13 @@
 import { getProjectPath } from '@/lib/db/base';
 import { NextResponse } from 'next/server';
 import { spawn } from 'child_process';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * Open project directory
  * @returns {Promise<Response>} Operation result response
  */
-export async function POST(request) {
+export const POST = withAuth({ scope: 'admin' }, async request => {
   try {
     const { projectId } = await request.json();
 
@@ -44,4 +45,4 @@ export async function POST(request) {
       { status: 500 }
     );
   }
-}
+});

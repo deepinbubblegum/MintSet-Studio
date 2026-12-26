@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { main } from '@/lib/db/fileToDb';
+import { withAuth } from '@/lib/auth/guard';
 
 // Store migration task states
 const migrationTasks = new Map();
@@ -7,7 +8,7 @@ const migrationTasks = new Map();
 /**
  * Start a migration task
  */
-export async function POST() {
+export const POST = withAuth({ scope: 'admin' }, async (request, { user }) => {
   try {
     // Generate a unique task ID
     const taskId = Date.now().toString();
@@ -23,7 +24,7 @@ export async function POST() {
     });
 
     // Execute migration asynchronously
-    executeMigration(taskId);
+    executeMigration(taskId, user.id);
 
     // Return task ID
     return NextResponse.json({
@@ -40,12 +41,12 @@ export async function POST() {
       { status: 500 }
     );
   }
-}
+});
 
 /**
  * Get migration task status
  */
-export async function GET(request) {
+export const GET = withAuth({ scope: 'admin' }, async request => {
   try {
     // Get task ID from URL
     const { searchParams } = new URL(request.url);
@@ -89,13 +90,14 @@ export async function GET(request) {
       { status: 500 }
     );
   }
-}
+});
 
 /**
  * Execute migration task asynchronously
  * @param {string} taskId Task ID
+ * @param {string} userId Owner of the migrated projects
  */
-async function executeMigration(taskId) {
+async function executeMigration(taskId, userId) {
   try {
     // Read task state
     const task = migrationTasks.get(taskId);
@@ -127,7 +129,7 @@ async function executeMigration(taskId) {
     }, 1000);
 
     // Run migration and let main(task) mutate progress fields
-    const count = await main(task);
+    const count = await main(task, userId);
 
     // Clear status update timer
     clearInterval(statusUpdateInterval);

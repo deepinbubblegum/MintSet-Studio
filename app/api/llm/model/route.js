@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getLlmModelsByProviderId } from '@/lib/db/llm-models';
+import { withAuth } from '@/lib/auth/guard';
 
 // Get LLM models
-export async function GET(request) {
+export const GET = withAuth({ scope: 'user' }, async request => {
   try {
     const searchParams = request.nextUrl.searchParams;
     let providerId = searchParams.get('providerId');
@@ -18,12 +19,15 @@ export async function GET(request) {
     console.error('Database query error:', String(error));
     return NextResponse.json({ error: 'Database query failed' }, { status: 500 });
   }
-}
+});
 
 // Sync latest model list
-export async function POST(request) {
+export const POST = withAuth({ scope: 'admin' }, async request => {
   try {
     const { newModels, providerId } = await request.json();
+    if (!providerId || !Array.isArray(newModels)) {
+      return NextResponse.json({ error: 'Invalid parameters' }, { status: 400 });
+    }
     const models = await getLlmModelsByProviderId(providerId);
     const existingModelIds = models.map(model => model.modelId);
     const diffModels = newModels.filter(item => !existingModelIds.includes(item.modelId));
@@ -36,4 +40,4 @@ export async function POST(request) {
   } catch (error) {
     return NextResponse.json({ error: 'Database insert failed' }, { status: 500 });
   }
-}
+});

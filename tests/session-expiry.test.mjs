@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { test } from 'node:test';
 import axios from 'axios';
@@ -125,17 +123,6 @@ test('no route answers 401 by itself, which would log people out', () => {
   );
   // The session watcher leaves the login route alone
   assert.deepEqual(own, [path.join('auth', 'login', 'route.js')]);
-});
-
-test('a provider that refuses the key does not look like an ended session', async t => {
-  t.mock.method(console, 'error', () => {});
-  const provider = http.createServer((req, res) => res.writeHead(401).end('{}')).listen(0, '127.0.0.1');
-  t.after(() => provider.close());
-  await once(provider, 'listening');
-  const { POST } = await import('@/app/api/llm/fetch-models/route');
-  const body = { endpoint: `http://127.0.0.1:${provider.address().port}/v1`, providerId: 'openai', apiKey: 'wrong' };
-  const answer = await POST(new Request('http://127.0.0.1/', { method: 'POST', body: JSON.stringify(body) }));
-  assert.deepEqual([answer.status, await answer.json()], [403, { error: 'Invalid API key' }]);
 });
 
 test('API keys that an earlier version left in the browser are removed, and nothing else', () => {

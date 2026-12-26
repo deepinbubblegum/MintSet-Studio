@@ -1,18 +1,22 @@
 import { NextResponse } from 'next/server';
 import { deleteModelConfigById } from '@/lib/db/model-config';
+import { withAuth } from '@/lib/auth/guard';
 
 // 删除模型配置
-export async function DELETE(request, { params }) {
-  try {
-    const { projectId, modelConfigId } = params;
-    // 验证项目 ID
-    if (!projectId) {
-      return NextResponse.json({ error: 'The project ID cannot be empty' }, { status: 400 });
+export const DELETE = withAuth(
+  { scope: 'project', ids: { params: { modelConfigId: 'modelConfig' } } },
+  async (request, { params }) => {
+    try {
+      const { projectId, modelConfigId } = params;
+      // 验证项目 ID
+      if (!projectId) {
+        return NextResponse.json({ error: 'The project ID cannot be empty' }, { status: 400 });
+      }
+      await deleteModelConfigById(modelConfigId);
+      return NextResponse.json(true);
+    } catch (error) {
+      console.error('Error obtaining model configuration:', String(error));
+      return NextResponse.json({ error: 'Failed to obtain model configuration' }, { status: 500 });
     }
-    await deleteModelConfigById(modelConfigId);
-    return NextResponse.json(true);
-  } catch (error) {
-    console.error('Error obtaining model configuration:', String(error));
-    return NextResponse.json({ error: 'Failed to obtain model configuration' }, { status: 500 });
   }
-}
+);
