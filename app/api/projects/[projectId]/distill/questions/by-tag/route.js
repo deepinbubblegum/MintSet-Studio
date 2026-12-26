@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * 根据标签ID获取问题列表
  */
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project', ids: { query: { tagId: 'tags' } } }, async (request, { params }) => {
   try {
     const { projectId } = params;
     const { searchParams } = new URL(request.url);
@@ -64,4 +65,4 @@ export async function GET(request, { params }) {
     console.error('[distill/questions/by-tag] 获取问题失败:', String(error));
     return NextResponse.json({ error: error.message || '获取问题失败' }, { status: 500 });
   }
-}
+});

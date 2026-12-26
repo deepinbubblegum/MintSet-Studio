@@ -3,11 +3,12 @@ import { distillQuestionsPrompt } from '@/lib/llm/prompts/distillQuestions';
 import { db } from '@/lib/db';
 
 import LLMClient from '@/lib/llm/core';
+import { withAuth } from '@/lib/auth/guard';
 
 /**
  * 生成问题接口：根据某个标签链路构造指定数量的问题
  */
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project', ids: { body: { tagId: 'tags' } } }, async (request, { params }) => {
   try {
     const { projectId } = params;
 
@@ -59,7 +60,7 @@ export async function POST(request, { params }) {
 
     const existingQuestionTexts = existingQuestions.map(q => q.question);
 
-    const llmClient = new LLMClient(model);
+    const llmClient = new LLMClient({ ...model, projectId });
     const prompt = await distillQuestionsPrompt(
       language,
       { tagPath, currentTag, count, existingQuestionTexts },
@@ -98,4 +99,4 @@ export async function POST(request, { params }) {
     console.error('生成问题失败:', String(error));
     return NextResponse.json({ error: error.message || '生成问题失败' }, { status: 500 });
   }
-}
+});

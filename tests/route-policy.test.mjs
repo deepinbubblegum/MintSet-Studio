@@ -9,8 +9,6 @@ const { Prisma } = createRequire(import.meta.url)('@prisma/client');
 const NOT_WRAPPED_YET = [
   'monitoring/logs',
   'monitoring/summary',
-  'projects/[projectId]/batch-add-manual-ga',
-  'projects/[projectId]/batch-generateGA',
   'projects/[projectId]/blind-test-tasks',
   'projects/[projectId]/blind-test-tasks/[taskId]',
   'projects/[projectId]/blind-test-tasks/[taskId]/question',
@@ -31,11 +29,6 @@ const NOT_WRAPPED_YET = [
   'projects/[projectId]/datasets/import',
   'projects/[projectId]/datasets/optimize',
   'projects/[projectId]/datasets/tags',
-  'projects/[projectId]/distill/questions',
-  'projects/[projectId]/distill/questions/by-tag',
-  'projects/[projectId]/distill/tags',
-  'projects/[projectId]/distill/tags/[tagId]',
-  'projects/[projectId]/distill/tags/all',
   'projects/[projectId]/eval-datasets',
   'projects/[projectId]/eval-datasets/[evalId]',
   'projects/[projectId]/eval-datasets/count',
@@ -45,7 +38,6 @@ const NOT_WRAPPED_YET = [
   'projects/[projectId]/eval-datasets/tags',
   'projects/[projectId]/eval-tasks',
   'projects/[projectId]/eval-tasks/[taskId]',
-  'projects/[projectId]/files/[fileId]/ga-pairs',
   'projects/[projectId]/huggingface/upload',
   'projects/[projectId]/image-datasets',
   'projects/[projectId]/image-datasets/[datasetId]',
@@ -54,14 +46,6 @@ const NOT_WRAPPED_YET = [
   'projects/[projectId]/image-datasets/tags',
   'projects/[projectId]/llamaFactory/checkConfig',
   'projects/[projectId]/llamaFactory/generate',
-  'projects/[projectId]/questions',
-  'projects/[projectId]/questions/[questionId]',
-  'projects/[projectId]/questions/batch-delete',
-  'projects/[projectId]/questions/export',
-  'projects/[projectId]/questions/templates',
-  'projects/[projectId]/questions/templates/[templateId]',
-  'projects/[projectId]/questions/tree',
-  'projects/[projectId]/tags',
   'projects/[projectId]/tasks',
   'projects/[projectId]/tasks/[taskId]',
   'projects/[projectId]/tasks/list'
@@ -224,6 +208,20 @@ test('the scan finds every field that is read, with its whole path', () => {
   ]);
 });
 
+test('the scan follows a body that is assigned and used at once', () => {
+  const readsOf = code => {
+    const { handlers, problems } = scanBody(code);
+    assert.deepEqual(problems, [], code);
+    return handlers[0].reads;
+  };
+  assert.deepEqual(readsOf('let x; const y = (x = await request.json()); use(y.chunkId);'), ['body.chunkId']);
+  assert.deepEqual(readsOf('let x, y; y = x = await request.json(); use(y.chunkId);'), ['body.chunkId']);
+  assert.deepEqual(readsOf('let x; x = await request.json(); use(x.chunkId);'), ['body.chunkId']);
+  assert.deepEqual(readsOf('let x; use((x = await request.json()).chunkId);'), ['body.chunkId']);
+  const code = 'const body = await request.json(); let x = body.a; const y = (x ??= body.b); use(y.chunkId);';
+  assert.deepEqual(readsOf(code).filter(isId), ['body.a.chunkId', 'body.b.chunkId']);
+});
+
 test('an id is only checked at the path that is declared', () => {
   const unchecked = (code, body) => {
     const [handler] = scanBody(code).handlers;
@@ -248,6 +246,8 @@ test('the scan refuses other ways to read the request', () => {
     'const body = use(await request.json());',
     'const body = { ...(await request.json()) };',
     'const body = await request.json(); use(body);',
+    'let body; use((body = await request.json()));',
+    'const body = (0, await request.json());',
     'const { name, ...rest } = await request.json(); use(rest);',
     'const body = await request.json(); use(body[name]);',
     'const { [name]: id } = await request.json();',

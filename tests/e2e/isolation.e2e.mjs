@@ -7,7 +7,10 @@
 //                 one at a time, with those of another project. Leave ids that the handler ignores out.
 //   as            who may do it, when that is not every member: 'owner' or 'admin'
 //   status        of the answer when it works; 200 when left out
-//   saves(ids)    what changes in the database: { 'Table id': { field: value } }. Needed for PUT and PATCH
+//   saves(ids, changed)  what changes in the database: { 'Table id': { field: value } }. Needed for PUT and PATCH.
+//                 `changed` is what did change, for the ids of new rows
+//   finds: true   the answer has to hold something of the own project, so that an empty one does not pass
+//   setup(ids)    changes the seed of a project first
 //   replies       what the AI answers, in order; the last one repeats
 //   works: false  not tried, because it would do something outside the app. Say why, and test it by itself
 import assert from 'node:assert/strict';
@@ -42,6 +45,9 @@ function zipOf(name) {
   return Buffer.from(zip.toBuffer().toString('latin1').replaceAll(placeholder, name), 'latin1');
 }
 
+const FORGED = 'forged-id';
+const FORGED_PROJECT = 'forged-project';
+
 let app;
 /** A model as the browser sends it, without the id of a saved one */
 const model = () => ({
@@ -62,6 +68,17 @@ const PROMPTS = {
   domainTreePrompt: 'd',
   cleanPrompt: 'c'
 };
+
+const GA = JSON.stringify([
+  { genre: { title: 'New', description: 'New' }, audience: { title: 'New', description: 'New' } }
+]);
+const PAIR = { genreTitle: 'New', genreDesc: 'New', audienceTitle: 'New', audienceDesc: 'New' };
+/** Gives a person their own default model */
+const setDefault = (ids, defaultModelConfigId = ids.model) =>
+  app.db.projectMembers.updateMany({
+    where: { projectId: ids.project, userId: ids.user },
+    data: { defaultModelConfigId }
+  });
 
 const P = 'projects/[projectId]';
 const chunkRequest = json => ids => ({ params: { chunkId: ids.chunk }, json });
@@ -193,11 +210,150 @@ const ROWS = {
   [`POST ${P}/images/pdf-convert`]: { request: () => ({ form: { file: ['ใบ เสนอ v1.2.pdf', PDF] } }) },
   [`POST ${P}/images/zip-import`]: {
     request: () => ({ form: { file: ['รูป v1.2.zip', zipOf('a folder/new pic.png')] } })
+  },
+
+  [`GET ${P}/questions`]: { finds: true, request: () => ({ query: { page: 1, size: 10 } }) },
+  [`POST ${P}/questions`]: {
+    request: ids => ({ json: { question: 'New', chunkId: ids.chunk, label: 'l', imageId: ids.image, imageName: 'x' } })
+  },
+  [`PUT ${P}/questions`]: {
+    request: ids => ({
+      json: {
+        id: ids.question,
+        question: 'New',
+        chunkId: ids.unusedChunk,
+        label: 'New',
+        imageId: ids.image,
+        imageName: 'Not here',
+        templateId: FORGED,
+        gaPairId: FORGED,
+        answered: true
+      }
+    }),
+    saves: ids => ({
+      [`Questions ${ids.question}`]: {
+        question: 'New',
+        chunkId: ids.unusedChunk,
+        label: 'New',
+        imageId: ids.image,
+        imageName: 'pic.png'
+      }
+    })
+  },
+  [`DELETE ${P}/questions/[questionId]`]: { request: ids => ({ params: { questionId: ids.question } }) },
+  [`DELETE ${P}/questions/batch-delete`]: { request: ids => ({ json: { questionIds: [ids.question] } }) },
+  [`POST ${P}/questions/export`]: {
+    finds: true,
+    request: ids => ({ json: { format: 'json', selectedIds: [ids.question] } })
+  },
+  [`GET ${P}/questions/templates`]: { finds: true, request: () => ({}) },
+  [`POST ${P}/questions/templates`]: {
+    request: () => ({ json: { question: 'New', sourceType: 'text', answerType: 'text', autoGenerate: true } })
+  },
+  [`GET ${P}/questions/templates/[templateId]`]: {
+    finds: true,
+    request: ids => ({ params: { templateId: ids.template } })
+  },
+  [`PUT ${P}/questions/templates/[templateId]`]: {
+    request: ids => ({
+      params: { templateId: ids.template },
+      json: {
+        question: 'New',
+        sourceType: 'text',
+        answerType: 'label',
+        description: 'New',
+        labels: ['New'],
+        customFormat: 'New',
+        order: 2,
+        autoGenerate: false
+      }
+    }),
+    saves: ids => ({
+      [`QuestionTemplates ${ids.template}`]: {
+        question: 'New',
+        sourceType: 'text',
+        answerType: 'label',
+        description: 'New',
+        labels: '["New"]',
+        customFormat: '"New"',
+        order: 2
+      }
+    })
+  },
+  [`DELETE ${P}/questions/templates/[templateId]`]: {
+    setup: ids => app.db.questions.updateMany({ where: { projectId: ids.project }, data: { templateId: null } }),
+    request: ids => ({ params: { templateId: ids.template } })
+  },
+  [`GET ${P}/questions/tree`]: { finds: true, request: () => ({ query: { tag: 'Distilled', isDistill: 'true' } }) },
+
+  [`GET ${P}/tags`]: { finds: true, request: () => ({}) },
+  [`PUT ${P}/tags`]: {
+    request: ids => ({ json: { tags: { id: ids.tag, label: 'New', parentId: ids.tag } } }),
+    saves: ids => ({
+      [`Tags ${ids.tag}`]: { label: 'New' },
+      [`Questions ${ids.question}`]: { label: 'New' },
+      [`Questions ${ids.imageQuestion}`]: { label: 'New' },
+      [`Datasets ${ids.dataset}`]: { questionLabel: 'New' },
+      [`DatasetConversations ${ids.conversation}`]: { questionLabel: 'New' }
+    })
+  },
+  [`POST ${P}/tags`]: { finds: true, request: () => ({ json: { tagName: 'Distilled' } }) },
+  [`DELETE ${P}/tags`]: { request: ids => ({ query: { id: ids.tag } }) },
+  [`GET ${P}/distill/questions/by-tag`]: { finds: true, request: ids => ({ query: { tagId: ids.childTag } }) },
+  [`POST ${P}/distill/questions`]: {
+    replies: ['["New?"]'],
+    request: ids => ({
+      json: { tagPath: 'x', currentTag: 'Distilled', tagId: ids.childTag, count: 1, model: model(), language: 'en' }
+    })
+  },
+  [`POST ${P}/distill/tags`]: {
+    replies: ['["New"]'],
+    request: ids => ({ json: { parentTag: 'x', parentTagId: ids.tag, tagPath: 'x', count: 1, model: model() } })
+  },
+  [`GET ${P}/distill/tags/all`]: { finds: true, request: () => ({}) },
+  [`PUT ${P}/distill/tags/[tagId]`]: {
+    request: ids => ({ params: { tagId: ids.tag }, json: { label: 'New', parentId: FORGED } }),
+    saves: ids => ({ [`Tags ${ids.tag}`]: { label: 'New' } })
+  },
+
+  [`POST ${P}/batch-add-manual-ga`]: {
+    request: ids => ({ json: { fileIds: [ids.file], gaPair: PAIR, appendMode: true } })
+  },
+  [`POST ${P}/batch-generateGA`]: {
+    setup: ids => setDefault(ids),
+    replies: [GA],
+    request: ids => ({ json: { fileIds: [ids.file], modelConfigId: ids.model, language: 'en', appendMode: true } })
+  },
+  [`GET ${P}/files/[fileId]/ga-pairs`]: { finds: true, request: ids => ({ params: { fileId: ids.file } }) },
+  [`POST ${P}/files/[fileId]/ga-pairs`]: {
+    setup: ids => setDefault(ids),
+    replies: [GA],
+    request: ids => ({ params: { fileId: ids.file }, json: { appendMode: true, language: 'en' } })
+  },
+  [`PUT ${P}/files/[fileId]/ga-pairs`]: {
+    request: ids => ({
+      params: { fileId: ids.file },
+      json: { updates: [{ ...PAIR, isActive: false, pairNumber: 9, fileId: FORGED }] }
+    }),
+    saves: (ids, changed) => {
+      const [key] = Object.keys(changed).filter(name => changed[name]);
+      const { id, createAt, updateAt } = changed[key] ?? {};
+      const own = { projectId: ids.project, fileId: ids.file, pairNumber: 1 };
+      return {
+        [`GaPairs ${ids.gaPair}`]: null,
+        [key]: { id, createAt, updateAt, ...own, ...PAIR, isActive: false }
+      };
+    }
+  },
+  [`PATCH ${P}/files/[fileId]/ga-pairs`]: {
+    request: ids => ({
+      params: { fileId: ids.file },
+      json: { gaPairId: ids.gaPair, isActive: false, genreTitle: 'Not here' }
+    }),
+    saves: ids => ({ [`GaPairs ${ids.gaPair}`]: { isActive: false } })
   }
 };
 
-const FORGED = 'forged-id';
-const FORGED_PROJECT = 'forged-project';
 const handlers = routes
   .filter(({ route }) => !/^(auth|internal)\//.test(route)) // auth.e2e.mjs has those
   .flatMap(({ route, handlers }) =>
@@ -218,10 +374,13 @@ const idsOf = (project, { user }) => ({
       'file',
       'chunk',
       'unusedChunk',
+      'distillChunk',
       'tag',
+      'childTag',
       'gaPair',
       'question',
       'imageQuestion',
+      'distillQuestion',
       'template',
       'dataset',
       'conversation',
@@ -293,7 +452,11 @@ async function addProject(ids, members) {
     [ids.unusedChunk, 'doc-part-2']
   ])
     await add('chunks', id, { name, fileId: ids.file, fileName: 'doc.md', content: secret, summary: secret, size: 1 });
+  // It has to be found by its name, like the questions with the label of the child tag
+  const distilled = { name: 'Distilled Content', fileId: 'distilled', fileName: 'distilled.md' };
+  await add('chunks', ids.distillChunk, { ...distilled, content: '', summary: '', size: 0 });
   await add('tags', ids.tag, { label: secret });
+  await add('tags', ids.childTag, { label: 'Distilled', parentId: ids.tag });
   const pair = { genreTitle: secret, genreDesc: secret, audienceTitle: secret, audienceDesc: secret };
   await add('gaPairs', ids.gaPair, { fileId: ids.file, pairNumber: 1, ...pair });
   const template = { question: 'q', sourceType: 'image', answerType: 'text', description: secret };
@@ -303,6 +466,7 @@ async function addProject(ids, members) {
   await add('questions', ids.question, { ...question, question: secret });
   const imageRow = { imageId: ids.image, imageName: 'pic.png' };
   await add('questions', ids.imageQuestion, { ...question, ...imageRow, question: 'q', templateId: ids.template });
+  await add('questions', ids.distillQuestion, { chunkId: ids.distillChunk, label: 'Distilled', question: secret });
   await add('datasets', ids.dataset, {
     questionId: ids.question,
     question: secret,
@@ -311,7 +475,8 @@ async function addProject(ids, members) {
     chunkContent: secret,
     model: 'm',
     questionLabel: secret,
-    cot: secret
+    cot: secret,
+    tags: JSON.stringify([secret])
   });
   await add('datasetConversations', ids.conversation, {
     questionId: ids.question,
@@ -319,6 +484,7 @@ async function addProject(ids, members) {
     chunkId: ids.chunk,
     model: 'm',
     questionLabel: secret,
+    tags: secret,
     scenario: secret,
     roleA: 'a',
     roleB: 'b',
@@ -331,9 +497,16 @@ async function addProject(ids, members) {
     questionId: ids.imageQuestion,
     question: 'an answered one',
     answer: secret,
-    model: 'm'
+    model: 'm',
+    tags: JSON.stringify([secret])
   });
-  await add('evalDatasets', ids.evalDataset, { question: secret, questionType: 'open_ended', correctAnswer: secret });
+  await add('evalDatasets', ids.evalDataset, {
+    question: secret,
+    questionType: 'open_ended',
+    correctAnswer: secret,
+    chunkId: ids.chunk,
+    tags: secret
+  });
   await add('task', ids.task, {
     taskType: 'model-evaluation',
     status: 1,
@@ -442,7 +615,8 @@ async function send(person, method, route, project, { params = {}, query = {}, j
   );
   if (form) {
     const data = new FormData();
-    for (const [name, [fileName, content]] of Object.entries(form)) data.set(name, new File([content], fileName));
+    for (const [name, value] of Object.entries(form))
+      data.set(name, typeof value === 'string' ? value : new File([value[1]], value[0]));
     const encoded = new Response(data);
     headers = { 'content-type': encoded.headers.get('content-type') };
     body = Buffer.from(await encoded.arrayBuffer());
@@ -463,6 +637,12 @@ async function allowed(person, { key, method, route }, own, other) {
   const request = row.request(own);
   const answer = await send(person, method, route, own.project, { ...request, json: forge(request.json, other) });
   assert.equal(answer.status, row.status ?? 200, answer.text);
+
+  if (row.finds) assert.ok(answer.text.includes(secretOf(own)), answer.text);
+  // Some requests start a task and answer at once
+  for (let i = 0; i < 250 && (await app.db.task.count({ where: { status: 0 } })) > 0; i++)
+    await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(await app.db.task.count({ where: { status: { not: 1 } } }), 0, 'every task is done');
 
   const changed = changes(before, await snapshot());
   const toAi = app.ai.requests.slice(asked);
@@ -515,6 +695,10 @@ describe('every handler', () => {
       const { a, b, c, admin } = people;
       const inProject = route.includes('[projectId]');
       const [person, ids] = { owner: [a, idsA], admin: [admin, idsAdmin] }[row.as] ?? [b, idsB];
+      const setup = async () => {
+        for (const each of [ids, idsC]) await row.setup?.(each);
+      };
+      await setup();
       const before = await snapshot();
       const requestsBefore = app.ai.requests.length;
 
@@ -537,12 +721,13 @@ describe('every handler', () => {
       if (!row.as) {
         await allowed(c, handler, idsC, idsA);
         await reset();
+        await setup();
       }
 
       // People who may do it still can, and the fields that they may not choose are ignored
       if (row.works !== false) {
         const changed = await allowed(person, handler, ids, idsC);
-        if (row.saves) assert.deepEqual(changed, row.saves(ids));
+        if (row.saves) assert.deepEqual(changed, row.saves(ids, changed));
         else if (method === 'GET') assert.deepEqual(changed, {});
         else if (method === 'DELETE') assert.notDeepEqual(changed, {});
         for (const bad of [FORGED, FORGED_PROJECT, idsC.user, '1970-01-01'])
@@ -864,4 +1049,45 @@ test('rows of another project are not reached through a row of the own project',
   await app.db.chunks.update({ where: { id: idsC.chunk }, data: { fileId: '' } });
   for (const array of [undefined, [''], [null], [idsA.file, '']])
     assert.equal((await b.send('POST', url('chunks'), { json: { array } })).status, 400, JSON.stringify(array));
+});
+
+test('GA pairs are made with the default model of the person who asks', async () => {
+  const { b } = people;
+  const url = part => `/api/projects/${idsA.project}/${part}`;
+  const generate = [
+    () => b.send('POST', url(`files/${idsA.file}/ga-pairs`), { json: { appendMode: true, language: 'en' } }),
+    () =>
+      b.send('POST', url('batch-generateGA'), {
+        json: { fileIds: [idsA.file], modelConfigId: idsB.model, language: 'en', appendMode: true }
+      })
+  ];
+  app.ai.reply = () => GA;
+  // The default of older versions, and that of the owner
+  await app.db.projects.update({ where: { id: idsA.project }, data: { defaultModelConfigId: idsA.model } });
+  await setDefault(idsA);
+
+  for (const model of [null, idsA.model, idsC.model, 'deleted']) {
+    await setDefault(idsB, model);
+    const before = await snapshot();
+    const asked = app.ai.requests.length;
+    for (const request of generate) {
+      const { status, json } = await request();
+      assert.equal(status, 400, String(model));
+      assert.match(json.error, /No active AI model configured/);
+    }
+    assert.equal(app.ai.requests.length, asked);
+    assert.deepEqual(changes(before, await snapshot()), {});
+  }
+
+  await setDefault(idsB);
+  for (const request of generate) {
+    const asked = app.ai.requests.length;
+    const { status, text } = await request();
+    assert.equal(status, 200, text);
+    assert.deepEqual(
+      app.ai.requests.slice(asked).map(({ key }) => key),
+      [keyOf(idsA, people.b)]
+    );
+  }
+  assert.equal(await app.db.gaPairs.count({ where: { projectId: idsA.project } }), 3);
 });

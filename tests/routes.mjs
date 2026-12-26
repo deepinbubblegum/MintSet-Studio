@@ -127,6 +127,9 @@ function readsOf(handler, { scopeManager, visitorKeys, text }) {
         return pathsOf(node.expression);
       case 'LogicalExpression':
         return [node.left, node.right].flatMap(pathsOf);
+      case 'AssignmentExpression':
+        // With ??= and the like, the value may be what was there before
+        return (node.operator === '=' ? [node.right] : [node.left, node.right]).flatMap(pathsOf);
       case 'ConditionalExpression':
         return [node.consequent, node.alternate].flatMap(pathsOf);
       case 'ArrayExpression':
@@ -210,6 +213,7 @@ function readsOf(handler, { scopeManager, visitorKeys, text }) {
     const { parent } = node;
     const isFine =
       ['AwaitExpression', 'ChainExpression', 'LogicalExpression', 'ConditionalExpression'].includes(parent.type) ||
+      parent.type === 'ExpressionStatement' ||
       (parent.type === 'MemberExpression' && parent.object === node) ||
       parent.type === 'UnaryExpression' ||
       (parent.type === 'VariableDeclarator' && node.type !== 'SpreadElement') ||

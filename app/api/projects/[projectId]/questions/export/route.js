@@ -1,39 +1,43 @@
 import { NextResponse } from 'next/server';
+import { withAuth } from '@/lib/auth/guard';
 
-export async function POST(request, { params }) {
-  try {
-    const { projectId } = params;
-    const body = await request.json();
-    const { format, selectedIds, filters } = body;
+export const POST = withAuth(
+  { scope: 'project', ids: { body: { selectedIds: 'questions' } } },
+  async (request, { params }) => {
+    try {
+      const { projectId } = params;
+      const body = await request.json();
+      const { format, selectedIds, filters } = body;
 
-    let questions;
+      let questions;
 
-    // 如果有选中的问题 ID，按 ID 获取
-    if (selectedIds && selectedIds.length > 0) {
-      questions = await getQuestionsByIds(projectId, selectedIds);
-    } else {
-      // 否则获取全部问题（不限分页）
-      questions = await getAllQuestions(
-        projectId,
-        filters?.searchTerm || '',
-        filters?.chunkName || '',
-        filters?.sourceType || 'all'
-      );
+      // 如果有选中的问题 ID，按 ID 获取
+      if (selectedIds && selectedIds.length > 0) {
+        questions = await getQuestionsByIds(projectId, selectedIds);
+      } else {
+        // 否则获取全部问题（不限分页）
+        questions = await getAllQuestions(
+          projectId,
+          filters?.searchTerm || '',
+          filters?.chunkName || '',
+          filters?.sourceType || 'all'
+        );
+      }
+
+      // 固定导出字段：问题内容、文本块名称、问题标签
+      const filteredQuestions = questions.map(q => ({
+        question: q.question,
+        chunkName: q.chunk?.name || q.chunkName || '',
+        questionLabel: q.questionLabel || ''
+      }));
+
+      return NextResponse.json(filteredQuestions);
+    } catch (error) {
+      console.error('Failed to export questions:', error);
+      return NextResponse.json({ error: error.message }, { status: 500 });
     }
-
-    // 固定导出字段：问题内容、文本块名称、问题标签
-    const filteredQuestions = questions.map(q => ({
-      question: q.question,
-      chunkName: q.chunk?.name || q.chunkName || '',
-      questionLabel: q.questionLabel || ''
-    }));
-
-    return NextResponse.json(filteredQuestions);
-  } catch (error) {
-    console.error('Failed to export questions:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+);
 
 // 获取全部问题（不限分页）
 async function getAllQuestions(projectId, searchTerm = '', chunkName = '', sourceType = 'all') {

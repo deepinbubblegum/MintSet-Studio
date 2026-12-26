@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getTags, createTag, updateTag, deleteTag } from '@/lib/db/tags';
 import { getQuestionsByTagName } from '@/lib/db/questions';
+import { withAuth } from '@/lib/auth/guard';
 
 // 获取项目的标签树
-export async function GET(request, { params }) {
+export const GET = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
 
@@ -20,35 +21,38 @@ export async function GET(request, { params }) {
     console.error('Failed to obtain the label tree:', String(error));
     return NextResponse.json({ error: error.message || 'Failed to obtain the label tree' }, { status: 500 });
   }
-}
+});
 
 // 更新项目的标签树
-export async function PUT(request, { params }) {
-  try {
-    const { projectId } = params;
+export const PUT = withAuth(
+  { scope: 'project', ids: { body: { 'tags.id': 'tags', 'tags.parentId': 'tags' } } },
+  async (request, { params }) => {
+    try {
+      const { projectId } = params;
 
-    // 验证项目ID
-    if (!projectId) {
-      return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
-    }
+      // 验证项目ID
+      if (!projectId) {
+        return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
+      }
 
-    // 获取请求体
-    const { tags } = await request.json();
-    if (tags.id === undefined || tags.id === null || tags.id === '') {
-      console.log('createTag', tags);
-      let res = await createTag(projectId, tags.label, tags.parentId);
-      return NextResponse.json({ tags: res });
-    } else {
-      let res = await updateTag(tags.label, tags.id);
-      return NextResponse.json({ tags: res });
+      // 获取请求体
+      const { tags } = await request.json();
+      if (tags.id === undefined || tags.id === null || tags.id === '') {
+        console.log('createTag', tags);
+        let res = await createTag(projectId, tags.label, tags.parentId);
+        return NextResponse.json({ tags: res });
+      } else {
+        let res = await updateTag(tags.label, tags.id);
+        return NextResponse.json({ tags: res });
+      }
+    } catch (error) {
+      console.error('Failed to update tags:', String(error));
+      return NextResponse.json({ error: error.message || 'Failed to update tags' }, { status: 500 });
     }
-  } catch (error) {
-    console.error('Failed to update tags:', String(error));
-    return NextResponse.json({ error: error.message || 'Failed to update tags' }, { status: 500 });
   }
-}
+);
 
-export async function POST(request, { params }) {
+export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
   try {
     const { projectId } = params;
 
@@ -57,7 +61,9 @@ export async function POST(request, { params }) {
       return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
     }
     const { tagName } = await request.json();
-    console.log('tagName', tagName);
+    if (!tagName || typeof tagName !== 'string') {
+      return NextResponse.json({ error: 'Tag name is required' }, { status: 400 });
+    }
     let data = await getQuestionsByTagName(projectId, tagName);
 
     return NextResponse.json(data);
@@ -65,9 +71,9 @@ export async function POST(request, { params }) {
     console.error('Failed to obtain the label tree:', String(error));
     return NextResponse.json({ error: error.message || 'Failed to obtain the label tree' }, { status: 500 });
   }
-}
+});
 
-export async function DELETE(request, { params }) {
+export const DELETE = withAuth({ scope: 'project', ids: { query: { id: 'tags' } } }, async (request, { params }) => {
   try {
     const { projectId } = params;
 
@@ -99,4 +105,4 @@ export async function DELETE(request, { params }) {
       { status: 500 }
     );
   }
-}
+});
