@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Box, Typography, Paper, Alert } from '@mui/material';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useTheme } from '@mui/material/styles';
 import ChatArea from '@/components/playground/ChatArea';
 import MessageInput from '@/components/playground/MessageInput';
@@ -13,11 +13,11 @@ import { useTranslation } from 'react-i18next';
 import { useAtomValue } from 'jotai/index';
 import { modelConfigListAtom } from '@/lib/store';
 
-export default function ModelPlayground({ searchParams }) {
+export default function ModelPlayground() {
   const theme = useTheme();
   const params = useParams();
   const { projectId } = params;
-  const modelId = searchParams?.modelId || null;
+  const modelId = useSearchParams().get('modelId');
   const styles = playgroundStyles(theme);
   const { t } = useTranslation();
 

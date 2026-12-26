@@ -69,6 +69,13 @@ test('no server actions are declared', () => {
   assert.deepEqual(filesStartingWith('use server'), []);
 });
 
+test('pages and layouts read the address with hooks, because Next hands it over as a promise', () => {
+  const pages = sources.filter(file => /^app\/(.*\/)?(page|layout)\.js$/.test(file));
+  assert.ok(pages.length > 25, `found ${pages.length}`);
+  const takesPromise = file => /export default (async )?function \w*\([^)]*\b(params|searchParams)\b/.test(read(file));
+  assert.deepEqual(pages.filter(takesPromise), []);
+});
+
 test('LLMClient and every caller that used require() load as ES modules', async () => {
   const { default: LLMClient } = await import('@/lib/llm/core');
   assert.equal(typeof LLMClient, 'function');
