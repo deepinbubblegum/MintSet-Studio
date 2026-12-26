@@ -118,6 +118,7 @@ export default function useBlindTestDetail(projectId, taskId) {
         try {
           const streamUrl = `/api/projects/${projectId}/blind-test-tasks/${taskId}/stream-model?model=${modelType}`;
           const response = await fetch(streamUrl, {
+            method: 'POST',
             signal: controller.signal
           });
 
