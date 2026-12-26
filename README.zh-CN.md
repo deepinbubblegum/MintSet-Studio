@@ -171,9 +171,10 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
 3. `cp -r local-db ../easy-dataset-2026-12-26`
 4. `git stash`：暂存对程序文件的修改，您的数据不受影响。
 5. `git pull`
-6. `npm install`
-7. `npm run build`
-8. `npm run start`
+6. 如果第 4 步暂存了修改，请重新进行这些修改；`git stash show -p` 会显示修改内容。`.env` 也包括在内：缺少您自己的 `DATABASE_URL` 时，应用会打开默认数据库。
+7. `npm install`
+8. `npm run build`
+9. `npm run start`
 
 ### 使用 Docker Compose
 
@@ -210,7 +211,7 @@ docker logs easy-dataset
 2. 新建文件夹，用于保存数据副本：`mkdir ../easy-dataset-2026-12-26`
 3. 复制数据库：`docker cp easy-dataset:/app/prisma ../easy-dataset-2026-12-26`
 4. 复制文件：`docker cp easy-dataset:/app/local-db ../easy-dataset-2026-12-26`
-5. 查看哪些文件夹保存在容器之外：`docker inspect -f "{{range .Mounts}}{{.Destination}} {{end}}" easy-dataset`。结果必须同时包含 `/app/prisma` 和 `/app/local-db`。如果缺少其中一个，该数据会随容器一起丢失：请先按照[数据只在容器中](#数据只在容器中)处理，再继续。
+5. 查看哪些文件夹保存在容器之外：`docker inspect -f "{{range .Mounts}}{{.Source}} -> {{.Destination}}; {{end}}" easy-dataset`。结果必须同时包含 `/app/prisma` 和 `/app/local-db`，并且它们前面显示的必须是当前代码目录中的 `prisma` 和 `local-db` 文件夹。如果缺少其中一个，或者来自其他文件夹，新容器启动后将没有这些数据：请先按照[数据只在容器中](#数据只在容器中)处理，再继续。
 6. 暂存对程序文件的修改，否则下一步会失败：`git stash`。您的数据不受影响。
 7. 获取新版本：`git pull`
 8. 如果您修改过 `docker-compose.yml`，请重新进行这些修改；`git stash show -p` 会显示修改内容。请保留 `build: .` 和 `environment` 部分，不要恢复 `image:`。
@@ -220,13 +221,18 @@ docker logs easy-dataset
 
 #### 数据只在容器中
 
-请使用第 3、4 步的副本。如果缺少 `/app/prisma`，请先移走旧的数据库文件（如果有），再复制：
+请使用第 3、4 步的副本，其中也包含从其他文件夹挂载的数据。如果 Linux 拒绝执行 `mv` 或 `cp`，请在前面加上 `sudo`。
+
+如果缺少 `/app/prisma`，或者它来自其他文件夹，请先移走旧的数据库文件（如果有），再复制：
 
 - `mkdir ../easy-dataset-replaced-2026-12-26`
 - `mv prisma/db.sqlite* ../easy-dataset-replaced-2026-12-26`
 - `cp ../easy-dataset-2026-12-26/prisma/db.sqlite* prisma`
 
-如果缺少 `/app/local-db`：`cp -r ../easy-dataset-2026-12-26/local-db/* local-db`
+如果缺少 `/app/local-db`，或者它来自其他文件夹，请先移走旧文件夹（如果有），再复制：
+
+- `mv local-db ../easy-dataset-replaced-local-db-2026-12-26`
+- `cp -r ../easy-dataset-2026-12-26/local-db local-db`
 
 ### 使用本地 Dockerfile 构建
 
@@ -335,7 +341,7 @@ npm run reset-password -- <用户名>
 
 如需恢复更新前制作的副本，请在第 4 步使用 `cp ../easy-dataset-2026-12-26/prisma/db.sqlite* prisma`。
 
-**桌面客户端**：通过 More > Open Data Directory 打开数据文件夹，然后关闭应用。将所有以 `db.sqlite` 开头的文件移到新的文件夹。从数据文件夹旁边的 `db-backups` 中将备份复制到数据文件夹，重命名为 `db.sqlite`，再打开应用。
+**桌面客户端**：通过 More > Open Data Directory 打开数据文件夹，然后退出应用（在 macOS 上请按 Cmd+Q，仅关闭窗口时应用仍在运行）。将所有以 `db.sqlite` 开头的文件移到新的文件夹。从数据文件夹旁边的 `db-backups` 中将备份复制到数据文件夹，重命名为 `db.sqlite`，再打开应用。
 
 恢复没有账号的旧备份后，会再次进入设置页面。首次设置时，Hugging Face 和 MinerU 令牌已从 `local-db` 中移出，因此请同时恢复该文件夹的副本，或重新填写令牌。
 
@@ -362,6 +368,8 @@ ports:
 environment:
   - TRUST_PROXY=1
 ```
+
+然后运行 `docker compose up -d`；仅重启容器不会应用修改。`docker port easy-dataset` 必须只显示 `127.0.0.1:1717`。
 
 代理必须将访问者的地址（不含端口）添加到 `X-Forwarded-For`，并设置 `X-Forwarded-Proto`。如果不设置 `TRUST_PROXY=1`，所有访问者会被视为同一个地址，一个人多次输错密码就可能让所有人无法登录，而且登录 cookie 不会限定为 HTTPS。通过 NPM 启动时，应用会监听所有地址：请在防火墙中阻止 1717 端口。
 

@@ -171,9 +171,10 @@ https://github.com/user-attachments/assets/6ddb1225-3d1b-4695-90cd-aa4cb01376a8
 3. `cp -r local-db ../easy-dataset-2026-12-26`
 4. `git stash` sets aside changes to the program's files. Your data stays.
 5. `git pull`
-6. `npm install`
-7. `npm run build`
-8. `npm run start`
+6. If step 4 set something aside, make those changes again; `git stash show -p` shows them. This includes `.env`: without your own `DATABASE_URL`, the app opens the default database.
+7. `npm install`
+8. `npm run build`
+9. `npm run start`
 
 ### Using Docker Compose
 
@@ -210,7 +211,7 @@ Do one step at a time, and go on only when it shows no error. The commands work 
 2. Make a folder for a copy of your data: `mkdir ../easy-dataset-2026-12-26`
 3. Copy the database: `docker cp easy-dataset:/app/prisma ../easy-dataset-2026-12-26`
 4. Copy the files: `docker cp easy-dataset:/app/local-db ../easy-dataset-2026-12-26`
-5. See which folders are outside the container: `docker inspect -f "{{range .Mounts}}{{.Destination}} {{end}}" easy-dataset`. This must show both `/app/prisma` and `/app/local-db`. If one is missing, that data would be lost with the container: follow [Data Only in the Container](#data-only-in-the-container) before you go on.
+5. See which folders are outside the container: `docker inspect -f "{{range .Mounts}}{{.Source}} -> {{.Destination}}; {{end}}" easy-dataset`. This must show both `/app/prisma` and `/app/local-db`, and in front of them the `prisma` and `local-db` folders of this checkout. If one is missing or comes from another folder, the new container would start without that data: follow [Data Only in the Container](#data-only-in-the-container) before you go on.
 6. Set aside changes to the program's files, which would stop the next step: `git stash`. Your data stays.
 7. Get the new version: `git pull`
 8. If you had changed `docker-compose.yml`, make those changes again; `git stash show -p` shows them. Keep `build: .` and the `environment` part, and do not bring back `image:`.
@@ -220,13 +221,18 @@ Do one step at a time, and go on only when it shows no error. The commands work 
 
 #### Data Only in the Container
 
-Take the data from the copy of steps 3 and 4. If `/app/prisma` was missing, first move old database files out of the way, if there are any, then copy:
+Take the data from the copy of steps 3 and 4, which also holds what was mounted from another folder. If Linux refuses `mv` or `cp`, put `sudo` in front.
+
+If `/app/prisma` was missing or came from another folder, first move old database files out of the way, if there are any, then copy:
 
 - `mkdir ../easy-dataset-replaced-2026-12-26`
 - `mv prisma/db.sqlite* ../easy-dataset-replaced-2026-12-26`
 - `cp ../easy-dataset-2026-12-26/prisma/db.sqlite* prisma`
 
-If `/app/local-db` was missing: `cp -r ../easy-dataset-2026-12-26/local-db/* local-db`
+If `/app/local-db` was missing or came from another folder, first move the old folder out of the way, if there is one, then copy:
+
+- `mv local-db ../easy-dataset-replaced-local-db-2026-12-26`
+- `cp -r ../easy-dataset-2026-12-26/local-db local-db`
 
 ### Building with a Local Dockerfile
 
@@ -335,7 +341,7 @@ Do one step at a time, and go on only when it shows no error. The commands work 
 
 To go back to the copy that you made before an update, use `cp ../easy-dataset-2026-12-26/prisma/db.sqlite* prisma` in step 4.
 
-**Desktop client**: open the data folder with More > Open Data Directory and close the app. Move every file whose name starts with `db.sqlite` to a new folder. Copy the backup from `db-backups`, next to the data folder, into the data folder, rename it to `db.sqlite` and open the app.
+**Desktop client**: open the data folder with More > Open Data Directory and quit the app (Cmd+Q on macOS, where closing the window leaves it running). Move every file whose name starts with `db.sqlite` to a new folder. Copy the backup from `db-backups`, next to the data folder, into the data folder, rename it to `db.sqlite` and open the app.
 
 A backup from before the accounts leads to the setup page again. The first setup moved the Hugging Face and MinerU tokens out of `local-db`, so also restore your copy of that folder, or enter them again.
 
@@ -362,6 +368,8 @@ ports:
 environment:
   - TRUST_PROXY=1
 ```
+
+Then run `docker compose up -d`; a restart does not apply the change. `docker port easy-dataset` must show `127.0.0.1:1717` and no other address.
 
 The proxy must add the visitor's address to `X-Forwarded-For`, without a port, and set `X-Forwarded-Proto`. Without `TRUST_PROXY=1`, all visitors count as one address, so wrong passwords from one person can block the login for everyone, and the login cookie is not limited to HTTPS. Started via NPM, the app listens on all addresses: block port 1717 in the firewall.
 
