@@ -23,7 +23,7 @@ import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { routes } from '../routes.mjs';
 import { MODEL_NOT_READY } from '../../constant/model.js';
-import { startAi, startApp } from './harness.mjs';
+import { PASSWORD, startAi, startApp } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
 const AdmZip = require('adm-zip');
@@ -168,6 +168,17 @@ const ROWS = {
     })
   },
   [`DELETE ${P}`]: { as: 'owner', request: () => ({}) },
+  // Leaving, and what else belongs to accounts and sharing, is in sharing.e2e.mjs
+  [`GET ${P}/members`]: { as: 'owner', request: () => ({}) },
+  [`POST ${P}/members`]: { as: 'owner', status: 201, request: () => ({ json: { username: 'guest' } }) },
+  [`DELETE ${P}/members`]: { as: 'owner', request: () => ({ json: { username: 'admin' } }) },
+  'GET users': { as: 'admin', request: () => ({}) },
+  'POST users': { as: 'admin', status: 201, request: () => ({ json: { username: 'new-user', password: PASSWORD } }) },
+  'PATCH users/[userId]': {
+    as: 'admin',
+    request: () => ({ params: { userId: 'closing' }, json: { disabled: true, role: 'admin', username: 'x' } }),
+    saves: () => ({ 'Users closing': { disabled: true } })
+  },
   [`GET ${P}/config`]: { request: () => ({}) },
   [`PUT ${P}/config`]: {
     request: () => ({ json: { prompts: { ...PROMPTS, name: 'Not a prompt', test: 'x' }, name: 'Not here' } }),
@@ -1055,6 +1066,9 @@ before(async () => {
   idsB = idsOf('Pa_1-x', b);
   idsAdmin = idsOf('Pa_1-x', admin);
   idsC = idsOf('Pc_1-x', c);
+  // Nobody logs in as these two
+  for (const id of ['guest', 'closing'])
+    await app.db.users.create({ data: { id, username: id, passwordHash: 'x', role: 'user' } });
   app.importDir = path.join(app.dataDir, 'folder to import');
   fs.mkdirSync(app.importDir);
   fs.writeFileSync(path.join(app.importDir, 'รูป 1.2.png'), PNG);

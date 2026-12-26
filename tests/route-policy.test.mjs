@@ -31,6 +31,7 @@ const NOT_PROJECT_IDS = {
   'POST projects/[projectId]/split body.modelConfigId': MODEL,
   'POST projects/[projectId]/batch-delete-files body.modelConfigId': MODEL,
   'DELETE projects/[projectId]/files body.modelConfigId': MODEL,
+  'PATCH users/[userId] params.userId': 'an account, for administrators only',
   'POST llm/fetch-models body.modelConfigId': "looked up by findOwnModel among the caller's own models"
 };
 
