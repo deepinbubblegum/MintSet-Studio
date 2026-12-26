@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
+import { NEWEST_FIRST } from '@/lib/db/neighbour';
 import { buildEvalQuestionWhere } from '@/lib/db/evalDatasets';
 import { withAuth } from '@/lib/auth/guard';
 
@@ -141,7 +142,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
         for (let batch = 0; batch < totalBatches; batch++) {
           const items = await db.evalDatasets.findMany({
             where,
-            orderBy: { createAt: 'desc' },
+            orderBy: NEWEST_FIRST,
             skip: batch * BATCH_SIZE,
             take: BATCH_SIZE
           });

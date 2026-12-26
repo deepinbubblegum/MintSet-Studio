@@ -21,6 +21,7 @@ const { extractJsonFromLLMOutput, safeParseJSON } = await import('@/lib/llm/comm
 const { splitByTokens, splitProjectFile } = await import('@/lib/file/text-splitter');
 const { replaceChunksOfFile } = await import('@/lib/db/chunks');
 const { processTask } = await import('@/lib/services/tasks/index');
+const { main: migrate } = await import('@/lib/db/fileToDb');
 
 const projectId = 'p';
 const project = path.join(dir, 'local-db', projectId);
@@ -309,4 +310,161 @@ describe('splitting', () => {
       ['new']
     );
   });
+});
+
+test('a project of an older version that could not be migrated is tried again', async () => {
+  const old = path.join(dir, 'local-db', 'old');
+  const write = (name, data) => fs.writeFileSync(path.join(old, name), JSON.stringify(data));
+  for (const name of ['files', 'chunks']) fs.mkdirSync(path.join(old, name), { recursive: true });
+  fs.writeFileSync(path.join(old, 'files/a.md'), 'text');
+  fs.writeFileSync(path.join(old, 'chunks/a-part-1.txt'), 'text');
+  write('config.json', { name: 'old', description: '', uploadedFiles: ['a.md'] });
+  write('questions.json', [{ chunkId: 'a-part-1', questions: [{ question: 'Q', label: 'l' }] }]);
+  write('datasets.json', []);
+  write('tags.json', [{ name: 'without a label' }]);
+  const task = {};
+  assert.equal(await migrate(task, 'u'), 0);
+  assert.equal(task.errors.length, 1);
+  assert.equal(await db.projects.count({ where: { id: 'old' } }), 0);
+
+  write('tags.json', [{ label: 'l' }]);
+  assert.equal(await migrate({}, 'u'), 1);
+  const { UploadFiles, Questions, ProjectMembers } = await db.projects.findUnique({
+    where: { id: 'old' },
+    include: { UploadFiles: true, Questions: true, ProjectMembers: true }
+  });
+  assert.deepEqual([UploadFiles[0].fileName, UploadFiles[0].size], ['a.md', 4]);
+  assert.deepEqual([Questions.length, ProjectMembers.length], [1, 1]);
+  fs.rmSync(old, { recursive: true, force: true });
+});
+
+test('the reasoning of a dataset can be emptied', async () => {
+  await addDataset({ id: 'd', cot: 'thinking' });
+  await call('PATCH', 'datasets', { confirmed: true }, { query: '?id=d' });
+  assert.equal((await datasetRow('d')).cot, 'thinking');
+  await call('PATCH', 'datasets', { cot: '' }, { query: '?id=d' });
+  assert.deepEqual([(await datasetRow('d')).cot, (await datasetRow('d')).answer], ['', 'a']);
+});
+
+test('a question about an image is open again when its last answer is deleted', async () => {
+  await db.images.create({ data: { id: 'i', projectId, imageName: 'a.png', path: 'x', size: 1 } });
+  await addQuestion({ id: 'q1', imageId: 'i', imageName: 'a.png', answered: true });
+  const image = { projectId, imageId: 'i', imageName: 'a.png', question: 'q', answer: 'a', model: 'm' };
+  for (const id of ['one', 'two']) await db.imageDatasets.create({ data: { ...image, id, questionId: 'q1' } });
+  for (const [datasetId, answered] of Object.entries({ one: true, two: false })) {
+    await call('DELETE', 'image-datasets/[datasetId]', undefined, { params: { datasetId } });
+    assert.equal((await db.questions.findUnique({ where: { id: 'q1' } })).answered, answered, datasetId);
+  }
+});
+
+test('a template makes no question for the blocks without a text', async () => {
+  await addChunk('i', 'Image Chunk');
+  await addChunk('d', 'Distilled Content');
+  const template = { question: 'Sum it up', sourceType: 'text', answerType: 'text', autoGenerate: true };
+  await call('POST', 'questions/templates', template);
+  const questions = await db.questions.findMany();
+  assert.deepEqual(
+    questions.map(({ chunkId }) => chunkId),
+    ['c1']
+  );
+});
+
+const addTests = (count, createAt) =>
+  db.evalDatasets.createMany({
+    data: Array.from({ length: count }, (_, i) => ({
+      id: `e${i}`,
+      projectId,
+      question: 'q',
+      questionType: 'true_false',
+      options: '',
+      correctAnswer: 'a',
+      tags: '',
+      note: '',
+      createAt: createAt(i)
+    }))
+  });
+
+test('a sample of many test questions is a random one', async () => {
+  await addTests(6000, i => new Date(1e12 + i));
+  const { data } = await call('POST', 'eval-datasets/sample', { limit: 100 });
+  assert.deepEqual([data.total, data.selectedCount, new Set(data.ids).size], [6000, 100, 100]);
+  // By chance: once in 2 to the power of 100
+  assert.ok(data.ids.some(id => Number(id.slice(1)) < 3000));
+  assert.equal((await call('POST', 'eval-datasets/sample', {})).data.selectedCount, 6000);
+});
+
+test('next and previous go through a list in which rows have the same time', async () => {
+  const createAt = new Date();
+  await addTests(4, () => createAt);
+  for (const id of ['a', 'b', 'c']) {
+    await addDataset({ id, createAt, cot: id === 'b' ? '' : 'x' });
+    await db.datasetConversations.create({
+      data: {
+        id,
+        projectId,
+        questionId: 'q',
+        question: 'q',
+        questionLabel: 'l',
+        chunkId: 'c1',
+        model: 'm',
+        scenario: '',
+        roleA: '',
+        roleB: '',
+        rawMessages: '[]',
+        turnCount: 1,
+        maxTurns: 1,
+        createAt
+      }
+    });
+  }
+  const walk = async (route, name, id, direction, filter = '') => {
+    const seen = [];
+    for (let row = { id }; row && seen.length < 9;) {
+      seen.push(row.id);
+      const at = { params: { [name]: row.id }, query: `?operateType=${direction}${filter}` };
+      row = await call('GET', route, undefined, at);
+    }
+    return seen;
+  };
+  for (const [route, name, listRoute, first] of [
+    ['datasets/[datasetId]', 'datasetId', 'datasets', 'c'],
+    ['eval-datasets/[evalId]', 'evalId', 'eval-datasets', 'e3'],
+    ['dataset-conversations/[conversationId]', 'conversationId', 'dataset-conversations', 'c']
+  ]) {
+    const answer = await call('GET', listRoute, undefined, { query: '?page=1&size=10&pageSize=10' });
+    const rows = answer.items ?? answer.data?.items ?? answer.data?.data ?? answer.data;
+    const list = rows.map(({ id }) => id);
+    assert.deepEqual(await walk(route, name, first, 'next'), list, route);
+    assert.deepEqual(await walk(route, name, list.at(-1), 'prev'), list.toReversed(), route);
+  }
+  assert.deepEqual(await walk('datasets/[datasetId]', 'datasetId', 'c', 'next', '&hasCot=yes'), ['c', 'a']);
+});
+
+test('the list of datasets, "select all" and the neighbours have the same filters', async () => {
+  const early = new Date(0);
+  await addDataset({ id: 'last', createAt: early, score: 5, tags: '["t"]', note: 'n', cot: 'deep', confirmed: true });
+  await addDataset({ id: 'other', createAt: new Date(1), chunkName: 'Distilled Content', question: 'z', answer: 'z' });
+  await addDataset({ id: 'first', createAt: new Date(2), question: 'z', answer: 'z' });
+  for (const filter of [
+    'status=confirmed',
+    'input=q',
+    'input=a&field=answer',
+    'input=eep&field=cot',
+    'input=eep&field=cot&hasCot=yes',
+    'hasCot=yes',
+    'scoreRange=4-5',
+    'customTag=t',
+    'noteKeyword=n',
+    'chunkName=c1&input=q&isDistill=no'
+  ]) {
+    const { data, total } = await call('GET', 'datasets', undefined, { query: `?page=1&size=10&${filter}` });
+    const all = await call('GET', 'datasets', undefined, { query: `?selectedAll=1&${filter}` });
+    const at = { params: { datasetId: 'first' }, query: `?operateType=next&${filter}` };
+    const next = await call('GET', 'datasets/[datasetId]', undefined, at);
+    assert.deepEqual([total, data[0]?.id, all.map(({ id }) => id), next?.id], [1, 'last', ['last'], 'last'], filter);
+  }
+  const everything = await call('GET', 'datasets', undefined, {
+    query: '?hasCot=all&isDistill=all&scoreRange=0-5&input='
+  });
+  assert.equal(everything.total, 3);
 });

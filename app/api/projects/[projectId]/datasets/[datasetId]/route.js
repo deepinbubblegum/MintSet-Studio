@@ -20,20 +20,16 @@ export const GET = withAuth(
       const { searchParams } = new URL(request.url);
       const operateType = searchParams.get('operateType');
       if (operateType !== null) {
-        const status = searchParams.get('status');
-        let confirmed = undefined;
-        if (status === 'confirmed') confirmed = true;
-        if (status === 'unconfirmed') confirmed = false;
         const filters = {
-          confirmed,
-          input: searchParams.get('input') || '',
-          field: searchParams.get('field') || 'question',
-          hasCot: searchParams.get('hasCot') || 'all',
-          isDistill: searchParams.get('isDistill') || 'all',
-          scoreRange: searchParams.get('scoreRange') || '',
-          customTag: searchParams.get('customTag') || '',
-          noteKeyword: searchParams.get('noteKeyword') || '',
-          chunkName: searchParams.get('chunkName') || ''
+          confirmed: { confirmed: true, unconfirmed: false }[searchParams.get('status')],
+          input: searchParams.get('input'),
+          field: searchParams.get('field'),
+          hasCot: searchParams.get('hasCot'),
+          isDistill: searchParams.get('isDistill'),
+          scoreRange: searchParams.get('scoreRange'),
+          customTag: searchParams.get('customTag'),
+          noteKeyword: searchParams.get('noteKeyword'),
+          chunkName: searchParams.get('chunkName')
         };
         const data = await getNavigationItems(projectId, datasetId, operateType, filters);
         return NextResponse.json(data);

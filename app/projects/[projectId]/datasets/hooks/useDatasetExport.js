@@ -18,8 +18,10 @@ const useDatasetExport = (projectId, onGone) => {
     return false;
   };
 
-  // 优化的流式导出 - 使用 WritableStream 避免内存溢出
-  const exportDatasetsStreaming = async (exportOptions, onProgress) => {
+  /**
+   * 分批导出数据集。传入 onProgress 表示数据量较大：浏览器支持时先选择保存位置，边读取边写入磁盘，避免内存溢出
+   */
+  const exportDatasets = async (exportOptions, onProgress) => {
     try {
       const batchSize = exportOptions.batchSize || 1000;
       let offset = 0;
@@ -51,7 +53,7 @@ const useDatasetExport = (projectId, onGone) => {
 
       try {
         // 使用 showSaveFilePicker API（现代浏览器）
-        if (window.showSaveFilePicker) {
+        if (onProgress && window.showSaveFilePicker) {
           const handle = await window.showSaveFilePicker({
             suggestedName: fileName,
             types: [
@@ -79,8 +81,6 @@ const useDatasetExport = (projectId, onGone) => {
 
       // 如果不支持流式写入，使用分块累积方案
       let chunks = [];
-      let chunkCount = 0;
-      const MAX_CHUNKS_IN_MEMORY = 5; // 最多在内存中保留5批数据
 
       // 写入文件头（JSON数组开始或CSV表头）
       if (fileFormat === 'json') {
@@ -104,7 +104,6 @@ const useDatasetExport = (projectId, onGone) => {
       while (hasMore) {
         const apiUrl = `/api/projects/${projectId}/datasets/export`;
         const requestBody = {
-          batchMode: true,
           offset: offset,
           after,
           batchSize: batchSize
@@ -171,7 +170,6 @@ const useDatasetExport = (projectId, onGone) => {
             await fileStream.write(content);
           } else {
             chunks.push(content);
-            chunkCount++;
           }
         } else if (fileFormat === 'jsonl') {
           const batchContent = formattedBatch.map(item => JSON.stringify(item)).join('\n') + '\n';
@@ -180,7 +178,6 @@ const useDatasetExport = (projectId, onGone) => {
             await fileStream.write(batchContent);
           } else {
             chunks.push(batchContent);
-            chunkCount++;
           }
         } else if (fileFormat === 'csv') {
           const batchContent = formatBatchToCSV(formattedBatch, formatType, exportOptions);
@@ -189,14 +186,7 @@ const useDatasetExport = (projectId, onGone) => {
             await fileStream.write(batchContent);
           } else {
             chunks.push(batchContent);
-            chunkCount++;
           }
-        }
-
-        // 如果使用内存缓冲且累积了足够多的块，触发部分下载
-        if (!fileStream && chunkCount >= MAX_CHUNKS_IN_MEMORY) {
-          // 这里我们仍然需要等到最后才能下载，但至少限制了内存使用
-          // 可以考虑使用 Blob 分片
         }
 
         hasMore = batchResult.hasMore;
@@ -314,109 +304,7 @@ const useDatasetExport = (projectId, onGone) => {
     );
   };
 
-  // 处理和下载数据的通用函数（保留用于小数据量）
-  const processAndDownloadData = async (dataToExport, exportOptions) => {
-    const formattedData = formatDataBatch(dataToExport, exportOptions);
-
-    let content;
-    let fileExtension;
-    const fileFormat = exportOptions.fileFormat || 'json';
-
-    if (fileFormat === 'jsonl') {
-      content = formattedData.map(item => JSON.stringify(item)).join('\n');
-      fileExtension = 'jsonl';
-    } else if (fileFormat === 'csv') {
-      const headers = getCSVHeaders(exportOptions.formatType, exportOptions);
-      const csvRows = [
-        headers.join(','),
-        ...formattedData.map(item =>
-          headers
-            .map(header => {
-              let field = item[header]?.toString() || '';
-              if (typeof item[header] === 'object') {
-                field = JSON.stringify(item[header]);
-              }
-              if (field.includes(',') || field.includes('\n') || field.includes('"')) {
-                field = `"${field.replace(/"/g, '""')}"`;
-              }
-              return field;
-            })
-            .join(',')
-        )
-      ];
-      content = csvRows.join('\n');
-      fileExtension = 'csv';
-    } else {
-      content = JSON.stringify(formattedData, null, 2);
-      fileExtension = 'json';
-    }
-
-    const blob = new Blob([content], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-
-    const formatSuffixMap = {
-      alpaca: 'alpaca',
-      multilingualthinking: 'multilingual-thinking',
-      sharegpt: 'sharegpt',
-      custom: 'custom'
-    };
-    const formatSuffix = formatSuffixMap[exportOptions.formatType] || exportOptions.formatType || 'export';
-    const balanceSuffix = exportOptions.balanceMode ? '-balanced' : '';
-    const dateStr = new Date().toISOString().slice(0, 10);
-    a.download = `datasets-${projectId}-${formatSuffix}${balanceSuffix}-${dateStr}.${fileExtension}`;
-
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  // 导出数据集（保持向后兼容的原有功能）
-  const exportDatasets = async exportOptions => {
-    try {
-      const apiUrl = `/api/projects/${projectId}/datasets/export`;
-      const requestBody = {};
-
-      if (exportOptions.selectedIds && exportOptions.selectedIds.length > 0) {
-        requestBody.selectedIds = exportOptions.selectedIds;
-      } else if (exportOptions.confirmedOnly) {
-        requestBody.status = 'confirmed';
-      }
-
-      if (exportOptions.balanceMode && exportOptions.balanceConfig) {
-        requestBody.balanceMode = true;
-        requestBody.balanceConfig = exportOptions.balanceConfig;
-      }
-
-      const response = await axios.post(apiUrl, requestBody);
-      let dataToExport = response.data;
-
-      await processAndDownloadData(dataToExport, exportOptions);
-
-      toast.success(t('datasets.exportSuccess'));
-      return true;
-    } catch (error) {
-      return handleExportError(error);
-    }
-  };
-
-  // 导出平衡数据集
-  const exportBalancedDataset = async exportOptions => {
-    const balancedOptions = {
-      ...exportOptions,
-      balanceMode: true,
-      balanceConfig: exportOptions.balanceConfig
-    };
-    return await exportDatasets(balancedOptions);
-  };
-
-  return {
-    exportDatasets,
-    exportBalancedDataset,
-    exportDatasetsStreaming
-  };
+  return { exportDatasets };
 };
 
 export default useDatasetExport;

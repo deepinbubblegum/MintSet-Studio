@@ -157,7 +157,6 @@ const ROWS = {
     request: ids => ({ json: { endpoint: app.ai.url, providerId: 'openai', modelConfigId: ids.model, apiKey: ' ' } })
   },
   'GET llm/model': { request: () => ({ query: { providerId: 'openai' } }) },
-  'POST llm/model': { as: 'admin', request: () => ({ json: { newModels: [], providerId: 'openai' } }) },
   'GET llm/providers': { request: () => ({}) },
   'GET projects': { request: () => ({}) },
   'POST projects': {
@@ -1796,7 +1795,7 @@ describe('rows that already point to another project', () => {
     const selectedIds = ['one', 'two', 'three', 'four'];
     for (const id of selectedIds) await app.db.datasets.create({ data: { ...row, id } });
     const batch = (offset, ids = selectedIds, status) =>
-      own('POST', 'datasets/export', { batchMode: true, batchSize: 1, offset, selectedIds: ids }, status);
+      own('POST', 'datasets/export', { batchSize: 1, offset, selectedIds: ids }, status);
     const seen = [];
     for (let offset = 0, more = true; more;) {
       const { json } = await batch(offset);
@@ -1809,7 +1808,6 @@ describe('rows that already point to another project', () => {
     // A new export names what is gone, and what never was there gives nothing at any offset
     assert.deepEqual((await batch(0, selectedIds, 404)).json.missingIds, ['two']);
     assert.deepEqual((await batch(0, [idsC.dataset], 404)).json.missingIds, [idsC.dataset]);
-    await own('POST', 'datasets/export', { offset: 1, selectedIds: [idsC.dataset] }, 404);
     assert.deepEqual((await batch(1, ['one', idsC.dataset])).json.data, []);
     await batch(1, ['one', { not: 'x' }], 400);
   });

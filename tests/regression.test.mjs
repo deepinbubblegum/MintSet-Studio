@@ -142,7 +142,7 @@ test('renaming a tag renames the label on its questions and datasets', async () 
 test('filters: datasets without COT, uncategorized questions without any tags', async () => {
   await addDataset('x');
   await addQuestion('x');
-  assert.equal((await getDatasetsIds(projectId, undefined, '', 'question', 'no')).length, 1);
+  assert.equal((await getDatasetsIds(projectId, { hasCot: 'no' })).length, 1);
   assert.equal((await getQuestionsByTag(projectId, 'uncategorized')).length, 1);
 });
 

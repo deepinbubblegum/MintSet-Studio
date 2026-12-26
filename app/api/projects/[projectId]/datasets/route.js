@@ -57,52 +57,27 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
     }
     const page = parseInt(searchParams.get('page')) || 1;
     const size = parseInt(searchParams.get('size')) || 10;
-    const input = searchParams.get('input');
-    const field = searchParams.get('field') || 'question';
-    const status = searchParams.get('status');
-    const hasCot = searchParams.get('hasCot');
-    const isDistill = searchParams.get('isDistill');
-    const scoreRange = searchParams.get('scoreRange');
-    const customTag = searchParams.get('customTag');
-    const noteKeyword = searchParams.get('noteKeyword');
-    const chunkName = searchParams.get('chunkName');
-    let confirmed = undefined;
-    if (status === 'confirmed') confirmed = true;
-    if (status === 'unconfirmed') confirmed = false;
+    const filters = {
+      confirmed: { confirmed: true, unconfirmed: false }[searchParams.get('status')],
+      input: searchParams.get('input'),
+      field: searchParams.get('field'),
+      hasCot: searchParams.get('hasCot'),
+      isDistill: searchParams.get('isDistill'),
+      scoreRange: searchParams.get('scoreRange'),
+      customTag: searchParams.get('customTag'),
+      noteKeyword: searchParams.get('noteKeyword'),
+      chunkName: searchParams.get('chunkName')
+    };
 
     let selectedAll = searchParams.get('selectedAll');
 
     if (selectedAll) {
-      let data = await getDatasetsIds(
-        projectId,
-        confirmed,
-        input,
-        field,
-        hasCot,
-        isDistill,
-        scoreRange,
-        customTag,
-        noteKeyword,
-        chunkName
-      );
+      let data = await getDatasetsIds(projectId, filters);
       return NextResponse.json(data);
     }
 
     // 获取数据集
-    const datasets = await getDatasetsByPagination(
-      projectId,
-      page,
-      size,
-      confirmed,
-      input,
-      field, // 传递搜索字段参数
-      hasCot, // 传递思维链筛选参数
-      isDistill, // 传递蒸馏数据集筛选参数
-      scoreRange, // 传递评分范围筛选参数
-      customTag, // 传递自定义标签筛选参数
-      noteKeyword, // 传递备注关键字筛选参数
-      chunkName // 传递文本块名称筛选参数
-    );
+    const datasets = await getDatasetsByPagination(projectId, page, size, filters);
 
     return NextResponse.json(datasets);
   } catch (error) {
@@ -180,7 +155,7 @@ export const PATCH = withAuth({ scope: 'project', ids: { query: { id: 'datasets'
       id: datasetId,
       confirmed,
       answer: answer || undefined,
-      cot: cot || undefined,
+      cot: cot ?? undefined, // 可以清空,
       question: question || undefined
     });
 

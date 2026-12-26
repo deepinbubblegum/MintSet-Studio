@@ -41,7 +41,6 @@ import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import { useRouter } from 'next/navigation';
 import { useAtom, useSetAtom } from 'jotai';
 import { modelConfigListAtom, selectedModelInfoAtom } from '@/lib/store';
-import useCurrentUser from '@/hooks/useCurrentUser';
 import { isModelReady, needsKey, normalizeEndpoint, readyDefault } from '@/lib/util/model';
 import SecretField from './SecretField';
 import { getProviderLogo, sortProvidersByPriority } from '@/lib/util/providerLogo';
@@ -49,7 +48,6 @@ import { getProviderLogo, sortProvidersByPriority } from '@/lib/util/providerLog
 export default function ModelSettings({ projectId }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user } = useCurrentUser();
   // 展示端点的最大长度
   const MAX_ENDPOINT_DISPLAY = 80;
   const MAX_GENERATION_TOKENS = 131072;
@@ -199,15 +197,6 @@ export default function ModelSettings({ projectId }) {
     if (data.length > 0) {
       setModels(data);
       toast.success('Refresh Success');
-      // Only administrators may change the list that everyone shares
-      if (user?.role !== 'admin') return;
-      const newModelsData = await axios.post('/api/llm/model', {
-        newModels: data,
-        providerId: selectedProvider.id
-      });
-      if (newModelsData.status === 200) {
-        toast.success('Get Model Success');
-      }
     } else {
       toast.info('No Models Need Refresh');
     }

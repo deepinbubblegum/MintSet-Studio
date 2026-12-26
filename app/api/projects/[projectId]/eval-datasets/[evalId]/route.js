@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getEvalQuestionById, updateEvalQuestion, deleteEvalQuestion } from '@/lib/db/evalDatasets';
 import { db } from '@/lib/db/index';
+import { findNeighbour } from '@/lib/db/neighbour';
 import { withAuth } from '@/lib/auth/guard';
 import { pickFields } from '@/lib/util/pick-fields';
 
@@ -18,40 +19,9 @@ export const GET = withAuth(
 
       // Navigation request (prev/next)
       if (operateType) {
-        const current = await db.evalDatasets.findUnique({
-          where: { id: evalId },
-          select: { createAt: true }
-        });
-
-        if (!current) {
-          return NextResponse.json(null);
-        }
-
-        let neighbor = null;
-
-        if (operateType === 'prev') {
-          // Get previous item (newer createAt when list is sorted desc)
-          neighbor = await db.evalDatasets.findFirst({
-            where: {
-              projectId,
-              createAt: { gt: current.createAt }
-            },
-            orderBy: { createAt: 'asc' },
-            select: { id: true }
-          });
-        } else if (operateType === 'next') {
-          // Get next item (older createAt)
-          neighbor = await db.evalDatasets.findFirst({
-            where: {
-              projectId,
-              createAt: { lt: current.createAt }
-            },
-            orderBy: { createAt: 'desc' },
-            select: { id: true }
-          });
-        }
-
-        return NextResponse.json(neighbor || null);
+        const current = await getEvalQuestionById(evalId);
+        const neighbour = current && (await findNeighbour(db.evalDatasets, { projectId }, current, operateType));
+        return NextResponse.json(neighbour && { id: neighbour.id });
       }
 
       // Regular detail request

@@ -9,8 +9,6 @@ const MODEL = "looked up by loadModel among the caller's own models, with a mess
 // Ids that name nothing inside a project, each with the reason. Written as "METHOD route source.field".
 const NOT_PROJECT_IDS = {
   'GET llm/model query.providerId': 'a provider, the same list for everyone',
-  'POST llm/model body.providerId': 'a provider, the same list for everyone',
-  'POST llm/model body.newModels[].modelId': "the provider's name for a model",
   'POST llm/fetch-models body.providerId': 'a provider, the same list for everyone',
   'GET projects/migrate query.taskId': 'a running migration, for administrators only',
   'POST internal/auth-check body.task.id': 'a running task, for the app itself only, checked by getTaskUser',

@@ -199,7 +199,7 @@ describe('an export in batches', () => {
   };
   const ask = async body => {
     const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
-    const options = { method: 'POST', headers, body: JSON.stringify({ batchMode: true, batchSize: 2, ...body }) };
+    const options = { method: 'POST', headers, body: JSON.stringify({ batchSize: 2, ...body }) };
     const response = await exportDatasets(new Request('http://localhost/x', options), { params: { projectId } });
     return { status: response.status, ...(await response.json()) };
   };

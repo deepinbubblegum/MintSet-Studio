@@ -315,7 +315,7 @@ export default function DatasetsPage() {
   };
 
   // 使用自定义 Hook 处理数据集导出逻辑
-  const { exportDatasets, exportDatasetsStreaming } = useDatasetExport(projectId, gone => {
+  const { exportDatasets } = useDatasetExport(projectId, gone => {
     // An empty selection exports everything, so show it before another try
     handleCloseExportDialog();
     dropGoneItems(gone);
@@ -328,7 +328,7 @@ export default function DatasetsPage() {
     dropGoneItems
   );
 
-  // 处理导出数据集 - 智能选择导出方式
+  // 处理导出数据集
   const handleExportDatasets = async exportOptions => {
     try {
       // 如果是平衡导出，则忽略选中项，按 balanceConfig 导出
@@ -348,7 +348,7 @@ export default function DatasetsPage() {
           ? selectedIds.length
           : datasets.total || 0;
 
-      // 设置阈值：超过1000条数据使用流式导出
+      // 设置阈值：超过1000条数据显示进度，并边读取边写入磁盘
       const STREAMING_THRESHOLD = 1000;
 
       // 检查是否需要包含文本块内容
@@ -356,12 +356,11 @@ export default function DatasetsPage() {
 
       let success = false;
 
-      // 如果数据量大于阈值或需要查询文本块内容，使用流式导出
+      // 如果数据量大于阈值或需要查询文本块内容，显示进度
       if (totalCount > STREAMING_THRESHOLD || needsChunkContent) {
-        // 使用流式导出，显示进度
         setExportProgress({ show: true, processed: 0, total: totalCount });
 
-        success = await exportDatasetsStreaming(exportOptionsWithSelection, progress => {
+        success = await exportDatasets(exportOptionsWithSelection, progress => {
           setExportProgress(prev => ({
             ...prev,
             processed: progress.processed,
@@ -372,7 +371,6 @@ export default function DatasetsPage() {
         // 隐藏进度
         setExportProgress({ show: false, processed: 0, total: 0 });
       } else {
-        // 使用传统导出方式
         success = await exportDatasets(exportOptionsWithSelection);
       }
 
