@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { withOwnChunk } from '@/lib/db/questions';
 import { withAuth } from '@/lib/auth/guard';
 
 export const POST = withAuth(
@@ -25,7 +26,7 @@ export const POST = withAuth(
       }
 
       // 固定导出字段：问题内容、文本块名称、问题标签
-      const filteredQuestions = questions.map(q => ({
+      const filteredQuestions = questions.map(withOwnChunk).map(q => ({
         question: q.question,
         chunkName: q.chunk?.name || q.chunkName || '',
         questionLabel: q.questionLabel || ''
@@ -71,6 +72,7 @@ async function getAllQuestions(projectId, searchTerm = '', chunkName = '', sourc
     include: {
       chunk: {
         select: {
+          projectId: true,
           name: true
         }
       }
@@ -93,6 +95,7 @@ async function getQuestionsByIds(projectId, questionIds) {
     include: {
       chunk: {
         select: {
+          projectId: true,
           name: true
         }
       }

@@ -1260,11 +1260,36 @@ describe('rows that already point to another project', () => {
     assert.deepEqual(changes(before, await snapshot()), { [`Datasets ${idsA.dataset}`]: null });
   });
 
+  test('deleting a file leaves the datasets of other projects', async () => {
+    await update('datasets', idsA.dataset, { questionId: idsC.question });
+    const answer = await people.c.send('DELETE', `/api/projects/${idsC.project}/files?fileId=${idsC.file}`, {
+      json: { model: model(), language: 'en', domainTreeAction: 'keep' }
+    });
+    assert.equal(answer.status, 200, answer.text);
+    assert.equal(await app.db.datasets.count({ where: { id: idsC.dataset } }), 0);
+    assert.equal(await app.db.datasets.count({ where: { id: idsA.dataset } }), 1);
+  });
+
   test('a question of a chunk of another project', async () => {
     await update('questions', idsA.question, { chunkId: idsC.chunk });
     const json = { questionId: idsA.question, model: model(), rounds: 1, language: 'en' };
     for (const part of ['datasets', 'dataset-conversations'])
       assert.equal((await own('POST', part, json, 500)).toAi.length, 0);
+
+    const tag = secretOf(idsA);
+    for (const [method, part, body] of [
+      ['GET', 'questions?page=1&size=10'],
+      ['GET', 'questions?all=true'],
+      ['GET', `questions/tree?tag=${tag}`],
+      ['POST', 'tags', { tagName: tag }]
+    ]) {
+      const { json: answer } = await own(method, part, body);
+      const question = (answer.data ?? answer).find(({ id }) => id === idsA.question);
+      assert.equal(question.chunk, null, part);
+    }
+    await update('chunks', idsC.chunk, { name: secretOf(idsC) });
+    await own('POST', 'questions/export', { selectedIds: [idsA.question] });
+    await own('POST', 'questions/export', {});
   });
 
   test('images and tests', async () => {
