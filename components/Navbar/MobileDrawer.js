@@ -362,8 +362,8 @@ export default function MobileDrawer({
                 String(i18n.language || '')
                   .toLowerCase()
                   .startsWith('th')
-                  ? 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.th.md'
-                  : 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.md'
+                  ? 'https://github.com/deepinbubblegum/MintSet-Studio/blob/main/README.th.md'
+                  : 'https://github.com/deepinbubblegum/MintSet-Studio/blob/main/README.md'
               }
               target="_blank"
               rel="noopener noreferrer"
@@ -383,7 +383,7 @@ export default function MobileDrawer({
           <ListItem disablePadding sx={{ mb: 0.5 }}>
             <ListItemButton
               onClick={() => {
-                window.open('https://github.com/deepinbubblegum/easy-dataset', '_blank');
+                window.open('https://github.com/deepinbubblegum/MintSet-Studio', '_blank');
                 toggleDrawer();
               }}
               sx={styles.getDrawerListItemButtonStyles(theme)}

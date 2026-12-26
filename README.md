@@ -38,8 +38,8 @@
 Requirements: **Node.js 20.12+** (**Node 24** recommended via `.nvmrc`; `npm test` requires **Node 22.15+**).
 
 ```bash
-git clone https://github.com/deepinbubblegum/easy-dataset.git
-cd easy-dataset
+git clone https://github.com/deepinbubblegum/MintSet-Studio.git
+cd MintSet-Studio
 
 npm install
 npm run build
@@ -61,8 +61,8 @@ Open `http://localhost:1717`. On first start, the terminal displays a **setup to
 `docker-compose.yml` builds the image from the current source checkout:
 
 ```bash
-git clone https://github.com/deepinbubblegum/easy-dataset.git
-cd easy-dataset
+git clone https://github.com/deepinbubblegum/MintSet-Studio.git
+cd MintSet-Studio
 
 docker compose up -d --build
 ```

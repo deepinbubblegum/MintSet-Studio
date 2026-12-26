@@ -1,17 +1,15 @@
-# 创建包含pnpm的基础镜像
-FROM node:20-alpine AS pnpm-base
-RUN npm install -g pnpm@9
-# 数据库的绝对路径：构建时在此创建模板数据库，运行时应用和密码重置脚本使用同一路径
+# Base image with Node.js (matches .nvmrc and CI)
+FROM node:24-alpine AS base
+# Absolute database path: used for template creation during build and at runtime
 ENV DATABASE_URL=file:/app/prisma/db.sqlite
 
-# 构建阶段
-FROM pnpm-base AS builder
+# Build stage
+FROM base AS builder
 WORKDIR /app
 
-# 添加构建参数，用于识别目标平台
 ARG TARGETPLATFORM
 
-# 安装构建依赖
+# Install native build dependencies
 RUN apk add --no-cache --virtual .build-deps \
     python3 \
     make \
@@ -25,32 +23,32 @@ RUN apk add --no-cache --virtual .build-deps \
     pixman-dev \
     pkgconfig
 
-# 复制依赖文件和npm配置并安装(.npmrc中可配置国内源加速)
-COPY package.json pnpm-lock.yaml .npmrc ./
-RUN pnpm install
+# Install dependencies from package-lock.json
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
 
-# 复制源代码
+# Copy source code
 COPY . .
 
-# 根据目标平台设置Prisma二进制目标并构建应用
+# Configure Prisma binary targets for target platform and build
 RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
         echo "Configuring for ARM64 platform"; \
         sed -i 's/binaryTargets = \[.*\]/binaryTargets = \["linux-musl-arm64-openssl-3.0.x"\]/' prisma/schema.prisma; \
-        PRISMA_CLI_BINARY_TARGETS="linux-musl-arm64-openssl-3.0.x" pnpm build; \
+        PRISMA_CLI_BINARY_TARGETS="linux-musl-arm64-openssl-3.0.x" npm run build; \
     else \
         echo "Configuring for AMD64 platform (default)"; \
         sed -i 's/binaryTargets = \[.*\]/binaryTargets = \["linux-musl-openssl-3.0.x"\]/' prisma/schema.prisma; \
-        PRISMA_CLI_BINARY_TARGETS="linux-musl-openssl-3.0.x" pnpm build; \
+        PRISMA_CLI_BINARY_TARGETS="linux-musl-openssl-3.0.x" npm run build; \
     fi
 
-# 构建完成后移除开发依赖，只保留生产依赖
-RUN pnpm prune --prod
+# Remove devDependencies, keep only production dependencies
+RUN npm prune --omit=dev
 
-# 运行阶段
-FROM pnpm-base AS runner
+# Production runner stage
+FROM base AS runner
 WORKDIR /app
 
-# 只安装运行时依赖
+# Install runtime native dependencies only
 RUN apk add --no-cache \
     cairo \
     pango \
@@ -59,33 +57,29 @@ RUN apk add --no-cache \
     librsvg \
     pixman
 
-# 复制package.json和next.config.js（next.config.js 在运行时也会读取，缺少时超过 10 MB 的上传会被截断）
+# Copy package.json and next.config.js (Next reads next.config.js at runtime)
 COPY package.json next.config.js ./
 
-# 从构建阶段复制精简后的node_modules（只包含生产依赖）
+# Copy pruned production node_modules
 COPY --from=builder /app/node_modules ./node_modules
 
-# 从构建阶段复制构建产物
+# Copy build artifacts and shared server/scripts
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/server ./server
 COPY --from=builder /app/scripts ./scripts
 
-# 复制 prisma 到模板目录（用于自动初始化）
+# Copy Prisma schema/template for automatic database initialization
 COPY --from=builder /app/prisma /app/prisma-template
 
-# 复制并设置 entrypoint 脚本（sed 去除 Windows 换行符 \r，防止 CRLF 导致 "no such file or directory"）
+# Copy and prepare entrypoint script (strip CRLF if built from Windows checkout)
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh && \
     chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# 设置生产环境
 ENV NODE_ENV=production
-# pnpm 不会把间接依赖放到顶层 node_modules；构建产物若在运行时引用它们，仍能从这里找到
-ENV NODE_PATH=/app/node_modules/.pnpm/node_modules
 
 EXPOSE 1717
 
-# 使用 entrypoint 脚本
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["pnpm", "start"]
+CMD ["npm", "start"]

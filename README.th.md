@@ -38,8 +38,8 @@
 ความต้องการระบบ: **Node.js 20.12+** (แนะนำ **Node 24** ตาม `.nvmrc`; การรัน `npm test` ต้องใช้ **Node 22.15+**)
 
 ```bash
-git clone https://github.com/deepinbubblegum/easy-dataset.git
-cd easy-dataset
+git clone https://github.com/deepinbubblegum/MintSet-Studio.git
+cd MintSet-Studio
 
 npm install
 npm run build
@@ -61,8 +61,8 @@ npm run dev
 `docker-compose.yml` จะ build image จากโค้ดในโฟลเดอร์ปัจจุบัน:
 
 ```bash
-git clone https://github.com/deepinbubblegum/easy-dataset.git
-cd easy-dataset
+git clone https://github.com/deepinbubblegum/MintSet-Studio.git
+cd MintSet-Studio
 
 docker compose up -d --build
 ```

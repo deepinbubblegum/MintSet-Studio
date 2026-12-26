@@ -15,7 +15,7 @@
 - **AI Integration**: OpenAI-compatible APIs, Ollama, Zhipu AI, OpenRouter, DeepSeek, SiliconFlow, Alibaba Bailian, MiniMax
 - **Internationalization**: i18next (`en`, `th`, `zh-CN`, `tr`, `it`, `pt-BR`)
 - **Deployment**: Docker / Docker Compose, Node.js self-hosting (Electron has been removed)
-- **Package Manager**: `npm` (CI uses `npm ci`); `Dockerfile` currently uses `pnpm`
+- **Package Manager**: `npm` (single lockfile: `package-lock.json`, used across local dev, CI, and Docker)
 
 ## Core Architecture
 

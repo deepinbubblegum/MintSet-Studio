@@ -40,10 +40,10 @@ test('the hooks of Git start with their shell, and have line ends that it can re
     assert.match(fs.readFileSync(path.join(root, '.husky', hook), 'utf8'), /^#!\/[^\r]*\n[^\r]*$/, hook);
 });
 
-test('the image finds packages that only other packages declare', () => {
-  // pnpm keeps them out of the top level
-  const runner = read('Dockerfile').split(' AS runner')[1];
-  assert.match(runner, /^ENV NODE_PATH=\/app\/node_modules\/\.pnpm\/node_modules$/m);
+test('the image installs dependencies with npm ci and starts with npm start', () => {
+  const dockerfile = read('Dockerfile');
+  assert.match(dockerfile, /^RUN npm ci$/m);
+  assert.match(dockerfile.split(' AS runner')[1], /^CMD \["npm", "start"\]$/m);
 });
 
 test('databases, passwords and internal notes stay out of the build and the image', () => {

@@ -302,8 +302,8 @@ export default function DistillPage() {
                   const helpUrl = String(i18n.language || '')
                     .toLowerCase()
                     .startsWith('th')
-                    ? 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.th.md'
-                    : 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.md';
+                    ? 'https://github.com/deepinbubblegum/MintSet-Studio/blob/main/README.th.md'
+                    : 'https://github.com/deepinbubblegum/MintSet-Studio/blob/main/README.md';
                   window.open(helpUrl, '_blank');
                 }}
                 sx={{ color: 'text.secondary' }}>

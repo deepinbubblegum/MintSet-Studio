@@ -10,10 +10,10 @@
     "email": "1009903985@qq.com",
     "url": "https://github.com/ConardLi"
   },
-  "homepage": "https://github.com/deepinbubblegum/easy-dataset",
+  "homepage": "https://github.com/deepinbubblegum/MintSet-Studio",
   "repository": {
     "type": "git",
-    "url": "https://github.com/deepinbubblegum/easy-dataset.git"
+    "url": "https://github.com/deepinbubblegum/MintSet-Studio.git"
   },
   "scripts": {
     "db:studio": "prisma studio",

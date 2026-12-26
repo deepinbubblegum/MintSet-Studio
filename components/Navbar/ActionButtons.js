@@ -80,8 +80,8 @@ export default function ActionButtons({
           component="a"
           href={
             isThLanguage
-              ? 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.th.md'
-              : 'https://github.com/deepinbubblegum/easy-dataset/blob/main/README.md'
+              ? 'https://github.com/deepinbubblegum/MintSet-Studio/blob/main/README.th.md'
+              : 'https://github.com/deepinbubblegum/MintSet-Studio/blob/main/README.md'
           }
           target="_blank"
           rel="noopener noreferrer"
@@ -96,7 +96,7 @@ export default function ActionButtons({
       <Tooltip title={t('common.visitGitHub', 'View on GitHub')}>
         <IconButton
           component="a"
-          href="https://github.com/deepinbubblegum/easy-dataset"
+          href="https://github.com/deepinbubblegum/MintSet-Studio"
           target="_blank"
           rel="noopener noreferrer"
           size="medium"
