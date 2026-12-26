@@ -13,6 +13,7 @@ const NOT_PROJECT_IDS = {
   'POST llm/model body.newModels[].modelId': "the provider's name for a model",
   'POST llm/fetch-models body.providerId': 'a provider, the same list for everyone',
   'GET projects/migrate query.taskId': 'a running migration, for administrators only',
+  'POST internal/auth-check body.task.id': 'a running task, for the app itself only, checked by getTaskUser',
   'POST projects/open-directory body.projectId': 'a folder name for administrators, checked by getProjectPath',
   'POST projects/delete-directory body.projectId': 'a folder name for administrators, checked by getProjectPath',
   'POST projects/[projectId]/datasets/export body.selectedIds':

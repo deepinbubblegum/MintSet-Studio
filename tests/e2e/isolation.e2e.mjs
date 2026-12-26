@@ -2075,15 +2075,6 @@ describe('tasks', () => {
     assert.ok(/Processing file missing\.pdf failed:.*ENOENT/.test(log) && log.includes(folder), log);
   });
 
-  test('distillation ends with a reason that people understand', async () => {
-    const asked = app.ai.requests.length;
-    const note = { topic: 't', levels: 1, tagsPerLevel: 1, questionsPerTag: 1, projectId: idsC.project };
-    const task = await ended(await start('data-distillation', note));
-    assert.equal(task.status, 2);
-    assert.match(task.detail, /automatic distillation cannot sign in/);
-    assert.equal(app.ai.requests.length, asked);
-  });
-
   describe('evaluations', () => {
     const evaluate = json => () => people.b.send('POST', url('eval-tasks'), { json });
 

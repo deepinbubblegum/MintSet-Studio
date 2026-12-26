@@ -38,6 +38,24 @@ function createDatabase(dir) {
   run([require.resolve('prisma/build/index.js'), 'db', 'push', '--skip-generate'], { env: cleanEnv(dir) });
 }
 
+/** A PDF with empty pages */
+export function makePdf(pages = 1) {
+  const objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    `<</Type/Pages/Kids[${Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(' ')}]/Count ${pages}>>`,
+    ...Array(pages).fill('<</Type/Page/Parent 2 0 R/MediaBox[0 0 90 90]>>')
+  ];
+  let text = '%PDF-1.4\n';
+  const offsets = objects.map((object, i) => {
+    const at = text.length;
+    text += `${i + 1} 0 obj${object}endobj\n`;
+    return `${String(at).padStart(10, '0')} 00000 n \n`;
+  });
+  const size = objects.length + 1;
+  const xref = `xref\n0 ${size}\n0000000000 65535 f \n${offsets.join('')}`;
+  return `${text}${xref}trailer<</Size ${size}/Root 1 0 R>>\nstartxref\n${text.length}\n%%EOF`;
+}
+
 async function until(condition, what) {
   for (let i = 0; i < 200; i++) {
     if (condition()) return;
@@ -58,7 +76,7 @@ export async function startAi() {
   const ai = {
     requests,
     /**
-     * What the AI says to a request; may be replaced. Instead of text it can give { status, text } to refuse the
+     * What the AI says to a request; may be replaced, also by an async function. Instead of text it can give { status, text } to refuse the
      * request, or { parts, breakOff } to stream the parts, then breakOff as it is, and then hang up
      */
     reply: () => 'mock answer',
@@ -80,7 +98,11 @@ export async function startAi() {
 
   const server = http.createServer(async (req, res) => {
     const body = JSON.parse((await req.toArray()).join('') || '{}');
-    const key = req.headers.authorization?.replace(/^Bearer /, '');
+    const key =
+      req.headers.authorization?.replace(/^Bearer /, '') ??
+      req.headers['x-api-key'] ??
+      new URL(req.url, 'http://ai').searchParams.get('key') ??
+      undefined;
     const entry = { key, endpoint: `http://${req.headers.host}`, path: req.url, body, at: Date.now() };
     requests.push(entry);
     res.on('close', () => {
@@ -89,7 +111,8 @@ export async function startAi() {
     await gate;
     if (res.destroyed) return;
 
-    const content = ai.reply(body, key);
+    const content = await ai.reply(body, key);
+    if (res.destroyed) return;
     if (content.status) return res.writeHead(content.status, { 'content-type': 'application/json' }).end(content.text);
     const base = { id: 'mock', created: 0, model: body.model };
     const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 };

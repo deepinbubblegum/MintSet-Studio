@@ -9,6 +9,11 @@ const refuse = (status, error) => NextResponse.json({ error }, { status });
 
 /** Asks the app, because middleware cannot reach the database. Throws unless it gets an answer. */
 async function askStatus(request, path) {
+  // In the body, so that nothing the caller sends mixes with the secret in the headers
+  const { headers } = request;
+  const task = headers.has('x-internal-task')
+    ? { id: headers.get('x-internal-task'), secret: headers.get('x-internal-secret') }
+    : undefined;
   // Never the address the caller used: this request carries the secret
   const response = await fetch(`http://127.0.0.1:${process.env.PORT}${AUTH_CHECK}`, {
     method: 'POST',
@@ -17,7 +22,7 @@ async function askStatus(request, path) {
       'x-internal-secret': process.env.INTERNAL_AUTH_SECRET,
       cookie: request.headers.get('cookie') ?? ''
     },
-    body: JSON.stringify({ path }),
+    body: JSON.stringify({ path, task }),
     cache: 'no-store',
     redirect: 'manual'
   });
@@ -82,6 +87,8 @@ export default async function middleware(request) {
     case 'forbidden':
       // No route has this path, so Next shows its "not found" page
       return isApi ? refuse(404, 'Not found') : NextResponse.rewrite(new URL('/404', request.url), { status: 404 });
+    case 'stopped':
+      return refuse(409, 'The task has ended');
     default:
       return refuse(503, 'Could not check access');
   }

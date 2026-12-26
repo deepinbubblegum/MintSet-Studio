@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import https from 'node:https';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { startAi } from './e2e/harness.mjs';
+import { makePdf, startAi } from './e2e/harness.mjs';
+
+const AdmZip = createRequire(import.meta.url)('adm-zip');
 
 // A throwaway database and folder, never the real ones in prisma/ and local-db/
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-stop-'));
@@ -657,24 +662,8 @@ test('a restart goes on only for people who may still use the project', async ()
 });
 
 describe('PDF files', () => {
-  /** A PDF with one empty page */
-  function pdf() {
-    const objects = [
-      '<</Type/Catalog/Pages 2 0 R>>',
-      '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-      '<</Type/Page/Parent 2 0 R/MediaBox[0 0 90 90]>>'
-    ];
-    let text = '%PDF-1.4\n';
-    const offsets = objects.map((object, i) => {
-      const at = text.length;
-      text += `${i + 1} 0 obj${object}endobj\n`;
-      return `${String(at).padStart(10, '0')} 00000 n \n`;
-    });
-    const xref = `xref\n0 4\n0000000000 65535 f \n${offsets.join('')}`;
-    return `${text}${xref}trailer<</Size 4/Root 1 0 R>>\nstartxref\n${text.length}\n%%EOF`;
-  }
   const start = async (strategy, more) => {
-    fs.writeFileSync(path.join(dir, 'local-db', projectId, 'files/doc.pdf'), pdf());
+    fs.writeFileSync(path.join(dir, 'local-db', projectId, 'files/doc.pdf'), makePdf());
     const file = { projectId, fileExt: '.pdf', path: 'x', size: 1, md5: 'x' };
     await db.uploadFiles.create({ data: { ...file, id: 'pdf', fileName: 'doc.pdf' } });
     const note = { fileList: [{ fileId: 'pdf' }], strategy, domainTreeAction: 'keep', ...more };
@@ -716,6 +705,230 @@ describe('PDF files', () => {
     assert.equal(status, 2);
     for (const text of [detail, logged.join()]) assert.match(text, /refused Bearer \*\*\*/);
     assert.doesNotMatch(detail + note + logged.join(), /mineru-secret/);
+  });
+
+  /**
+   * MinerU as far as the app uses it. Requests for the step in `held` get the first half of an answer only.
+   * With `states`, the service names these one after the other, the last one again and again
+   */
+  async function startMinerU(t, { held, states = ['done'] } = {}) {
+    const zip = new AdmZip();
+    zip.addFile('full.md', Buffer.from('# From MinerU\n\ntext'));
+    const service = { asked: [], tokens: [], closed: 0, uploaded: '' };
+    const server = http
+      .createServer(async (req, res) => {
+        const step = req.url.match(/file-urls|upload|results|zip|file_parse/)[0];
+        service.asked.push(step);
+        service.tokens.push(req.headers.authorization);
+        res.on('close', () => (service.closed += res.writableFinished ? 0 : 1));
+        const body = Buffer.concat(await req.toArray().catch(() => [])).toString();
+        if (step === 'upload' || step === 'file_parse') service.uploaded = body;
+        const state = step === 'results' && states.length > 1 ? states.shift() : states[0];
+        const url = `http://127.0.0.1:${server.address().port}`;
+        const answers = {
+          'file-urls': { code: 0, data: { batch_id: 'batch', file_urls: [`${url}/upload`] } },
+          upload: {},
+          results: { code: 0, data: { extract_result: [{ state, full_zip_url: `${url}/zip` }] } },
+          file_parse: { results: { doc: { md_content: '# From MinerU\n\ntext' } } }
+        };
+        const answer = step === 'zip' ? zip.toBuffer() : Buffer.from(JSON.stringify(answers[step]));
+        res.writeHead(200, { 'content-length': answer.length });
+        if (step === held) res.write(answer.subarray(0, answer.length / 2));
+        else res.end(answer);
+      })
+      .listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => {
+      server.close();
+      server.closeAllConnections();
+    });
+    const { port } = server.address();
+    // The address of the real service is fixed in the code. Nothing of this test may reach it
+    t.mock.method(https, 'request', ({ hostname, ...options }, onAnswer) => {
+      assert.equal(hostname, 'mineru.net');
+      return http.request({ ...options, hostname: '127.0.0.1', port }, onAnswer);
+    });
+    await db.projectMembers.update({
+      where: { projectId_userId: { projectId, userId: 'b' } },
+      data: { minerUToken: 'token-of-b' }
+    });
+    const file = path.join(dir, 'local-db', projectId, 'task-config.json');
+    const config = { ...JSON.parse(fs.readFileSync(file)), minerULocalUrl: `http://127.0.0.1:${port}` };
+    fs.writeFileSync(file, JSON.stringify(config));
+    return service;
+  }
+  const isAsked = async (service, step) => {
+    for (let i = 0; i < 200 && !service.asked.includes(step); i++) await sleep(10);
+    assert.ok(service.asked.includes(step), step);
+    await sleep(50); // the first half of the answer arrives
+  };
+  const convertedFile = () => path.join(dir, 'local-db', projectId, 'files/doc.md');
+
+  test('are converted by MinerU with the token of the person who started the task', async t => {
+    const service = await startMinerU(t, { states: ['running', 'done'] });
+    const task = await start('mineru');
+    await processTask(task.id);
+    const { status, detail } = await row(task.id);
+    assert.equal(status, 1, detail);
+    assert.deepEqual(service.asked, ['file-urls', 'upload', 'results', 'results', 'zip']);
+    assert.deepEqual(service.tokens, [
+      ...['Bearer token-of-b', undefined],
+      ...Array(2).fill('Bearer token-of-b'),
+      undefined
+    ]);
+    assert.equal(service.uploaded, makePdf());
+    assert.match((await db.chunks.findFirst()).content, /From MinerU/);
+  });
+
+  test('are converted by a MinerU on this computer', async t => {
+    const service = await startMinerU(t);
+    const task = await start('mineru-local');
+    await processTask(task.id);
+    assert.equal(await statusOf(task.id), 1);
+    assert.deepEqual(service.asked, ['file_parse']);
+    assert.ok(service.uploaded.includes(makePdf()));
+    assert.match((await db.chunks.findFirst()).content, /From MinerU/);
+  });
+
+  for (const [strategy, held] of [
+    ['mineru', 'file-urls'],
+    ['mineru', 'upload'],
+    ['mineru', 'results'],
+    ['mineru', 'zip'],
+    ['mineru-local', 'file_parse']
+  ])
+    test(`${strategy} stops in the middle of "${held}", and leaves what was there`, async t => {
+      const service = await startMinerU(t, { held });
+      const task = await start(strategy);
+      fs.writeFileSync(convertedFile(), 'converted before');
+      const running = processTask(task.id);
+      await isAsked(service, held);
+      const { length } = service.asked;
+      const from = Date.now();
+      await stop(task.id);
+      await running;
+      assert.ok(Date.now() - from < 1000);
+      for (let i = 0; i < 100 && service.closed === 0; i++) await sleep(10);
+      assert.deepEqual([service.closed, service.asked.length], [1, length]);
+      assert.deepEqual([await statusOf(task.id), await db.chunks.count()], [3, 0]);
+      assert.equal(fs.readFileSync(convertedFile(), 'utf8'), 'converted before');
+      // Windows refuses this while the upload still reads it
+      fs.rmSync(path.join(dir, 'local-db', projectId, 'files/doc.pdf'));
+    });
+
+  test('MinerU is not asked again after a stop between two questions, or after access ended', async t => {
+    const service = await startMinerU(t, { states: ['running'] });
+    let task = await start('mineru');
+    let running = processTask(task.id);
+    await isAsked(service, 'results');
+    const from = Date.now();
+    await stop(task.id);
+    await running;
+    assert.ok(Date.now() - from < 1000, 'the pause ends too');
+
+    await db.uploadFiles.deleteMany();
+    service.asked.length = 0;
+    task = await start('mineru');
+    running = processTask(task.id);
+    await isAsked(service, 'results');
+    await removeMember();
+    await running;
+    assert.deepEqual(service.asked, ['file-urls', 'upload', 'results']);
+    assert.deepEqual([await statusOf(task.id), await db.chunks.count()], [3, 0]);
+  });
+});
+
+describe('distillation', () => {
+  /** Answers in place of the app. The request with the number `refused` gets 409, and nothing else says "stop" */
+  async function startApp(t, refused) {
+    const asked = [];
+    const tags = ['one', 'two'].map(id => ({ id, label: id, parentId: null }));
+    const config = { multiTurnScenario: 's', multiTurnRoleA: 'a', multiTurnRoleB: 'b', multiTurnRounds: 1 };
+    const questions = ['q1', 'q2'].map(id => ({ id, label: 'other', answered: false }));
+    const answers = {
+      'GET /distill/tags/all': () => (asked.length < 3 ? [] : tags),
+      'POST /distill/tags': () => tags,
+      'GET /questions/tree': () => questions,
+      'POST /distill/questions': () => [{}],
+      'GET /tasks': () => config
+    };
+    const server = http
+      .createServer(async (req, res) => {
+        const part = `${req.method} ${req.url.replace(`/api/projects/${projectId}`, '').replace(/\?.*/, '')}`;
+        const { 'x-internal-secret': secret, 'x-internal-task': id } = req.headers;
+        asked.push({ part, secret, id, body: (await req.toArray()).join('') });
+        const status = asked.length === refused ? 409 : 200;
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(status === 200 ? (answers[part]?.() ?? {}) : { error: 'x' }));
+      })
+      .listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => {
+      server.close();
+      server.closeAllConnections();
+    });
+    const before = { ...process.env };
+    process.env.PORT = server.address().port;
+    process.env.INTERNAL_AUTH_SECRET = 'the internal secret';
+    // Nobody listens there
+    process.env.HTTP_PROXY = process.env.http_proxy = 'http://127.0.0.1:1';
+    t.after(() => {
+      for (const name of ['PORT', 'INTERNAL_AUTH_SECRET', 'HTTP_PROXY', 'http_proxy'])
+        if (before[name] === undefined) delete process.env[name];
+        else process.env[name] = before[name];
+    });
+    return asked;
+  }
+  const note = {
+    topic: 't',
+    levels: 1,
+    tagsPerLevel: 2,
+    questionsPerTag: 1,
+    datasetType: 'both',
+    estimatedQuestions: 2
+  };
+  const start = () => makeTask({ taskType: 'data-distillation', note: JSON.stringify(note) });
+
+  test('names the task to the app and the model by its id, and does not use a proxy', async t => {
+    const asked = await startApp(t);
+    const task = await start();
+    await processTask(task.id);
+    const { status, detail } = await row(task.id);
+    assert.equal(status, 1, detail);
+    assert.equal(asked.length, 16);
+    assert.equal(new Set(asked.map(({ part }) => part)).size, 9);
+    for (const { part, secret, id, body } of asked) {
+      assert.deepEqual([secret, id], ['the internal secret', task.id]);
+      if (part.startsWith('POST')) assert.equal(JSON.parse(body).modelConfigId, 'm');
+      assert.ok(!body.includes('secret') && !body.includes(ai.url));
+    }
+  });
+
+  test('ends at the first request that the app refuses with 409, and asks nothing more', async t => {
+    for (let refused = 1; refused <= 16; refused++) {
+      const asked = await startApp(t, refused);
+      const task = await start();
+      await processTask(task.id);
+      assert.equal(asked.length, refused, asked.at(-1).part);
+      const { status, note, detail } = await row(task.id);
+      // Whoever refused has set the status. Here nobody did
+      assert.equal(status, 0);
+      assert.doesNotMatch(note + detail, /[Ff]ailed|Stopped/);
+    }
+  });
+
+  test('does not show the secret when the app cannot be reached', async t => {
+    const logged = [];
+    for (const level of ['log', 'warn', 'error'])
+      t.mock.method(console, level, (...args) => logged.push(args.map(arg => arg?.stack ?? String(arg)).join(' ')));
+    await startApp(t);
+    process.env.PORT = 1;
+    const task = await start();
+    await processTask(task.id);
+    const { status, note, detail } = await row(task.id);
+    assert.equal(status, 2);
+    assert.match(logged.join(), /ECONNREFUSED/);
+    assert.doesNotMatch(logged.join() + note + detail, /internal secret/);
   });
 });
 

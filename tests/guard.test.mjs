@@ -122,6 +122,94 @@ test('project scopes', async () => {
   ]);
 });
 
+test('a running task may use the routes of its own project, for its person, and nothing else', async () => {
+  const task = { id: 't', projectId: 'pa', userId: 'b', taskType: 'x', modelInfo: '{}', language: 'en', status: 0 };
+  const reset = data => db.task.upsert({ where: { id: 't' }, create: task, update: { status: 0, ...data } });
+  await reset();
+  const headers = { 'x-internal-task': 't', 'x-internal-secret': 'the secret' };
+  assert.equal((await call({ scope: 'project' }, { headers })).status, 200);
+  assert.deepEqual(calls.pop().user, { id: 'b', username: 'user-b', role: 'user' });
+
+  for (const scope of ['public', 'user', 'owner', 'admin'])
+    for (const as of [undefined, 'a', 'admin']) await refused(404, { scope }, { headers, as });
+  await refused(404, { scope: 'project' }, { headers, params: { projectId: 'pc' } });
+  await refused(404, { scope: 'project' }, { headers, params: {} });
+  assert.equal((await db.task.findUnique({ where: { id: 't' } })).status, 0, 'a wrong address does not stop it');
+
+  // Without the right secret, the header is no use, and spoils a request that would otherwise be fine
+  for (const secret of [undefined, '', 'x', 'the secret, the secret', 'The secret']) {
+    const forged = { 'x-internal-task': 't', ...(secret !== undefined && { 'x-internal-secret': secret }) };
+    await refused(401, { scope: 'project' }, { headers: forged });
+    await refused(404, { scope: 'project' }, { headers: forged, as: 'a' });
+  }
+  await refused(401, { scope: 'project' }, { headers: { 'x-internal-secret': 'the secret' } });
+
+  // After the end of the task, or of the access of its person
+  await refused(409, { scope: 'project' }, { headers: { ...headers, 'x-internal-task': 'gone' } });
+  for (const status of [1, 2, 3]) {
+    await reset({ status });
+    await refused(409, { scope: 'project' }, { headers });
+  }
+  await reset({ userId: 'c' });
+  await refused(409, { scope: 'project' }, { headers });
+  assert.equal((await db.task.findUnique({ where: { id: 't' } })).status, 3);
+  assert.equal(globalThis.__taskControllers.size, 0);
+});
+
+test('a stop during a request of a task answers 409, whatever the handler makes of it', async () => {
+  const data = { projectId: 'pa', userId: 'b', taskType: 'x', modelInfo: '{}', language: 'en', status: 0 };
+  await db.task.create({ data: { ...data, id: 't-2' } });
+  const route = withAuth({ scope: 'project' }, async () => {
+    await db.task.update({ where: { id: 't-2' }, data: { status: 3 } });
+    return Response.json({ error: 'x' }, { status: 500 });
+  });
+  const headers = { 'x-internal-task': 't-2', 'x-internal-secret': 'the secret' };
+  const answer = await route(new Request('http://localhost/x', { headers }), { params: { projectId: 'pa' } });
+  assert.equal(answer.status, 409);
+});
+
+test('middleware lets a running task through to its own project only, and asks again each time', async t => {
+  const { default: middleware } = await import('@/middleware');
+  const { NextRequest } = await import('next/server');
+  const { POST } = await import('@/app/api/internal/auth-check/route');
+  const { fetch } = globalThis;
+  t.after(() => (globalThis.fetch = fetch));
+  globalThis.fetch = (url, init) => POST(new Request(url, init), {});
+  process.env.PORT = '1';
+
+  const data = { projectId: 'pa', userId: 'b', taskType: 'x', modelInfo: '{}', language: 'en', status: 0 };
+  await db.task.create({ data: { ...data, id: 't-3' } });
+  const right = { 'x-internal-task': 't-3', 'x-internal-secret': 'the secret' };
+  const ask = async (path, headers = right) => {
+    const response = await middleware(new NextRequest(`http://localhost${path}`, { headers }));
+    return response.headers.get('x-middleware-next') === '1' ? 'next' : response.status;
+  };
+  assert.equal(await ask('/api/projects/pa/distill/tags'), 'next');
+  assert.equal(await ask('/api/projects/pa'), 'next');
+  for (const path of [
+    '/api/projects',
+    '/api/projects/pc',
+    '/api/projects/pa%2F..%2Fpc',
+    '/api/llm/model',
+    '/projects/pa',
+    '/'
+  ])
+    assert.equal(await ask(path), 404, path);
+
+  const cookie = `easy_dataset_session=${tokens.a}`;
+  assert.equal(await ask('/api/projects/pa', { cookie }), 'next');
+  for (const secret of ['', 'x', 'The secret'])
+    for (const more of [{}, { cookie }])
+      assert.equal(
+        await ask('/api/projects/pa', { ...right, ...more, 'x-internal-secret': secret }),
+        more.cookie ? 404 : 401
+      );
+  assert.equal(await ask('/api/projects/pa', { 'x-internal-task': 't-3', cookie }), 404);
+
+  await db.task.update({ where: { id: 't-3' }, data: { status: 3 } });
+  assert.equal(await ask('/api/projects/pa'), 409);
+});
+
 test('admin scope ignores forged headers', async () => {
   await refused(404, { scope: 'admin' }, { as: 'a', headers: { 'x-role': 'admin', 'x-user-id': 'admin' } });
   assert.equal((await call({ scope: 'admin' }, { as: 'admin' })).status, 200);
