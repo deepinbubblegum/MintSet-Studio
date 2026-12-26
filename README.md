@@ -183,7 +183,7 @@ cd easy-dataset
 docker compose up -d
 ```
 
-> **Note:** The data stays in the `local-db` and `prisma` folders, the same ones that starting via NPM uses. The database file is created on first startup, no need to manually run `npm run db:push`.
+> **Note:** The data stays in the `local-db` and `prisma` folders, the same ones that starting via NPM uses. The database file is created on first startup, no need to manually run `npm run db:push`. On Linux, files that the container makes belong to root: run `sudo chown -R "$USER" prisma local-db` before you start via NPM.
 
 3. Open a browser and visit `http://localhost:1717`. The [first start](#first-start) asks for a setup token, which is in the log:
 
@@ -193,17 +193,18 @@ docker logs easy-dataset
 
 **Updating, also from the ready-made image**
 
-`docker compose up -d` alone keeps using an image that was built before, so add `--build`. Stop the app and copy both data folders first:
+`docker compose up -d` alone keeps using an image that was built before, so add `--build`. Stop the app and copy both data folders first (on Windows, use Git Bash):
 
 ```bash
 docker compose down
 mkdir ../easy-dataset-backup
 cp -r prisma local-db ../easy-dataset-backup/
+git checkout -- prisma
 git pull
 docker compose up -d --build
 ```
 
-If you started the container with `docker run`, remove it with `docker rm -f easy-dataset` instead of `docker compose down`. If you changed `docker-compose.yml`, take over the line `build: .` in place of `image: ...`, and the `environment` part.
+`git checkout -- prisma` undoes changes that older images made to the program files there; your data stays. If you started the container with `docker run`, remove it with `docker rm -f easy-dataset` instead of `docker compose down`. If you changed `docker-compose.yml`, take over the line `build: .` in place of `image: ...`, and the `environment` part.
 
 ### Building with a Local Dockerfile
 
@@ -294,11 +295,11 @@ To restore a backup in Docker, use its name in the third line:
 ```bash
 docker compose stop
 rm -f prisma/db.sqlite-wal prisma/db.sqlite-shm
-cp prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite
+cp -f prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite
 docker compose start
 ```
 
-A backup from before the accounts leads to the setup page again.
+A backup from before the accounts leads to the setup page again. The first setup moved the Hugging Face and MinerU tokens out of `local-db`, so also restore your copy of that folder, or enter them again.
 
 ### Environment Variables
 

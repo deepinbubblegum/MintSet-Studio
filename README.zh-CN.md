@@ -183,7 +183,7 @@ cd easy-dataset
 docker compose up -d
 ```
 
-> **注意：** 数据保存在 `local-db` 和 `prisma` 文件夹中，与 NPM 启动时使用的文件夹相同。数据库文件会在首次启动时自动创建，无需手动执行 `npm run db:push`。
+> **注意：** 数据保存在 `local-db` 和 `prisma` 文件夹中，与 NPM 启动时使用的文件夹相同。数据库文件会在首次启动时自动创建，无需手动执行 `npm run db:push`。在 Linux 上，容器创建的文件属于 root：通过 NPM 启动前请运行 `sudo chown -R "$USER" prisma local-db`。
 
 3. 打开浏览器并访问 `http://localhost:1717`。[首次启动](#首次启动)时需要填写设置码，可在日志中查看：
 
@@ -193,17 +193,18 @@ docker logs easy-dataset
 
 **更新（包括从现成的镜像更新）**
 
-只运行 `docker compose up -d` 会继续使用之前构建的镜像，因此需要加上 `--build`。请先停止应用并复制两个数据文件夹：
+只运行 `docker compose up -d` 会继续使用之前构建的镜像，因此需要加上 `--build`。请先停止应用并复制两个数据文件夹（在 Windows 上请使用 Git Bash）：
 
 ```bash
 docker compose down
 mkdir ../easy-dataset-backup
 cp -r prisma local-db ../easy-dataset-backup/
+git checkout -- prisma
 git pull
 docker compose up -d --build
 ```
 
-如果容器是用 `docker run` 启动的，请用 `docker rm -f easy-dataset` 代替 `docker compose down`。如果您修改过 `docker-compose.yml`，请将 `image: ...` 换成 `build: .`，并加入 `environment` 部分。
+`git checkout -- prisma` 会撤销旧镜像对该文件夹中程序文件的修改，您的数据不受影响。如果容器是用 `docker run` 启动的，请用 `docker rm -f easy-dataset` 代替 `docker compose down`。如果您修改过 `docker-compose.yml`，请将 `image: ...` 换成 `build: .`，并加入 `environment` 部分。
 
 ### 使用本地 Dockerfile 构建
 
@@ -294,11 +295,11 @@ npm run reset-password -- <用户名>
 ```bash
 docker compose stop
 rm -f prisma/db.sqlite-wal prisma/db.sqlite-shm
-cp prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite
+cp -f prisma/db-backup-20260101-120000.sqlite prisma/db.sqlite
 docker compose start
 ```
 
-恢复没有账号的旧备份后，会再次进入设置页面。
+恢复没有账号的旧备份后，会再次进入设置页面。首次设置时，Hugging Face 和 MinerU 令牌已从 `local-db` 中移出，因此请同时恢复该文件夹的副本，或重新填写令牌。
 
 ### 环境变量
 
