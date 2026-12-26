@@ -1,5 +1,5 @@
 import { getProjectPath } from '@/lib/db/base';
-import { db } from '@/lib/db/index';
+import { isProjectFolder } from '@/lib/db/projects';
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import { promisify } from 'util';
@@ -38,9 +38,8 @@ export const POST = withAuth({ scope: 'admin' }, async request => {
       );
     }
 
-    // This is for folders that were never migrated. Names that differ in case can be the same folder
-    const projects = await db.projects.findMany({ select: { id: true } });
-    if (projects.some(({ id }) => id.toLowerCase() === projectId.toLowerCase())) {
+    // This is for folders that were never migrated
+    if (await isProjectFolder(projectId)) {
       return NextResponse.json({ success: false, error: 'The folder belongs to a project' }, { status: 409 });
     }
 

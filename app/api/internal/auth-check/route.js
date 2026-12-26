@@ -8,9 +8,9 @@ import { hasAccounts } from '@/lib/auth/setup';
 // Routes next to /api/projects/[projectId], not projects
 const NOT_PROJECTS = ['migrate', 'unmigrated', 'open-directory', 'delete-directory'];
 
-function isInternal(request) {
+function isInternal(secret) {
   const expected = Buffer.from(process.env.INTERNAL_AUTH_SECRET || '');
-  const given = Buffer.from(request.headers.get('x-internal-secret') || '');
+  const given = Buffer.from(secret || '');
   return expected.length > 0 && given.length === expected.length && timingSafeEqual(given, expected);
 }
 
@@ -35,7 +35,7 @@ async function mayOpen(user, path) {
 
 /** For middleware, which cannot reach the database, and for the launcher. Answers with one status only. */
 export const POST = withAuth({ scope: 'public' }, async request => {
-  if (!isInternal(request)) throw new HttpError(404, 'Not found');
+  if (!isInternal(request.headers.get('x-internal-secret'))) throw new HttpError(404, 'Not found');
   const { path, starting } = await request.json();
   if (starting) await deleteExpiredSessions();
 

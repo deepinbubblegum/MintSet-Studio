@@ -5,7 +5,7 @@ import { withAuth } from '@/lib/auth/guard';
 // Get LLM models
 export const GET = withAuth({ scope: 'user' }, async request => {
   try {
-    const searchParams = request.nextUrl.searchParams;
+    const searchParams = new URL(request.url).searchParams;
     let providerId = searchParams.get('providerId');
     if (!providerId) {
       return NextResponse.json({ error: 'Invalid parameters' }, { status: 400 });

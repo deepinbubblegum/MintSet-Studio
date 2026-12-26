@@ -24,8 +24,8 @@ export const PUT = withAuth(
     try {
       const projectData = await request.json();
 
-      const hasNameField = Object.prototype.hasOwnProperty.call(projectData, 'name');
-      const hasDefaultModelField = Object.prototype.hasOwnProperty.call(projectData, 'defaultModelConfigId');
+      const hasNameField = projectData.name !== undefined;
+      const hasDefaultModelField = projectData.defaultModelConfigId !== undefined;
 
       // 至少允许更新名称或默认模型（defaultModelConfigId 可显式为 null）
       if (!hasNameField && !hasDefaultModelField) {

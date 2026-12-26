@@ -27,7 +27,8 @@ export default function FileUploader({
   setSelectedViosnModel,
   setPageLoading,
   taskFileProcessing,
-  fileTask
+  fileTask,
+  reloadKey
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -52,7 +53,7 @@ export default function FileUploader({
 
   useEffect(() => {
     fetchUploadedFiles();
-  }, [currentPage, searchFileName]);
+  }, [currentPage, searchFileName, reloadKey]);
 
   /**
    * 处理 PDF 处理方式选择

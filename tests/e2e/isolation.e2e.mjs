@@ -235,6 +235,9 @@ const idsOf = (project, { user }) => ({
   )
 });
 const secretOf = ids => `SECRET-${ids.project}`;
+const keyOf = (ids, { user }) => `KEY-${ids.project}-${user.username}`;
+/** Another picture in every project, under the same name */
+const pictureOf = ids => Buffer.concat([PNG, Buffer.from(secretOf(ids))]);
 const projectDir = ids => path.join(app.dataDir, 'local-db', ids.project);
 
 /** Tables in an order in which they can be emptied */
@@ -269,12 +272,12 @@ async function addProject(ids, members) {
     data: { id: projectId, name: secret, description: secret, globalPrompt: secret, ownerId: ids.user }
   });
   for (const { user } of members) {
-    await db.projectMembers.create({ data: { projectId, userId: user.id, huggingfaceToken: secret } });
+    await db.projectMembers.create({ data: { projectId, userId: user.id, huggingfaceToken: 'TOKEN-MEMBER' } });
     const settings = { providerName: 'p', temperature: 1, maxTokens: 9, topP: 1, topK: 0, status: 1, type: 'vision' };
     await add('modelConfig', `${projectId}-model-${user.username}`, {
       ...model(),
       ...settings,
-      apiKey: `KEY-${projectId}-${user.username}`,
+      apiKey: keyOf(ids, { user }),
       userId: user.id
     });
   }
@@ -345,7 +348,7 @@ async function addProject(ids, members) {
   const files = {
     'files/doc.md': `# ${secret}\n\ntext\n`,
     'toc/doc-toc.json': JSON.stringify([{ title: secret, children: [] }]),
-    'images/pic.png': PNG,
+    'images/pic.png': pictureOf(ids),
     'task-config.json': JSON.stringify({
       multiTurnScenario: secret,
       huggingfaceToken: 'TOKEN-HF',
@@ -412,19 +415,19 @@ function withForeignIds(own, other) {
 }
 
 /** Adds to every object the fields that nobody may choose, unless the row uses them */
-function forge(value) {
-  if (Array.isArray(value)) return value.map(forge);
+function forge(value, other) {
+  if (Array.isArray(value)) return value.map(item => forge(item, other));
   if (!value || typeof value !== 'object') return value;
-  const fields = Object.entries(value).map(([key, inner]) => [key, forge(inner)]);
+  const fields = Object.entries(value).map(([key, inner]) => [key, forge(inner, other)]);
   // The use of a model is written down for the project that its settings name
-  const projectId = 'endpoint' in value ? FORGED_PROJECT : idsC.project;
-  const other = { projectId, ownerId: idsC.user, userId: idsC.user };
-  return { id: FORGED, ...other, createAt: 0, ...Object.fromEntries(fields) };
+  const projectId = 'endpoint' in value ? FORGED_PROJECT : other.project;
+  const forged = { projectId, ownerId: other.user, userId: other.user };
+  return { id: FORGED, ...forged, createAt: 0, ...Object.fromEntries(fields) };
 }
 
 /** The projects that the use of the AI is written down for, once all the requests are */
-async function usedFor(count) {
-  const where = { projectId: { in: [idsA.project, FORGED_PROJECT, 'unknown'] } };
+async function usedFor(own, count) {
+  const where = { projectId: { in: [own.project, FORGED_PROJECT, 'unknown'] } };
   let logs = [];
   for (let i = 0; i < 250 && logs.length < count; i++) {
     await new Promise(resolve => setTimeout(resolve, 20));
@@ -445,6 +448,38 @@ async function send(person, method, route, project, { params = {}, query = {}, j
     body = Buffer.from(await encoded.arrayBuffer());
   }
   return person.send(method, `/api/${url}?${new URLSearchParams(query)}`, { json, headers, body });
+}
+
+/**
+ * Sends the request of a row that has to work, and looks for what this person may not see or change:
+ * anything of the other project, the keys of other people and the tokens of anybody.
+ */
+async function allowed(person, { key, method, route }, own, other) {
+  const row = ROWS[key];
+  const replies = [...(row.replies ?? ['mock answer'])];
+  app.ai.reply = () => (replies.length > 1 ? replies.shift() : replies[0]);
+  const before = await snapshot();
+  const asked = app.ai.requests.length;
+  const request = row.request(own);
+  const answer = await send(person, method, route, own.project, { ...request, json: forge(request.json, other) });
+  assert.equal(answer.status, row.status ?? 200, answer.text);
+
+  const changed = changes(before, await snapshot());
+  const toAi = app.ai.requests.slice(asked);
+  for (const [what, value] of Object.entries({ answer: answer.text, change: changed, 'AI request': toAi })) {
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    for (const bad of [secretOf(other), other.project, pictureOf(other).toString('base64')])
+      assert.ok(!text.includes(bad), `${what} with ${bad}: ${text}`);
+    if (what === 'change') continue;
+    assert.doesNotMatch(text, /TOKEN-/, what);
+    const keys = new Set(text.match(/KEY-[\w-]+/g));
+    keys.delete(keyOf(own, person));
+    assert.deepEqual([...keys], [], `${what} with the key of someone else: ${text}`);
+  }
+  // Every request but those for a list of models
+  const used = toAi.filter(({ path }) => !path.endsWith('/models')).length;
+  if (used > 0) assert.deepEqual(await usedFor(own, used), Array(used).fill(own.project));
+  return changed;
 }
 
 before(async () => {
@@ -471,7 +506,8 @@ test('every wrapped handler has a row, and every row a handler', () => {
 });
 
 describe('every handler', () => {
-  for (const { key, method, route } of handlers) {
+  for (const handler of handlers) {
+    const { key, method, route } = handler;
     const row = ROWS[key];
     if (!row) continue; // reported above
 
@@ -497,34 +533,20 @@ describe('every handler', () => {
       assert.deepEqual(changes(before, await snapshot()), {}, 'a refused request changes nothing');
       assert.equal(app.ai.requests.length, requestsBefore, 'a refused request does not reach the AI');
 
-      // Without ids there is nothing to refuse, so the answer itself must stay within the project
-      if (foreign.length === 0 && !row.as) {
-        const { text } = await send(c, method, route, idsC.project, row.request(idsC));
-        assert.ok(!text.includes(secretOf(idsA)) && !text.includes(idsA.project), text);
-        const others = Object.keys(changes(before, await snapshot())).filter(name => name.includes(idsA.project));
-        assert.deepEqual(others, []);
+      // Their own request works, and finds nothing of A, whose rows and files have the same names and come first
+      if (!row.as) {
+        await allowed(c, handler, idsC, idsA);
         await reset();
       }
 
       // People who may do it still can, and the fields that they may not choose are ignored
       if (row.works !== false) {
-        const replies = [...(row.replies ?? ['mock answer'])];
-        app.ai.reply = () => (replies.length > 1 ? replies.shift() : replies[0]);
-        const now = await snapshot();
-        const asked = app.ai.requests.length;
-        const request = row.request(ids);
-        const answer = await send(person, method, route, idsA.project, { ...request, json: forge(request.json) });
-        assert.equal(answer.status, row.status ?? 200, answer.text);
-        const changed = changes(now, await snapshot());
+        const changed = await allowed(person, handler, ids, idsC);
         if (row.saves) assert.deepEqual(changed, row.saves(ids));
         else if (method === 'GET') assert.deepEqual(changed, {});
         else if (method === 'DELETE') assert.notDeepEqual(changed, {});
-        for (const bad of [FORGED, FORGED_PROJECT, idsC.project, idsC.user, '1970-01-01'])
+        for (const bad of [FORGED, FORGED_PROJECT, idsC.user, '1970-01-01'])
           assert.ok(!JSON.stringify(changed).includes(bad), `${bad} was saved: ${JSON.stringify(changed)}`);
-        assert.ok(!answer.text.includes(secretOf(idsC)) && !answer.text.includes('TOKEN-'), answer.text);
-        // Every request but those for a list of models
-        const used = app.ai.requests.slice(asked).filter(({ path }) => !path.endsWith('/models')).length;
-        if (used > 0) assert.deepEqual(await usedFor(used), Array(used).fill(idsA.project));
       }
     });
   }
@@ -733,6 +755,41 @@ describe('files stay in the folder of their project', () => {
     }
   });
 
+  test('images are not imported from other computers or devices', () => {
+    const shared = app.importDir.replace(/^(\w):/, '$1$');
+    const folders = [
+      `\\\\localhost\\${shared}`,
+      `//localhost/${shared}`,
+      `\\\\?\\${app.importDir}`,
+      `//./${app.importDir}`
+    ];
+    return refused(
+      folders.map(folder => [
+        folder,
+        () => people.admin.send('POST', url('images'), { json: { directories: [app.importDir, folder] } })
+      ])
+    );
+  });
+
+  test('links in a folder with images are left out', async t => {
+    const folder = path.join(app.dataDir, 'folder with links');
+    fs.mkdirSync(folder);
+    t.after(() => fs.rmSync(folder, { recursive: true }));
+    fs.symlinkSync(projectDir(idsC), path.join(folder, '0.png'), 'junction');
+    fs.writeFileSync(path.join(folder, '1.png'), PNG);
+    try {
+      fs.symlinkSync(path.join(projectDir(idsC), 'images', 'pic.png'), path.join(folder, '2.png'), 'file');
+    } catch (error) {
+      if (error.code !== 'EPERM') throw error;
+      t.diagnostic('This account may not create links to files');
+    }
+    const { json } = await people.admin.send('POST', url('images'), { json: { directories: [folder] } });
+    assert.deepEqual(
+      json.images.map(({ imageName }) => imageName),
+      ['1.png']
+    );
+  });
+
   test('a stored path or name does not lead out of the project', async () => {
     const { b } = people;
     const { db } = app;
@@ -767,6 +824,26 @@ test('a provider that refuses the key does not look like an ended session', asyn
   const json = { endpoint: `http://127.0.0.1:${provider.address().port}/v1`, providerId: 'openai', apiKey: 'wrong' };
   const answer = await people.b.send('POST', '/api/llm/fetch-models', { json });
   assert.deepEqual([answer.status, answer.json], [403, { error: 'Invalid API key' }]);
+});
+
+test('settings that are saved while a failing split runs stay saved', async () => {
+  const { b } = people;
+  const json = { fileNames: [{ fileName: 'doc.md', fileId: idsA.file }], model: model(), language: 'en' };
+  // Nothing that can be made into a list of labels
+  app.ai.reply = () => 'null';
+  const count = app.ai.requests.length;
+  const release = app.ai.hold();
+  const split = b.send('POST', `/api/projects/${idsA.project}/split`, { json });
+  const saved = { globalPrompt: 'saved meanwhile', ownerId: b.user.id };
+  try {
+    await app.ai.waitFor(count + 1);
+    await app.db.projects.update({ where: { id: idsA.project }, data: saved });
+  } finally {
+    release();
+  }
+  assert.equal((await split).status, 400);
+  const { globalPrompt, ownerId } = await app.db.projects.findUnique({ where: { id: idsA.project } });
+  assert.deepEqual({ globalPrompt, ownerId }, saved);
 });
 
 test('rows of another project are not reached through a row of the own project', async () => {

@@ -5,15 +5,14 @@ import { HttpError, withAuth } from '@/lib/auth/guard';
 
 export const POST = withAuth({ scope: 'user' }, async (request, { user }) => {
   try {
-    const projectData = await request.json();
-    if (!projectData.name) {
+    const { name, description, reuseConfigFrom } = await request.json();
+    if (!name) {
       return Response.json({ error: 'Project name is required' }, { status: 400 });
     }
 
-    if (await isExistByName(projectData.name, user.id)) {
+    if (await isExistByName(name, user.id)) {
       return Response.json({ error: 'Project name already exists' }, { status: 400 });
     }
-    const { reuseConfigFrom } = projectData;
     let modelConfigs = [];
     if (reuseConfigFrom) {
       if (!(await getProjectAccess(user.id, reuseConfigFrom))) throw new HttpError(404, 'Not found');
@@ -22,7 +21,7 @@ export const POST = withAuth({ scope: 'user' }, async (request, { user }) => {
         ({ id, projectId, createAt, updateAt, ...modelConfig }) => modelConfig
       );
     }
-    const newProject = await createProject(projectData, user.id, modelConfigs);
+    const newProject = await createProject({ name, description }, user.id, modelConfigs);
     return Response.json(newProject, { status: 201 });
   } catch (error) {
     if (error instanceof HttpError) throw error;

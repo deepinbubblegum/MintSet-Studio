@@ -244,9 +244,13 @@ export default function TextSplitPage({ params }) {
 
   const handleSelected = array => {
     if (array.length > 0) {
-      axios.post(`/api/projects/${projectId}/chunks`, { array }).then(response => {
-        updateChunks(response.data);
-      });
+      axios
+        .post(`/api/projects/${projectId}/chunks`, { array })
+        .then(response => updateChunks(response.data))
+        .catch(error => {
+          console.error('Error fetching chunks:', error);
+          toast.error(t('textSplit.fetchChunksFailed'));
+        });
     } else {
       fetchChunks();
     }
@@ -275,7 +279,10 @@ export default function TextSplitPage({ params }) {
         {uploaderExpanded && (
           <IconButton
             color="primary"
-            onClick={() => setFileListDialogOpen(true)}
+            onClick={() => {
+              fetchUploadedFiles();
+              setFileListDialogOpen(true);
+            }}
             sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
             size="small"
             title={t('textSplit.expandFileList') || '扩展文件列表'}
@@ -298,6 +305,7 @@ export default function TextSplitPage({ params }) {
           setSelectedViosnModel={setSelectedViosnModel}
           taskFileProcessing={taskFileProcessing}
           fileTask={task}
+          reloadKey={uploadedFiles} // both lists show the same files
         >
           <PdfSettings
             pdfStrategy={pdfStrategy}

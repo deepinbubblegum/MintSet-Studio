@@ -54,8 +54,7 @@ export async function POST(request, { params }) {
     });
 
     // 创建临时目录
-    const tempDir = path.join(os.tmpdir(), `hf-upload-${projectId}-${Date.now()}`);
-    fs.mkdirSync(tempDir, { recursive: true });
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-upload-'));
 
     // 创建数据集文件
     const datasetFilePath = path.join(tempDir, `dataset.${fileFormat}`);

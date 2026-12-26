@@ -118,6 +118,25 @@ export default function FileList({
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
+  // Files are also deleted elsewhere: with their own button, in the other list or by someone else. The list shows
+  // one page, so ask for all the ids. One deleted id would make the server refuse the whole selection
+  useEffect(() => {
+    if (array.length === 0) return;
+    let isCurrent = true;
+    fetch(`/api/projects/${projectId}/files?getAllIds=true`)
+      .then(response => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+      .then(({ allFileIds }) => {
+        if (!isCurrent || array.every(id => allFileIds.includes(id))) return;
+        const remaining = array.filter(id => allFileIds.includes(id));
+        setArray(remaining);
+        if (typeof sendToFileUploader === 'function') sendToFileUploader(remaining);
+      })
+      .catch(error => console.error('Failed to check the selected files:', error));
+    return () => {
+      isCurrent = false;
+    };
+  }, [files, array]);
+
   // 清空搜索
   const handleClearSearch = () => {
     setSearchTerm('');
@@ -586,6 +605,8 @@ export default function FileList({
     } catch (error) {
       console.error('批量删除文件失败:', error);
       toast.error(t('textSplit.batchDeleteFailed', { defaultValue: '批量删除失败' }));
+      // Some of the files may be gone
+      if (typeof onRefresh === 'function') await onRefresh();
     } finally {
       setDeleting(false);
       // 清除页面 loading 状态

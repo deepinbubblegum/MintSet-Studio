@@ -33,6 +33,11 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
 // The real place of a folder, whatever links lead there
 const realFolder = folder => fs.realpath(folder).catch(() => path.resolve(folder));
 
+// Another name for a folder of this computer can hide that it is the data folder: \\localhost\C$, \\?\C:
+const refuseRemote = folder => {
+  if (/^[\\/]{2}/.test(folder)) throw new HttpError(400, 'Folders on another computer or device cannot be imported');
+};
+
 // 导入图片：读取服务器上的目录，仅限管理员。Scope "admin" would not check access to the project
 export const POST = withAuth({ scope: 'project' }, async (request, { projectId, user }) => {
   if (user.role !== 'admin') throw new HttpError(404, 'Not found');
@@ -43,10 +48,13 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
       return NextResponse.json({ error: '请选择至少一个目录' }, { status: 400 });
     }
 
+    // Before the folder is looked up, which would already contact the other computer
+    body.directories.forEach(refuseRemote);
     // The data folder holds the projects of everybody
     const dataFolder = await realFolder(await getProjectRoot());
     const directories = await Promise.all(body.directories.map(realFolder));
     for (const folder of directories) {
+      refuseRemote(folder); // a drive letter can stand for one
       const relative = path.relative(dataFolder, folder);
       if (!path.isAbsolute(relative) && relative.split(path.sep)[0] !== '..')
         throw new HttpError(400, 'Folders inside the data folder cannot be imported');

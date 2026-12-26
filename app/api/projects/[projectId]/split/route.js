@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { splitProjectFile, getProjectChunks } from '@/lib/file/text-splitter';
-import { getProject, updateProject } from '@/lib/db/projects';
+import { getProject } from '@/lib/db/projects';
 import { getTags } from '@/lib/db/tags';
 import { handleDomainTree } from '@/lib/util/domain-tree';
 import { HttpError, withAuth } from '@/lib/auth/guard';
@@ -55,7 +55,6 @@ export const POST = withAuth(
       });
 
       if (!tags && domainTreeAction !== 'keep') {
-        await updateProject(projectId, { ...project });
         return NextResponse.json(
           { error: 'AI analysis failed, please check model configuration, delete file and retry!' },
           { status: 400 }

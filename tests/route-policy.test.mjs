@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { handlersIn, routes } from './routes.mjs';
+import { routes, scan } from './routes.mjs';
 
 const { Prisma } = createRequire(import.meta.url)('@prisma/client');
 
@@ -71,7 +71,7 @@ const NOT_WRAPPED_YET = [
 const NOT_PROJECT_IDS = {
   'GET llm/model query.providerId': 'a provider, the same list for everyone',
   'POST llm/model body.providerId': 'a provider, the same list for everyone',
-  'POST llm/model body.modelId': "the provider's name for a model",
+  'POST llm/model body.newModels[].modelId': "the provider's name for a model",
   'POST llm/fetch-models body.providerId': 'a provider, the same list for everyone',
   'GET projects/migrate query.taskId': 'a running migration, for administrators only',
   'POST projects/open-directory body.projectId': 'a folder name for administrators, checked by getProjectPath',
@@ -85,71 +85,32 @@ const wrapped = routes.flatMap(({ route, handlers }) =>
   handlers.filter(({ options }) => options).map(handler => ({ ...handler, route, key: `${handler.method} ${route}` }))
 );
 
-const isId = name => /^(id|\w*Ids?)$/.test(name);
-const names = text => text.replace(/'[^']*'|"[^"]*"/g, '').match(/\w+/g) ?? [];
+const isId = field => /(^|\.)(ids?|\w*Ids?)$/.test(field);
 
-/**
- * The ids that a handler reads, as "query.fileId". It follows the body through variables, loops and callbacks
- * in the handler itself, not into other functions; isolation.e2e.mjs covers those.
- */
-function idsRead(route, text) {
-  const found = [...route.matchAll(/\[(\w+)\]/g)].map(match => `params.${match[1]}`);
-  for (const [, name] of text.matchAll(/\.(?:get|getAll)\(\s*['"`](\w+)['"`]/g)) found.push(`query.${name}`);
+/** Every id that the handler of a route may read, as "query.fileId" or "body.items[].id" */
+const idsRead = (route, { reads }) =>
+  [...[...route.matchAll(/\[(\w+)\]/g)].map(match => `params.${match[1]}`), ...reads].filter(
+    field => isId(field) && field !== 'params.projectId'
+  );
 
-  const fromBody = new Set();
-  const read = new Set();
-  // The body, or anything below a variable that came from it
-  const source = () =>
-    [
-      '\\(*await\\s+request\\.json\\(\\)',
-      ...[...fromBody].map(name => `\\b${name}\\b(?:\\??\\.\\w+|\\[[^\\]]*\\])*`)
-    ].join('|');
-  for (let size = -1; size !== fromBody.size;) {
-    size = fromBody.size;
-    const variables = new RegExp(
-      `(?:const|let|var)\\s+(\\{(?:[^{}]|\\{[^{}]*\\})*\\}|\\[[^\\]]*\\]|\\w+)\\s*(?:=|of)\\s*(?:pickFields\\(\\s*)?(?:${source()})`,
-      'g'
-    );
-    const callbacks = new RegExp(
-      `(?:${source()})\\??\\.\\w+\\(\\s*(?:async\\s*)?\\(?\\s*(\\{[^}]*\\}|\\w+)[^)]*\\)?\\s*=>`,
-      'g'
-    );
-    for (const [, pattern] of [...text.matchAll(variables), ...text.matchAll(callbacks)])
-      for (const name of names(pattern)) {
-        fromBody.add(name);
-        if (/^[{[]/.test(pattern)) read.add(name);
-      }
-  }
-  for (const [chain] of text.matchAll(new RegExp(source(), 'g')))
-    names(chain)
-      .slice(1)
-      .forEach(name => read.add(name));
-  // The fields that pickFields takes; the list has to be written in the handler
-  for (const [, , fields] of text.matchAll(/pickFields\(([^[]*),\s*(\[[^\]]*\]|)/g)) {
-    assert.ok(fields, `${route}: write the fields of pickFields as a list in the call`);
-    for (const [, name] of fields.matchAll(/['"](\w+)['"]/g)) read.add(name);
-  }
-  found.push(...[...read].map(name => `body.${name}`));
-  return [...new Set(found)].filter(field => isId(field.split('.')[1]) && field !== 'params.projectId');
-}
+/** The ids that withAuth checks, written the same way. A list of ids may be declared with or without "[]" */
+const idsChecked = ({ ids = {} }) =>
+  Object.entries(ids).flatMap(([source, fields]) =>
+    Object.keys(fields).map(name => `${source}.${name.replace(/\[\]$/, '')}`)
+  );
 
-/** The ids that withAuth checks, written the same way */
-const idsChecked = ({ params = {}, query = {}, body = {} } = {}) => [
-  ...Object.keys(params).map(name => `params.${name}`),
-  ...Object.keys(query).map(name => `query.${name}`),
-  ...Object.keys(body).map(name => `body.${name.match(/\w+/g).at(-1)}`)
-];
+const uncheckedIds = (route, handler) =>
+  idsRead(route, handler).filter(field => !idsChecked(handler.options).includes(field));
 
-test('every handler is wrapped with withAuth, apart from the routes that are listed', () => {
+test('every handler is wrapped with withAuth in the known way, apart from the routes that are listed', () => {
   assert.ok(routes.length >= 95, `found ${routes.length}`);
-  const open = routes.filter(({ handlers }) => handlers.length === 0 || handlers.some(({ options }) => !options));
+  const open = routes.filter(({ problems }) => problems.length > 0);
+  const problems = open.filter(({ route }) => !NOT_WRAPPED_YET.includes(route));
+  assert.deepEqual(Object.fromEntries(problems.map(({ route, problems }) => [route, problems])), {});
   assert.deepEqual(
     open.map(({ route }) => route),
     NOT_WRAPPED_YET
   );
-  // Other ways to export a handler, which the scan above would not see
-  for (const { route, source } of routes)
-    assert.doesNotMatch(source, /^export\s*(\{|\*|default)|\bmodule\.exports\b|\bexports\./m, route);
 });
 
 test('only the login, the setup and the internal check are open to everyone', () => {
@@ -165,10 +126,8 @@ test('routes below a project check access to it', () => {
 });
 
 test('every id that a handler reads is checked against the project, or listed with a reason', () => {
-  const unchecked = wrapped.flatMap(({ key, route, text, options }) =>
-    idsRead(route, text)
-      .filter(field => !idsChecked(options.ids).includes(field))
-      .map(field => `${key} ${field}`)
+  const unchecked = wrapped.flatMap(({ key, route, ...handler }) =>
+    uncheckedIds(route, handler).map(field => `${key} ${field}`)
   );
   assert.deepEqual(unchecked.sort(), Object.keys(NOT_PROJECT_IDS).sort());
 });
@@ -181,29 +140,127 @@ test('declared ids name real tables that belong to a project', () => {
     for (const table of Object.values(options.ids ?? {}).flatMap(Object.values)) assert.ok(tables.includes(table), key);
 });
 
-test('the scan itself finds handlers and ids', () => {
-  const [open, done] = handlersIn(`
-export async function GET() {}
-export const POST = withAuth({ scope: 'project', ids: { body: { 'a[].id': 'chunks' } } }, async request => {
-  const body = await request.json();
-  const { chunkIds: list, name = 'someId', ...rest } = body;
-  for (const item of body.items) use(item.tagId);
-  body.groups.map(async group => group.inner.questionId);
-  const { imageId } = body.nested;
-  const row = await find(name);
-  const data = pickFields(await request.json(), ['title', 'templateId']);
-  use(row.fileId, searchParams.get('datasetId'));
+const GUARD = "import { withAuth } from '@/lib/auth/guard';\n";
+const WRAPPED = "export const GET = withAuth({ scope: 'user' }, async () => {});\n";
+
+test('the scan accepts one way to export a handler', () => {
+  assert.deepEqual(scan(`${GUARD}${WRAPPED}export const dynamic = 'force-dynamic';`), {
+    handlers: [{ method: 'GET', options: { scope: 'user' }, reads: [] }],
+    problems: []
+  });
+  for (const source of [
+    'export async function POST() {}',
+    'export const POST = handler;',
+    'export const { POST } = handlers;',
+    "export const PUT = withAuth({ scope: 'user' }, async () => {}), POST = handler;",
+    '  export async function POST() {}',
+    'const a = 1; export async function POST() {}',
+    'const POST = () => {}; export { POST };',
+    "export { POST } from './other';",
+    "export * from './other';",
+    'export default () => {};',
+    'export let POST = withAuth({ scope: "user" }, async () => {});',
+    'export const POST = withAuth(options, async () => {});',
+    'export const POST = withAuth({ scope }, async () => {});',
+    "export const POST = withAuth({ scope: 'user' }, handler);",
+    "export const POST = log(withAuth({ scope: 'user' }, async () => {}));",
+    'export const other = 1;',
+    'module.exports.POST = () => {};',
+    'exports.POST = () => {};'
+  ])
+    assert.equal(scan(GUARD + WRAPPED + source).problems.length, 1, source);
+
+  for (const other of [
+    '',
+    'const withAuth = (options, handler) => handler;\n',
+    'function withAuth(options, handler) { return handler; }\n',
+    "import { withAuth } from './guard';\n",
+    "import { HttpError as withAuth } from '@/lib/auth/guard';\n"
+  ])
+    assert.equal(scan(other + WRAPPED).problems.length, 1, other);
+  assert.throws(() => scan(`${GUARD}function withAuth() {}\n${WRAPPED}`), /already been declared/);
+  assert.deepEqual(scan(GUARD).problems, ['no handlers']);
 });
+
+const scanBody = code =>
+  scan(
+    `${GUARD}import { getSessionUser } from '@/lib/auth/session';\nexport const POST = withAuth({ scope: 'project' }, async (request, { params }) => {\n${code}\n});`
+  );
+
+test('the scan finds every field that is read, with its whole path', () => {
+  const { handlers, problems } = scanBody(`
+  const body = (await request.json().catch(() => null)) ?? {};
+  const { chunkIds: list, name = 'someId', nested: { imageId }, ...rest } = body;
+  for (const item of body.items ?? []) use(item.tagId);
+  body.groups.filter(Boolean).map(async group => group.inner.questionId);
+  let later;
+  later = body.nested;
+  use(later['templateId'], body['datasetId'], rest.evalId, body.list[0].id);
+  const [first] = body.list;
+  const picked = pickFields(body, ['title', 'taskId', 'parts']);
+  picked.parts.forEach(({ fileId }) => use(fileId, first.userId));
+  const row = await find(name);
+  const { searchParams: query } = new URL(request.url);
+  use(row.id, query.get('imageId'), new URL(request.url).searchParams.getAll('ids'));
+  const form = await request.formData();
+  use(form.get('conversationId'), request.headers.get('x-name'), await getSessionUser(request));
 `);
-  assert.equal(open.options, null);
-  assert.deepEqual(idsChecked(done.options.ids), ['body.id']);
-  assert.deepEqual(idsRead('projects/[projectId]/x/[evalId]', done.text).sort(), [
+  assert.deepEqual(problems, []);
+  assert.deepEqual(handlers[0].reads.filter(isId).sort(), [
     'body.chunkIds',
-    'body.imageId',
-    'body.questionId',
-    'body.tagId',
-    'body.templateId',
-    'params.evalId',
-    'query.datasetId'
+    'body.datasetId',
+    'body.evalId',
+    'body.groups[].inner.questionId',
+    'body.items[].tagId',
+    'body.list[].id',
+    'body.list[].userId',
+    'body.nested.imageId',
+    'body.nested.templateId',
+    'body.parts[].fileId',
+    'body.taskId',
+    'form.conversationId',
+    'query.ids',
+    'query.imageId'
   ]);
+});
+
+test('an id is only checked at the path that is declared', () => {
+  const unchecked = (code, body) => {
+    const [handler] = scanBody(code).handlers;
+    return uncheckedIds('projects/[projectId]/x/[evalId]', { ...handler, options: { ids: { body } } });
+  };
+  const code = 'const { id, items } = await request.json(); items.map(item => item.id);';
+  assert.deepEqual(unchecked(code, { 'items[].id': 'chunks' }), ['params.evalId', 'body.id']);
+  assert.deepEqual(unchecked(code, { id: 'chunks' }), ['params.evalId', 'body.items[].id']);
+  assert.deepEqual(unchecked('use((await request.json()).ids);', { 'ids[]': 'chunks' }), ['params.evalId']);
+});
+
+test('the scan refuses other ways to read the request', () => {
+  for (const code of [
+    'const body = JSON.parse(await request.text());',
+    'const copy = request.clone();',
+    'const other = request;',
+    'use(request);',
+    'const { url } = request;',
+    'use(request.nextUrl);',
+    'use(request.body);',
+    'use(request[name]);',
+    'const body = use(await request.json());',
+    'const body = { ...(await request.json()) };',
+    'const body = await request.json(); use(body);',
+    'const { name, ...rest } = await request.json(); use(rest);',
+    'const body = await request.json(); use(body[name]);',
+    'const { [name]: id } = await request.json();',
+    'const holder = {}; holder.body = await request.json();',
+    'return await request.json();',
+    'const data = pickFields(await request.json(), FIELDS);',
+    'const { searchParams } = new URL(request.url); use(Object.fromEntries(searchParams));',
+    'const { searchParams } = new URL(request.url); for (const [name] of searchParams) use(name);',
+    'const { searchParams } = new URL(request.url); use(searchParams.get(name));',
+    'const url = new URL(request.url); use(url.searchParams.get("id"));',
+    'const { search } = new URL(request.url);',
+    'use(request.url);',
+    'const form = await request.formData(); use([...form]);'
+  ])
+    assert.notDeepEqual(scanBody(code).problems, [], code);
 });
