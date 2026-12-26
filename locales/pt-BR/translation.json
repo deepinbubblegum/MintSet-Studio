@@ -1441,6 +1441,7 @@
     "enterDirectoryPath": "Por exemplo: /Users/username/Pictures",
     "selectedDirectories": "Diretórios Selecionados",
     "selectAtLeastOne": "Por favor, selecione pelo menos um diretório",
+    "importSkipped": "{{count}} imagem(ns) ignorada(s), pois o projeto já tem outras imagens com estes nomes: {{names}}",
     "importSuccess": "{{count}} imagem(ns) importada(s) com sucesso",
     "importFailed": "Falha na importação",
     "startImport": "Iniciar Importação",

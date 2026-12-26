@@ -83,7 +83,7 @@ export async function startAi() {
     requests,
     /**
      * What the AI says to a request; may be replaced, also by an async function. Instead of text it can give { status, text } to refuse the
-     * request, or { parts, breakOff } to stream the parts, then breakOff as it is, and then hang up
+     * request, { cutOff } for a text that ends at the maximum number of tokens, or { parts, breakOff } to stream the parts, then breakOff as it is, and then hang up
      */
     reply: () => 'mock answer',
     /** Keeps every answer back until the returned function is called */
@@ -134,13 +134,13 @@ export async function startAi() {
       send({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage });
       return res.end('data: [DONE]\n\n');
     }
-    const message = { role: 'assistant', content };
+    const message = { role: 'assistant', content: content.cutOff ?? content };
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(
       JSON.stringify({
         ...base,
         object: 'chat.completion',
-        choices: [{ index: 0, message, finish_reason: 'stop' }],
+        choices: [{ index: 0, message, finish_reason: 'cutOff' in Object(content) ? 'length' : 'stop' }],
         usage
       })
     );

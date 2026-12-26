@@ -78,7 +78,6 @@
     "sonner": "^2.0.3",
     "turndown": "^7.2.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "xmldom": "^0.6.0",
     "zhipu-ai-provider": "^0.1.1",
     "zod": "^3.25.76"
   },

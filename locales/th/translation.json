@@ -1510,6 +1510,7 @@
     "enterDirectoryPath": "เช่น /Users/username/Pictures",
     "selectedDirectories": "ไดเรกทอรีที่เลือก",
     "selectAtLeastOne": "กรุณาเลือกอย่างน้อยหนึ่งไดเรกทอรี",
+    "importSkipped": "ข้ามรูปภาพ {{count}} รูป เพราะในโปรเจกต์มีรูปอื่นที่ใช้ชื่อเดียวกันอยู่แล้ว: {{names}}",
     "importSuccess": "นำเข้ารูปภาพสำเร็จ {{count}} รูป",
     "importFailed": "นำเข้าไม่สำเร็จ",
     "startImport": "เริ่มนำเข้า",

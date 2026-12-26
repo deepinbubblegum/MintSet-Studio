@@ -54,6 +54,11 @@ export default function ImportDialog({ open, projectId, onClose, onSuccess }) {
     setDirectories(directories.filter((_, i) => i !== index));
   };
 
+  const warnAboutSkipped = ({ skipped = [] }) => {
+    if (skipped.length > 0)
+      toast.warning(t('images.importSkipped', { count: skipped.length, names: skipped.slice(0, 5).join(', ') }));
+  };
+
   const handleImport = async () => {
     if (directories.length === 0) {
       toast.error(t('images.selectAtLeastOne'));
@@ -67,6 +72,7 @@ export default function ImportDialog({ open, projectId, onClose, onSuccess }) {
       });
 
       toast.success(t('images.importSuccess', { count: response.data.count }));
+      warnAboutSkipped(response.data);
       setDirectories([]);
       onSuccess?.();
     } catch (error) {
@@ -155,6 +161,7 @@ export default function ImportDialog({ open, projectId, onClose, onSuccess }) {
           name: response.data.zipName
         })
       );
+      warnAboutSkipped(response.data);
       setSelectedZip(null);
       onSuccess?.();
     } catch (error) {

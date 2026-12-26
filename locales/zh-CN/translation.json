@@ -1464,6 +1464,7 @@
     "enterDirectoryPath": "例如：/Users/username/Pictures",
     "selectedDirectories": "已选择的目录",
     "selectAtLeastOne": "请至少选择一个目录",
+    "importSkipped": "已跳过 {{count}} 张图片，因为项目中已有同名的其他图片：{{names}}",
     "importSuccess": "成功导入 {{count}} 张图片",
     "importFailed": "导入失败",
     "startImport": "开始导入",

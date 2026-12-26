@@ -47,7 +47,10 @@ export const POST = withAuth({ scope: 'project', model: true }, async (request, 
     // Call LLM API.
     let response = '';
     try {
-      const { answer, cot } = await llmClient.getResponseWithCOT(formattedMessages.filter(f => f.role !== 'error'));
+      // A person reads this answer, so one without its end is still of use
+      const { answer, cot } = llmClient.extractAnswerAndCOT(
+        await llmClient.chat(formattedMessages.filter(f => f.role !== 'error'))
+      );
       response = `<think>${cot}</think>${answer}`;
     } catch (error) {
       console.error('Failed to call LLM API:', String(error));

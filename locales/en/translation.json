@@ -1508,6 +1508,7 @@
     "enterDirectoryPath": "e.g., /Users/username/Pictures",
     "selectedDirectories": "Selected Directories",
     "selectAtLeastOne": "Please select at least one directory",
+    "importSkipped": "{{count}} images were skipped, because the project has other images with these names: {{names}}",
     "importSuccess": "Successfully imported {{count}} images",
     "importFailed": "Import failed",
     "startImport": "Start Import",

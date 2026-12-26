@@ -17,7 +17,7 @@ export default function EvalHeader({ task, stats, filterCorrect, onFilterCorrect
   const isPass = score >= 60;
   const totalTime = task.endTime ? Math.floor((new Date(task.endTime) - new Date(task.createAt)) / 1000) : 0;
 
-  const incorrectCount = (stats?.totalQuestions || 0) - (stats?.correctCount || 0);
+  const incorrectCount = (stats?.gradedCount || 0) - (stats?.correctCount || 0);
 
   // 获取教师模型信息
   const judgeModelId = detail?.judgeModelId;

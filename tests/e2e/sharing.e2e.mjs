@@ -379,7 +379,8 @@ test('what failed for the owner is a task of the member who starts it again, wit
 
   app.ai.requests.length = 0;
   app.ai.reply = () => '# Page';
-  const again = { ...note, visionModelConfigId: project.models.b[1] };
+  // The page is no domain tree
+  const again = { ...note, domainTreeAction: 'keep', visionModelConfigId: project.models.b[1] };
   const second = await ended(await startTask('b', project, 'file-processing', again));
   assert.notEqual(second.id, first);
   assert.deepEqual([second.status, second.userId], [1, people.b.user.id], second.detail);

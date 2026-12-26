@@ -46,11 +46,14 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
 
     // 支持的图片扩展名
     const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg'];
-    let extractedCount = 0;
+    const extracted = new Set();
+    // Some systems ignore upper case in file names
+    const baseNames = zipEntries.map(({ entryName }) => entryName.split(/[\\/]/).at(-1).toLowerCase()).sort();
+    const repeated = new Set(baseNames.filter((name, i) => name === baseNames[i + 1]));
 
     // 遍历压缩包中的所有文件
     for (const entry of zipEntries) {
-      // Folders in the zip are left out, but no entry may point outside of it
+      // No entry may point outside of the zip
       const steps = entry.entryName.split(/[\\/]/);
       const fileName = steps.at(-1);
       if (steps.includes('..') || steps[0] === '' || /^[a-z]:/i.test(entry.entryName)) {
@@ -66,14 +69,17 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       if (imageExtensions.includes(ext)) {
         // 解压文件
         const folder = path.join('temp', path.basename(tempExtractDir));
-        await fs.writeFile(await projectFile(projectId, folder, fileName), entry.getData());
-        extractedCount++;
+        // cat/1.png and dog/1.png are two images: cat_1.png and dog_1.png. Shortened, as a file system limits names
+        let imageName = repeated.has(fileName.toLowerCase()) ? steps.join('_').slice(-80) : fileName;
+        while (extracted.has(imageName.toLowerCase())) imageName = `_${imageName}`;
+        extracted.add(imageName.toLowerCase());
+        await fs.writeFile(await projectFile(projectId, folder, imageName), entry.getData());
       }
     }
 
-    console.log(`压缩包解压完成，提取图片数量: ${extractedCount}`);
+    console.log(`压缩包解压完成，提取图片数量: ${extracted.size}`);
 
-    if (extractedCount === 0) {
+    if (extracted.size === 0) {
       throw new Error('压缩包中没有找到支持的图片文件');
     }
 
@@ -104,6 +110,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       success: true,
       count: importResult.count,
       images: importResult.images,
+      skipped: importResult.skipped,
       zipName: zipFile.name
     });
   } catch (error) {

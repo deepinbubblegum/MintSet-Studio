@@ -1517,6 +1517,7 @@
     "enterDirectoryPath": "örn., /Users/kullanıcıadı/Resimler",
     "selectedDirectories": "Seçilen Dizinler",
     "selectAtLeastOne": "Lütfen en az bir dizin seçin",
+    "importSkipped": "{{count}} görsel atlandı, çünkü projede bu adlara sahip başka görseller var: {{names}}",
     "importSuccess": "{{count}} görsel başarıyla içe aktarıldı",
     "importFailed": "İçe aktarma başarısız",
     "startImport": "İçe Aktarmayı Başlat",
