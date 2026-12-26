@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getProjectAccess, openTo } from '@/lib/auth/access';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request) {
+export const GET = withAuth({ scope: 'user' }, async (request, { user }) => {
   try {
     const { searchParams } = new URL(request.url);
     const timeRange = searchParams.get('timeRange') || '7d';
@@ -21,13 +23,23 @@ export async function GET(request) {
       startDate.setDate(startDate.getDate() - 7);
     }
 
+    // Nobody sees the use of a project that they cannot open, not even administrators
+    const projects = await db.projects.findMany({
+      where: openTo(user.id),
+      select: { id: true, name: true },
+      orderBy: { createAt: 'desc' }
+    });
+    const projectIds = projects.map(({ id }) => id);
+
     const where = {
+      projectId: { in: projectIds },
       createAt: {
         gte: startDate
       }
     };
 
     if (projectId && projectId !== 'all') {
+      if (!(await getProjectAccess(user.id, projectId))) throw new HttpError(404, 'Not found');
       where.projectId = projectId;
     }
     if (provider && provider !== 'all') {
@@ -107,12 +119,8 @@ export async function GET(request) {
     const trend = Object.values(trendMap).sort((a, b) => a.name.localeCompare(b.name));
     const modelDistribution = Object.values(modelStats).sort((a, b) => b.value - a.value);
 
-    const projects = await db.projects.findMany({
-      select: { id: true, name: true },
-      orderBy: { createAt: 'desc' }
-    });
-
     const allLogs = await db.llmUsageLogs.findMany({
+      where: { projectId: { in: projectIds } },
       select: { provider: true },
       distinct: ['provider']
     });
@@ -126,7 +134,8 @@ export async function GET(request) {
       providers
     });
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     console.error('Failed to fetch monitoring summary:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-}
+});
