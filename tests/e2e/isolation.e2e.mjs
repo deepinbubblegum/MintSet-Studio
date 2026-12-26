@@ -480,6 +480,7 @@ describe('every handler', () => {
       const inProject = route.includes('[projectId]');
       const [person, ids] = { owner: [a, idsA], admin: [admin, idsAdmin] }[row.as] ?? [b, idsB];
       const before = await snapshot();
+      const requestsBefore = app.ai.requests.length;
 
       const refuse = async (who, project, request, what) => {
         const { status, json, text } = await send(who, method, route, project, request);
@@ -494,7 +495,7 @@ describe('every handler', () => {
       for (const request of withForeignIds(row.request(idsB), row.request(idsA)))
         await refuse(b, idsA.project, request, 'with a model of someone else');
       assert.deepEqual(changes(before, await snapshot()), {}, 'a refused request changes nothing');
-      assert.equal(app.ai.requests.length, app.aiRequests ?? 0, 'a refused request does not reach the AI');
+      assert.equal(app.ai.requests.length, requestsBefore, 'a refused request does not reach the AI');
 
       // Without ids there is nothing to refuse, so the answer itself must stay within the project
       if (foreign.length === 0 && !row.as) {
@@ -525,7 +526,6 @@ describe('every handler', () => {
         const used = app.ai.requests.slice(asked).filter(({ path }) => !path.endsWith('/models')).length;
         if (used > 0) assert.deepEqual(await usedFor(used), Array(used).fill(idsA.project));
       }
-      app.aiRequests = app.ai.requests.length;
     });
   }
 });
