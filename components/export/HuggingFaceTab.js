@@ -36,7 +36,6 @@ const HuggingFaceTab = ({
   handleIncludeCOTChange
 }) => {
   const { t } = useTranslation();
-  const [token, setToken] = useState('');
   const [datasetName, setDatasetName] = useState('');
   const [isPrivate, setIsPrivate] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -46,17 +45,14 @@ const HuggingFaceTab = ({
   const [hasToken, setHasToken] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // 从配置中获取 huggingfaceToken
+  // 是否已设置 huggingfaceToken，Token 本身只在服务器上使用
   useEffect(() => {
     if (projectId) {
       setLoading(true);
-      fetch(`/api/projects/${projectId}/config`)
+      fetch(`/api/projects/${projectId}/tasks`)
         .then(res => res.json())
         .then(data => {
-          if (data.huggingfaceToken) {
-            setToken(data.huggingfaceToken);
-            setHasToken(true);
-          }
+          setHasToken(Boolean(data.hasHuggingfaceToken));
           setLoading(false);
         })
         .catch(err => {
@@ -88,7 +84,6 @@ const HuggingFaceTab = ({
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          token,
           datasetName,
           isPrivate,
           formatType,

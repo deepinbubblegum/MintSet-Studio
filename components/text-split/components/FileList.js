@@ -46,6 +46,7 @@ import DomainTreeActionDialog from './DomainTreeActionDialog';
 import i18n from '@/lib/i18n';
 import { toast } from 'sonner';
 import { without } from '@/lib/util/gone-items';
+import { needsKey } from '@/lib/util/model';
 
 export default function FileList({
   theme,
@@ -317,8 +318,7 @@ export default function FileList({
       if (typeof onRefresh === 'function') onRefresh();
       throw new Error(t('common.itemsGone'));
     }
-    const noModel = answer.error?.includes('No active AI model');
-    throw new Error(noModel ? t('gaPairs.noActiveModel') : answer.error || requestFailed);
+    throw new Error(answer.error || requestFailed);
   };
 
   // 新增：批量生成GA对的处理函数
@@ -412,7 +412,7 @@ export default function FileList({
     }
 
     // 检查API密钥（除了ollama模型）
-    if (projectModel.providerId !== 'ollama' && !projectModel.apiKey) {
+    if (needsKey(projectModel) && !projectModel.hasKey) {
       setGenError(t('gaPairs.missingApiKey'));
       return;
     }
@@ -553,13 +553,13 @@ export default function FileList({
         body: JSON.stringify({
           fileIds: array,
           domainTreeAction,
-          model: selectedModelInfo || {},
+          modelConfigId: selectedModelInfo?.id,
           language: i18n.language
         })
       });
 
       if (!response.ok) {
-        throw new Error('批量删除失败');
+        throw new Error((await response.json().catch(() => ({}))).error || '批量删除失败');
       }
 
       const result = await response.json();

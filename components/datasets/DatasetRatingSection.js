@@ -187,7 +187,7 @@ export default function DatasetRatingSection({ dataset, projectId, onUpdate, cur
         },
         body: JSON.stringify({
           datasetId: dataset.id,
-          model: selectedModel,
+          modelConfigId: selectedModel?.id,
           language,
           questionType: config.questionType,
           count: config.count

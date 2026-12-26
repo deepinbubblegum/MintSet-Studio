@@ -39,9 +39,11 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ScienceIcon from '@mui/icons-material/Science';
 import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import { useRouter } from 'next/navigation';
-import { useAtom } from 'jotai';
+import { useAtom, useSetAtom } from 'jotai';
 import { modelConfigListAtom, selectedModelInfoAtom } from '@/lib/store';
 import useCurrentUser from '@/hooks/useCurrentUser';
+import { isModelReady, needsKey, normalizeEndpoint, readyDefault } from '@/lib/util/model';
+import SecretField from './SecretField';
 import { getProviderLogo, sortProvidersByPriority } from '@/lib/util/providerLogo';
 
 export default function ModelSettings({ projectId }) {
@@ -60,7 +62,7 @@ export default function ModelSettings({ projectId }) {
   const [selectedProvider, setSelectedProvider] = useState({});
   const [models, setModels] = useState([]);
   const [modelConfigList, setModelConfigList] = useAtom(modelConfigListAtom);
-  const [selectedModelInfo, setSelectedModelInfo] = useAtom(selectedModelInfoAtom);
+  const setSelectedModelInfo = useSetAtom(selectedModelInfoAtom);
   const orderedModelConfigList = useMemo(
     () => sortProvidersByPriority(modelConfigList, item => item.providerId),
     [modelConfigList]
@@ -83,24 +85,10 @@ export default function ModelSettings({ projectId }) {
   const [healthStatusMap, setHealthStatusMap] = useState({});
   const [batchCheckingHealth, setBatchCheckingHealth] = useState(false);
 
-  const isModelConfigured = model => {
-    if (!model) return false;
-    const hasEndpoint = Boolean(String(model.endpoint || '').trim());
-    const hasModel = Boolean(String(model.modelId || model.modelName || '').trim());
-    const providerId = String(model.providerId || '').toLowerCase();
-
-    if (providerId === 'ollama') {
-      return hasEndpoint && hasModel;
-    }
-
-    const hasApiKey = Boolean(String(model.apiKey || '').trim());
-    return hasEndpoint && hasApiKey && hasModel;
-  };
-
-  const configuredModelList = useMemo(() => orderedModelConfigList.filter(isModelConfigured), [orderedModelConfigList]);
+  const configuredModelList = useMemo(() => orderedModelConfigList.filter(isModelReady), [orderedModelConfigList]);
 
   const unconfiguredModelList = useMemo(
-    () => orderedModelConfigList.filter(model => !isModelConfigured(model)),
+    () => orderedModelConfigList.filter(model => !isModelReady(model)),
     [orderedModelConfigList]
   );
 
@@ -155,6 +143,8 @@ export default function ModelSettings({ projectId }) {
       .get(`/api/projects/${projectId}/model-config`)
       .then(response => {
         setModelConfigList(sortProvidersByPriority(response.data.data, item => item.providerId));
+        // It may have been changed, deleted or left without its key here
+        setSelectedModelInfo(readyDefault(response.data));
         setLoading(false);
       })
       .catch(error => {
@@ -181,7 +171,7 @@ export default function ModelSettings({ projectId }) {
         setModelConfigForm(prev => ({
           ...prev,
           providerId: selectedProvider.id,
-          endpoint: selectedProvider.apiUrl,
+          endpoint: selectedProvider.apiUrl || '',
           providerName: selectedProvider.name,
           modelName: ''
         }));
@@ -229,14 +219,18 @@ export default function ModelSettings({ projectId }) {
       if (!modelConfigForm || !modelConfigForm.endpoint) {
         return null;
       }
-      const providerId = modelConfigForm.providerId;
-      console.log(providerId, 'getNewModels providerId');
+      const { id, providerId, endpoint, apiKey } = modelConfigForm;
+      if (editingModel?.hasKey && !apiKey.trim() && normalizeEndpoint(endpoint) !== editingModel.endpoint) {
+        toast.info(t('models.keyNeedsSavedEndpoint'), { duration: 6000 });
+        return null;
+      }
 
       // 使用后端 API 代理请求
       const res = await axios.post('/api/llm/fetch-models', {
-        endpoint: modelConfigForm.endpoint,
-        providerId: providerId,
-        apiKey: modelConfigForm.apiKey
+        endpoint,
+        providerId,
+        apiKey,
+        modelConfigId: id || undefined
       });
 
       return res.data;
@@ -287,7 +281,7 @@ export default function ModelSettings({ projectId }) {
       const response = await axios.post('/api/llm/fetch-models', {
         endpoint,
         providerId: model.providerId,
-        apiKey: model.apiKey
+        modelConfigId: model.id
       });
 
       const resultList = Array.isArray(response.data) ? response.data : [];
@@ -429,9 +423,8 @@ export default function ModelSettings({ projectId }) {
   const handleOpenModelDialog = (model = null) => {
     if (model) {
       setEditingModel(model);
-      console.log('handleOpenModelDialog', model);
       // 兼容逻辑：如果 modelId 为空，则用 modelName 作为 modelId
-      const initialForm = { ...model };
+      const initialForm = { ...model, apiKey: '' };
       if (!initialForm.modelId && initialForm.modelName) {
         initialForm.modelId = initialForm.modelName;
       }
@@ -474,7 +467,6 @@ export default function ModelSettings({ projectId }) {
   // 处理模型表单变更
   const handleModelFormChange = e => {
     const { name, value } = e.target;
-    console.log('handleModelFormChange', name, value);
     setModelConfigForm(prev => ({
       ...prev,
       [name]: value
@@ -551,10 +543,7 @@ export default function ModelSettings({ projectId }) {
 
     axios
       .post(`/api/projects/${projectId}/model-config`, dataToSave)
-      .then(response => {
-        if (selectedModelInfo && selectedModelInfo.id === response.data.id) {
-          setSelectedModelInfo(response.data);
-        }
+      .then(() => {
         toast.success(t('settings.saveSuccess'));
         getModelConfigList();
         handleCloseModelDialog();
@@ -563,6 +552,19 @@ export default function ModelSettings({ projectId }) {
         toast.error(t('settings.saveFailed'));
         console.error(error);
       });
+  };
+
+  /** Only this sends null, so that saving other values cannot remove the key */
+  const handleRemoveKey = () => {
+    axios
+      .post(`/api/projects/${projectId}/model-config`, { id: editingModel.id, apiKey: null })
+      .then(response => {
+        setEditingModel(response.data);
+        setModelConfigForm(prev => ({ ...prev, apiKey: '' }));
+        toast.success(t('settings.secretRemoved'));
+        getModelConfigList();
+      })
+      .catch(() => toast.error(t('settings.saveFailed')));
   };
 
   // 删除模型
@@ -580,14 +582,13 @@ export default function ModelSettings({ projectId }) {
 
   // 获取模型状态图标和颜色
   const getModelStatusInfo = model => {
-    const providerId = String(model?.providerId || '').toLowerCase();
-    if (providerId === 'ollama') {
+    if (!needsKey(model)) {
       return {
         icon: <CheckCircleIcon fontSize="small" />,
         color: 'success',
         text: t('models.localModel')
       };
-    } else if (model.apiKey) {
+    } else if (model.hasKey) {
       return {
         icon: <CheckCircleIcon fontSize="small" />,
         color: 'success',
@@ -605,9 +606,8 @@ export default function ModelSettings({ projectId }) {
   const renderModelCard = model => {
     const modelStatus = getModelStatusInfo(model);
     const healthStatus = getHealthStatusInfo(model);
-    const providerId = String(model?.providerId || '').toLowerCase();
     const endpointLabel = `${formatEndpoint(model)}${
-      providerId !== 'ollama' && !model.apiKey ? ' (' + t('models.unconfiguredAPIKey') + ')' : ''
+      needsKey(model) && !model.hasKey ? ' (' + t('models.unconfiguredAPIKey') + ')' : ''
     }`;
 
     return (
@@ -885,14 +885,14 @@ export default function ModelSettings({ projectId }) {
             </Grid>
             {/* API Key */}
             <Grid item xs={12}>
-              <TextField
-                fullWidth
+              <SecretField
                 label={t('models.apiKey')}
                 name="apiKey"
-                type="password"
                 value={modelConfigForm.apiKey}
                 onChange={handleModelFormChange}
                 placeholder="例如: sk-..."
+                isSet={Boolean(editingModel?.hasKey)}
+                onRemove={handleRemoveKey}
               />
             </Grid>
             {/* 模型 ID */}

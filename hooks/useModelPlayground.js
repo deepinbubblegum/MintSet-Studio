@@ -190,13 +190,14 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              model: model,
+              modelConfigId: modelId,
               messages: requestMessages
             })
           });
 
           if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+            const { error } = await response.json().catch(() => ({}));
+            throw new Error(error || `HTTP error! status: ${response.status}`);
           }
 
           const reader = response.body.getReader();
@@ -301,10 +302,7 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              model: {
-                ...model,
-                extra_body: { enable_thinking: true } // 启用思考链
-              },
+              modelConfigId: modelId,
               messages: requestMessages
             })
           });

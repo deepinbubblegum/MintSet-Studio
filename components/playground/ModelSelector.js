@@ -11,6 +11,7 @@ import {
   ListItemText
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { isModelReady } from '@/lib/util/model';
 
 const ITEM_HEIGHT = 48;
 const ITEM_PADDING_TOP = 8;
@@ -57,24 +58,16 @@ export default function ModelSelector({ models, selectedModels, onChange }) {
         )}
         MenuProps={MenuProps}
       >
-        {models
-          .filter(m => {
-            if (m.providerId.toLowerCase() === 'ollama') {
-              return m.modelName && m.endpoint;
-            } else {
-              return m.modelName && m.endpoint && m.apiKey;
-            }
-          })
-          .map(model => (
-            <MenuItem
-              key={model.id}
-              value={model.id}
-              disabled={selectedModels.length >= 3 && !selectedModels.includes(model.id)}
-            >
-              <Checkbox checked={selectedModels.indexOf(model.id) > -1} />
-              <ListItemText primary={`${model.providerName}: ${model.modelName}`} />
-            </MenuItem>
-          ))}
+        {models.filter(isModelReady).map(model => (
+          <MenuItem
+            key={model.id}
+            value={model.id}
+            disabled={selectedModels.length >= 3 && !selectedModels.includes(model.id)}
+          >
+            <Checkbox checked={selectedModels.indexOf(model.id) > -1} />
+            <ListItemText primary={`${model.providerName}: ${model.modelName}`} />
+          </MenuItem>
+        ))}
       </Select>
     </FormControl>
   );

@@ -92,7 +92,7 @@ export default function ChunkListHeader({
       // 调用创建任务接口
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'question-generation',
-        modelInfo: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language,
         detail: '批量生成问题任务'
       });
@@ -119,7 +119,7 @@ export default function ChunkListHeader({
       // 调用创建任务接口
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'data-cleaning',
-        modelInfo: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language,
         detail: '批量数据清洗任务'
       });
@@ -148,7 +148,7 @@ export default function ChunkListHeader({
       // 调用创建任务接口
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'eval-generation',
-        modelInfo: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language,
         detail: '批量生成评估数据集任务'
       });

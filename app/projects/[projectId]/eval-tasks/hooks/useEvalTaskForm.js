@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { getDefaultScoreAnchors } from '@/lib/llm/prompts/scoreAnchors';
+import { isModelReady } from '@/lib/util/model';
 
 export function useEvalTaskForm(projectId, open) {
   const [models, setModels] = useState([]);
@@ -92,7 +93,7 @@ export function useEvalTaskForm(projectId, open) {
       if (response.ok) {
         const result = await response.json();
         const modelList = result?.data || [];
-        const availableModels = modelList.filter(m => m.apiKey && m.apiKey.trim() !== '' && m.status === 1);
+        const availableModels = modelList.filter(m => isModelReady(m) && m.status === 1);
         setModels(availableModels);
       }
     } catch (err) {

@@ -48,7 +48,7 @@ export default function useDataCleaning(projectId) {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              model: selectedModelInfo,
+              modelConfigId: selectedModelInfo?.id,
               language: currentLanguage
             })
           });
@@ -77,7 +77,7 @@ export default function useDataCleaning(projectId) {
           },
           body: JSON.stringify({
             taskType: 'data-cleaning',
-            modelInfo: selectedModelInfo,
+            modelConfigId: selectedModelInfo?.id,
             language: i18n.language,
             detail: '批量数据清洗任务',
             note: { chunkIds }

@@ -366,7 +366,7 @@ const DistillTreeView = forwardRef(function DistillTreeView(
       const response = await axios.post(`/api/projects/${projectId}/dataset-conversations`, {
         questionId,
         ...multiTurnConfig,
-        model: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language
       });
 

@@ -124,9 +124,7 @@ export default function GaPairsManager({ projectId, fileId, onGaPairsChange }) {
         } else if (response.status === 400) {
           try {
             const errorResult = await response.json();
-            if (errorResult.error?.includes('No active AI model')) {
-              errorMessage = t('gaPairs.noActiveModel');
-            } else if (errorResult.error?.includes('content might be too short')) {
+            if (errorResult.error?.includes('content might be too short')) {
               errorMessage = t('gaPairs.contentTooShort');
             } else {
               errorMessage = errorResult.error || errorMessage;

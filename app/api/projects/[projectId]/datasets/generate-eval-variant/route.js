@@ -6,13 +6,13 @@ import { extractJsonFromLLMOutput } from '@/lib/llm/common/util';
 import { withAuth } from '@/lib/auth/guard';
 
 export const POST = withAuth(
-  { scope: 'project', ids: { body: { datasetId: 'datasets' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { body: { datasetId: 'datasets' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId } = params;
-      const { datasetId, model, language, questionType = 'open_ended', count = 1 } = await request.json();
+      const { datasetId, language, questionType = 'open_ended', count = 1 } = await request.json();
 
-      if (!datasetId || !model) {
+      if (!datasetId) {
         return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
       }
 
@@ -29,7 +29,7 @@ export const POST = withAuth(
       const prompt = await getEvalQuestionPrompt(language || 'zh-CN', questionType, { text, number: count }, projectId);
 
       // 3. 调用 LLM
-      const client = new LLMClient({ ...model, projectId });
+      const client = new LLMClient(model);
 
       const response = await client.getResponse(prompt);
       const result = extractJsonFromLLMOutput(response);

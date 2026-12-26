@@ -6,7 +6,8 @@ import { getTaskConfig } from '@/lib/db/projects';
 import { processTask } from '@/lib/services/tasks';
 import { publicTask } from '@/lib/services/task-view';
 import { db } from '@/lib/db/index';
-import { withAuth } from '@/lib/auth/guard';
+import { getTokenStatus, loadModel, saveUserTokens, taskModel } from '@/lib/services/model-access';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 import { pickFields } from '@/lib/util/pick-fields';
 
 // Evaluations and blind tests have routes of their own, which check what is in their detail
@@ -22,31 +23,8 @@ const TASK_TYPES = [
   'multi-turn-generation'
 ];
 
-/** The settings of a model as a task keeps them */
-const settingsOf = model =>
-  pickFields(model, [
-    'id',
-    'providerId',
-    'providerName',
-    'endpoint',
-    'apiKey',
-    'modelId',
-    'modelName',
-    'type',
-    'temperature',
-    'maxTokens',
-    'topP',
-    'topK'
-  ]);
-
-function normalizeModelEndpoint(endpoint) {
-  return String(endpoint || '')
-    .trim()
-    .replace('/chat/completions', '');
-}
-
 // 获取任务配置
-export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
+export const GET = withAuth({ scope: 'project' }, async (request, { projectId, user }) => {
   try {
     // 检查项目是否存在
     try {
@@ -56,7 +34,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, { projectId })
     }
 
     const taskConfig = await getTaskConfig(projectId);
-    return NextResponse.json(taskConfig);
+    return NextResponse.json({ ...taskConfig, ...(await getTokenStatus({ projectId, userId: user.id })) });
   } catch (error) {
     console.error('Failed to obtain task configuration:', String(error));
     return NextResponse.json({ error: 'Failed to obtain task configuration' }, { status: 500 });
@@ -64,11 +42,12 @@ export const GET = withAuth({ scope: 'project' }, async (request, { projectId })
 });
 
 // 更新任务配置
-export const PUT = withAuth({ scope: 'project' }, async (request, { projectId }) => {
+export const PUT = withAuth({ scope: 'project' }, async (request, { projectId, user }) => {
   try {
     const body = await request.json();
 
-    // The tokens belong to one person, and this file to everybody in the project
+    // The tokens belong to one person, and the file with the settings to everybody in the project
+    const tokens = pickFields(body, ['huggingfaceToken', 'minerUToken']);
     const settings = pickFields(body, [
       'textSplitMinLength',
       'textSplitMaxLength',
@@ -93,7 +72,8 @@ export const PUT = withAuth({ scope: 'project' }, async (request, { projectId })
       'minerULocalUrl'
     ]);
     // 验证请求体
-    if (Object.keys(settings).length === 0) {
+    const hasSettings = Object.keys(settings).length > 0;
+    if (!hasSettings && Object.keys(tokens).length === 0) {
       return NextResponse.json({ error: 'Task configuration cannot be empty' }, { status: 400 });
     }
     const { evalQuestionTypeRatios: ratios } = settings;
@@ -119,12 +99,17 @@ export const PUT = withAuth({ scope: 'project' }, async (request, { projectId })
       return NextResponse.json({ error: 'Project does not exist' }, { status: 404 });
     }
 
+    // First, because it refuses a wrong token
+    await saveUserTokens({ projectId, userId: user.id, input: tokens });
     // 写入任务配置文件
-    await fs.writeFile(path.join(projectPath, 'task-config.json'), JSON.stringify(taskConfig, null, 2), 'utf-8');
+    if (hasSettings) {
+      await fs.writeFile(path.join(projectPath, 'task-config.json'), JSON.stringify(taskConfig, null, 2), 'utf-8');
+    }
 
     return NextResponse.json({ message: 'Task configuration updated successfully' });
   } catch (error) {
-    console.error('Failed to update task configuration:', String(error));
+    if (error instanceof HttpError) throw error;
+    console.error('Failed to update task configuration:', error.code ?? error.name);
     return NextResponse.json({ error: 'Failed to update task configuration' }, { status: 500 });
   }
 });
@@ -133,18 +118,17 @@ export const PUT = withAuth({ scope: 'project' }, async (request, { projectId })
 export const POST = withAuth(
   {
     scope: 'project',
+    model: true,
     ids: {
       body: {
-        'modelInfo.id': 'modelConfig',
         'note.chunkIds': 'chunks',
-        'note.fileList[].fileId': 'uploadFiles',
-        'note.vsionModel.id': 'modelConfig'
+        'note.fileList[].fileId': 'uploadFiles'
       }
     }
   },
-  async (request, { projectId, user }) => {
+  async (request, { projectId, user, model }) => {
     try {
-      const { taskType, modelInfo, language, detail, totalCount, note } = await request.json();
+      const { taskType, language, detail, totalCount, note } = await request.json();
       const refuse = error => NextResponse.json({ code: 400, error }, { status: 400 });
 
       // 验证必填字段
@@ -172,19 +156,19 @@ export const POST = withAuth(
           'estimatedQuestions'
         ]);
       } else if (taskType === 'file-processing') {
-        const { fileList, vsionModel } = note ?? {};
+        const { fileList, strategy, visionModelConfigId } = note ?? {};
         if (!Array.isArray(fileList) || fileList.length === 0 || fileList.some(file => !file.fileId))
           return refuse('Please select files to process');
+        const person = { projectId, userId: user.id };
+        const vsionModel =
+          strategy === 'vision' && taskModel(await loadModel({ ...person, modelConfigId: visionModelConfigId }));
         taskNote = {
           ...pickFields(note, ['strategy', 'domainTreeAction']),
           // The task looks the names up
           fileList: fileList.map(({ fileId }) => ({ fileId })),
-          ...(vsionModel && { vsionModel: settingsOf(vsionModel) })
+          ...(vsionModel && { vsionModel })
         };
       }
-
-      const model = modelInfo ? settingsOf(modelInfo) : {};
-      if (model.endpoint) model.endpoint = normalizeModelEndpoint(model.endpoint);
 
       // 创建新任务
       const newTask = await db.task.create({
@@ -193,7 +177,7 @@ export const POST = withAuth(
           userId: user.id,
           taskType,
           status: 0, // 初始状态: 处理中
-          modelInfo: JSON.stringify(model),
+          modelInfo: JSON.stringify(taskModel(model)),
           language: String(language || 'zh-CN'),
           detail: String(detail || ''),
           totalCount: totalCount | 0, // always fits: the error of Prisma would show the key in the log
@@ -213,15 +197,10 @@ export const POST = withAuth(
         message: 'Task created successfully'
       });
     } catch (error) {
-      console.error('Failed to create task:', String(error));
-      return NextResponse.json(
-        {
-          code: 500,
-          error: 'Failed to create task',
-          message: error.message
-        },
-        { status: 500 }
-      );
+      if (error instanceof HttpError) throw error;
+      // Not its text, which can show the key
+      console.error('Failed to create task:', error.code ?? error.name);
+      return NextResponse.json({ code: 500, error: 'Failed to create task' }, { status: 500 });
     }
   }
 );

@@ -87,3 +87,7 @@ export const DEFAULT_MODEL_SETTINGS = {
   maxTokens: 8192,
   topP: 0.9
 };
+
+// What the server answers when an AI request names no usable model of the caller; the browser translates it
+export const MODEL_NOT_READY =
+  'Please choose one of your own models, with its API key entered in the project settings, first';

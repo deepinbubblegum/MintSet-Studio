@@ -5,8 +5,8 @@ import { withAuth } from '@/lib/auth/guard';
 
 // 为指定文本块进行数据清洗
 export const POST = withAuth(
-  { scope: 'project', ids: { params: { chunkId: 'chunks' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { params: { chunkId: 'chunks' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId, chunkId } = params;
 
@@ -16,15 +16,11 @@ export const POST = withAuth(
       }
 
       // 获取请求体
-      const { model, language = '中文' } = await request.json();
-
-      if (!model) {
-        return NextResponse.json({ error: 'Model cannot be empty' }, { status: 400 });
-      }
+      const { language = '中文' } = await request.json();
 
       // 使用数据清洗服务
       const result = await cleanService.cleanDataForChunk(projectId, chunkId, {
-        model: { ...model, projectId },
+        model,
         language
       });
 

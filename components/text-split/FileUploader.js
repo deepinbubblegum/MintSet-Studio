@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Paper, Grid } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useAtomValue } from 'jotai/index';
-import { selectedModelInfoAtom } from '@/lib/store';
+import { modelConfigListAtom, selectedModelInfoAtom } from '@/lib/store';
 import UploadArea from './components/UploadArea';
 import FileList from './components/FileList';
 import DeleteConfirmDialog from './components/DeleteConfirmDialog';
@@ -15,6 +15,7 @@ import FileLoadingProgress from './components/FileLoadingProgress';
 import { fileApi, taskApi } from '@/lib/api';
 import { getContent, checkMaxSize, checkInvalidFiles, getvalidFiles } from '@/lib/file/file-process';
 import { toast } from 'sonner';
+import { isModelReady } from '@/lib/util/model';
 
 export default function FileUploader({
   projectId,
@@ -46,7 +47,6 @@ export default function FileUploader({
   const [isFirstUpload, setIsFirstUpload] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [taskSettings, setTaskSettings] = useState(null);
-  const [visionModels, setVisionModels] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize] = useState(10);
   const [searchFileName, setSearchFileName] = useState('');
@@ -54,6 +54,15 @@ export default function FileUploader({
   useEffect(() => {
     fetchUploadedFiles();
   }, [currentPage, searchFileName, reloadKey]);
+
+  //过滤出视觉模型
+  const models = useAtomValue(modelConfigListAtom);
+  const visionModels = useMemo(() => models.filter(item => item.type === 'vision' && isModelReady(item)), [models]);
+
+  //先默认选择第一个配置的视觉模型
+  useEffect(() => {
+    if (visionModels.length > 0) setSelectedViosnModel(visionModels[0].id);
+  }, [visionModels, setSelectedViosnModel]);
 
   /**
    * 处理 PDF 处理方式选择
@@ -95,19 +104,6 @@ export default function FileUploader({
 
       const taskData = await taskApi.getProjectTasks(projectId);
       setTaskSettings(taskData);
-
-      //使用Jotai会出现数据获取的延迟，导致这里模型获取不到，改用localStorage获取模型信息
-      const model = JSON.parse(localStorage.getItem('modelConfigList'));
-
-      //过滤出视觉模型
-      const visionItems = model.filter(item => item.type === 'vision');
-
-      //先默认选择第一个配置的视觉模型
-      if (visionItems.length > 0) {
-        setSelectedViosnModel(visionItems[0].id);
-      }
-
-      setVisionModels(visionItems);
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -260,7 +256,7 @@ export default function FileUploader({
         fileToDelete,
         projectId,
         domainTreeActionType,
-        modelInfo: selectedModelInfo || {},
+        modelConfigId: selectedModelInfo?.id,
         t
       });
       await fetchUploadedFiles();

@@ -28,6 +28,7 @@ import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import { useTranslation } from 'react-i18next';
 import { alpha, useTheme } from '@mui/material/styles';
+import { isModelReady } from '@/lib/util/model';
 
 export default function CreateBlindTestDialog({ open, onClose, projectId, onCreate }) {
   const { t } = useTranslation();
@@ -62,7 +63,7 @@ export default function CreateBlindTestDialog({ open, onClose, projectId, onCrea
         const result = await response.json();
 
         if (result.data) {
-          setModels(result.data);
+          setModels(result.data.filter(isModelReady));
         }
       } catch (err) {
         console.error('加载模型失败:', err);

@@ -60,7 +60,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
             },
             body: JSON.stringify({
               questionId,
-              model,
+              modelConfigId: model?.id,
               language
             })
           });
@@ -173,7 +173,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       // 调用创建任务接口
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'answer-generation',
-        modelInfo: model,
+        modelConfigId: model?.id,
         language: i18n.language
       });
 
@@ -204,7 +204,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       // 调用创建任务接口
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'image-dataset-generation',
-        modelInfo: model,
+        modelConfigId: model?.id,
         language: i18n.language
       });
 
@@ -257,7 +257,7 @@ export function useQuestionGeneration(projectId, model, taskSettings, getQuestio
       // 调用创建任务接口
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'multi-turn-generation',
-        modelInfo: model,
+        modelConfigId: model?.id,
         language: i18n.language,
         config: JSON.stringify(multiTurnConfig)
       });

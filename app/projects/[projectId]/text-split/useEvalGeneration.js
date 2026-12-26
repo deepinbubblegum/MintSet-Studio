@@ -44,7 +44,7 @@ export default function useEvalGeneration(projectId) {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              model: selectedModelInfo,
+              modelConfigId: selectedModelInfo?.id,
               language: currentLanguage
             })
           }

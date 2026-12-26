@@ -13,6 +13,7 @@ import { getFileMD5 } from '@/lib/util/file';
 import { batchSaveTags } from '@/lib/db/tags';
 import { getProjectChunks, getProjectTocByName } from '@/lib/file/text-splitter';
 import { handleDomainTree } from '@/lib/util/domain-tree';
+import { loadModel } from '@/lib/services/model-access';
 import { HttpError, withAuth } from '@/lib/auth/guard';
 import { projectFile } from '@/lib/util/project-file';
 
@@ -55,7 +56,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
 // 删除文件
 export const DELETE = withAuth(
   { scope: 'project', ids: { query: { fileId: 'uploadFiles' } } },
-  async (request, { params }) => {
+  async (request, { params, user }) => {
     try {
       const { projectId } = params;
       const { searchParams } = new URL(request.url);
@@ -64,7 +65,6 @@ export const DELETE = withAuth(
 
       // 从请求体中获取模型信息和语言环境
       const requestData = await request.json();
-      const model = requestData.model;
       const language = requestData.language || 'en';
 
       // 验证项目ID和文件名
@@ -81,6 +81,11 @@ export const DELETE = withAuth(
       if (!project) {
         return NextResponse.json({ error: 'The project does not exist' }, { status: 404 });
       }
+
+      // Before anything is deleted, so that the domain tree can follow
+      const model =
+        domainTreeAction !== 'keep' &&
+        (await loadModel({ projectId, userId: user.id, modelConfigId: requestData.modelConfigId }));
 
       // 删除文件及其相关的文本块、问题和数据集
       const { stats, fileName, fileInfo } = await delUploadFileInfoById(fileId);
@@ -129,7 +134,7 @@ export const DELETE = withAuth(
           projectId,
           action: domainTreeAction,
           allToc: toc,
-          model: { ...model, projectId },
+          model,
           language,
           deleteToc,
           project
@@ -146,6 +151,7 @@ export const DELETE = withAuth(
         cascadeDelete: true
       });
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       console.error('Error deleting file:', String(error));
       return NextResponse.json({ error: error.message || 'Error deleting file' }, { status: 500 });
     }

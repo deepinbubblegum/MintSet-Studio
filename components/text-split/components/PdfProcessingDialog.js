@@ -101,7 +101,7 @@ export default function PdfProcessingDialog({
   const { t } = useTranslation();
 
   //检查配置中是否启用MinerU
-  const isMinerUEnabled = taskSettings && taskSettings.minerUToken ? true : false;
+  const isMinerUEnabled = Boolean(taskSettings?.hasMinerUToken);
 
   const isMinerULocalEnabled = taskSettings && taskSettings.minerULocalUrl ? true : false;
 

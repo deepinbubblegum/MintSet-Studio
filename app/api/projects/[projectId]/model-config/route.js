@@ -1,21 +1,10 @@
 import { NextResponse } from 'next/server';
-import { createInitModelConfig, getOwnModelConfigs, saveModelConfig } from '@/lib/db/model-config';
+import { createInitModelConfig, getOwnModelConfigs } from '@/lib/db/model-config';
 import { DEFAULT_MODEL_SETTINGS, MODEL_PROVIDERS } from '@/constant/model';
 import { getProjectFor } from '@/lib/db/projects';
-import { pickFields } from '@/lib/util/pick-fields';
+import { publicModel, saveModel } from '@/lib/services/model-access';
 import { sortProvidersByPriority } from '@/lib/util/providerLogo';
-import { withAuth } from '@/lib/auth/guard';
-
-function normalizeModelEndpoint(endpoint = '') {
-  let normalizedEndpoint = String(endpoint).trim();
-  if (!normalizedEndpoint) {
-    return '';
-  }
-  if (normalizedEndpoint.includes('/chat/completions')) {
-    normalizedEndpoint = normalizedEndpoint.replace('/chat/completions', '');
-  }
-  return normalizedEndpoint;
-}
+import { HttpError, withAuth } from '@/lib/auth/guard';
 
 // 获取模型配置列表
 export const GET = withAuth({ scope: 'project' }, async (request, { params, user }) => {
@@ -52,7 +41,10 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params, user
     }
     modelConfigList = sortProvidersByPriority(modelConfigList, item => item.providerId);
     let project = await getProjectFor(projectId, user.id);
-    return NextResponse.json({ data: modelConfigList, defaultModelConfigId: project.defaultModelConfigId });
+    return NextResponse.json({
+      data: modelConfigList.map(publicModel),
+      defaultModelConfigId: project.defaultModelConfigId
+    });
   } catch (error) {
     console.error('Error obtaining model configuration:', String(error));
     return NextResponse.json({ error: 'Failed to obtain model configuration' }, { status: 500 });
@@ -77,47 +69,11 @@ export const POST = withAuth(
       if (!body) {
         return NextResponse.json({ error: 'The model configuration cannot be empty ' }, { status: 400 });
       }
-      const fields = pickFields(body, [
-        'id',
-        'providerId',
-        'providerName',
-        'endpoint',
-        'apiKey',
-        'modelId',
-        'modelName',
-        'type',
-        'temperature',
-        'maxTokens',
-        'topP',
-        'topK',
-        'status'
-      ]);
-      const modelConfig = { ...fields, projectId, userId: user.id };
-      modelConfig.endpoint = normalizeModelEndpoint(modelConfig.endpoint);
-      // 如果没有 modelId，使用 modelName 补齐（兼容旧逻辑）
-      if (!modelConfig.modelId && modelConfig.modelName) {
-        modelConfig.modelId = modelConfig.modelName;
-      }
-      // 如果没有 modelName，使用 modelId 补齐
-      if (!modelConfig.modelName && modelConfig.modelId) {
-        modelConfig.modelName = modelConfig.modelId;
-      }
-      if (!modelConfig.topK) {
-        modelConfig.topK = 0;
-      }
-      if (!modelConfig.status) {
-        modelConfig.status = 1;
-      }
-      const parsedMaxTokens = Number(modelConfig.maxTokens ?? DEFAULT_MODEL_SETTINGS.maxTokens);
-      if (!Number.isInteger(parsedMaxTokens) || parsedMaxTokens < 1) {
-        return NextResponse.json({ error: 'maxTokens must be a positive integer' }, { status: 400 });
-      }
-      modelConfig.maxTokens = parsedMaxTokens;
-      const res = await saveModelConfig(modelConfig);
-
-      return NextResponse.json(res);
+      return NextResponse.json(await saveModel({ projectId, userId: user.id, input: body }));
     } catch (error) {
-      console.error('Error updating model configuration:', String(error));
+      if (error instanceof HttpError) throw error;
+      // Not its text, which can show the key
+      console.error('Error updating model configuration:', error.code ?? error.name);
       return NextResponse.json({ error: 'Failed to update model configuration' }, { status: 500 });
     }
   }

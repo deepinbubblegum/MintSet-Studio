@@ -4,7 +4,6 @@ export const DEFAULT_SETTINGS = {
   textSplitMaxLength: 4000,
   questionGenerationLength: 240,
   questionMaskRemovingProbability: 60,
-  huggingfaceToken: '',
   concurrencyLimit: 5,
   visionConcurrencyLimit: 5,
   // 多轮对话数据集默认配置

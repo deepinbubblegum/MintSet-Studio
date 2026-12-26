@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { batchGenerateGaPairs } from '@/lib/services/ga/ga-pairs';
-import { getActiveModel } from '@/lib/services/models';
-import { withAuth } from '@/lib/auth/guard';
+import { loadDefaultModel } from '@/lib/services/model-access';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 import { getUploadFileInfoById } from '@/lib/db/upload-files'; // 导入单个文件查询函数
 
 /**
@@ -60,12 +60,7 @@ export const POST = withAuth(
         );
       }
 
-      if (!(await getActiveModel(projectId, user.id))) {
-        return NextResponse.json(
-          { error: 'No active AI model configured. Please configure a model in settings first.' },
-          { status: 400 }
-        );
-      }
+      await loadDefaultModel({ projectId, userId: user.id });
 
       // 批量生成 GA 对
       const results = await batchGenerateGaPairs(
@@ -93,6 +88,7 @@ export const POST = withAuth(
         message: `Generated GA pairs for ${successCount} files, ${failureCount} failed, ${invalidFileIds.length} files not found`
       });
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       console.error('Error batch generating GA pairs:', String(error));
       return NextResponse.json({ error: String(error) || 'Failed to batch generate GA pairs' }, { status: 500 });
     }

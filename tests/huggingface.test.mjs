@@ -28,14 +28,15 @@ before(async () => {
   await db.users.create({ data: { id: 'a', username: 'a', passwordHash: 'x' } });
   cookie = `easy_dataset_session=${await createSession('a')}`;
   await db.projects.create({ data: { id: 'pa', name: 'pa', description: 'd', ownerId: 'a' } });
-  await db.projectMembers.create({ data: { projectId: 'pa', userId: 'a' } });
+  await db.projectMembers.create({ data: { projectId: 'pa', userId: 'a', huggingfaceToken: 'hf_stored' } });
   const row = { projectId: 'pa', questionId: 'q', chunkName: 'c', chunkContent: '', model: 'm', cot: '' };
   await db.datasets.create({ data: { ...row, question: 'the question', answer: 'the answer', questionLabel: 'l' } });
 
-  globalThis.fetch = async (url, { body } = {}) => {
+  globalThis.fetch = async (url, { body, headers } = {}) => {
     const { origin, pathname } = new URL(url);
     assert.equal(origin, 'https://huggingface.co');
-    requests.push({ pathname, body, folders: fs.readdirSync(temp).length });
+    const token = new Headers(headers).get('authorization');
+    requests.push({ pathname, body, token, folders: fs.readdirSync(temp).length });
     if (fails) return Response.json({ error: 'refused' }, { status: 403 });
     if (pathname.includes('/preupload/')) {
       const files = JSON.parse(body).files.map(({ path }) => ({ path, uploadMode: 'regular' }));
@@ -55,7 +56,13 @@ beforeEach(() => {
 });
 
 async function upload(fields) {
-  const json = { token: 'hf_test', datasetName: 'someone/data', formatType: 'alpaca', confirmedOnly: false, ...fields };
+  const json = {
+    token: 'hf_typed',
+    datasetName: 'someone/data',
+    formatType: 'alpaca',
+    confirmedOnly: false,
+    ...fields
+  };
   const request = new Request('http://localhost/x', {
     method: 'POST',
     headers: { cookie },
@@ -94,4 +101,14 @@ test('the folder is removed when the upload fails', async () => {
   assert.equal((await upload({ fileFormat: 'json' })).status, 500);
   assert.equal(requests[0].folders, 1);
   assert.deepEqual(fs.readdirSync(temp), []);
+});
+
+test('only the stored token of the person who asks is used', async () => {
+  await upload({ fileFormat: 'json' });
+  assert.deepEqual([...new Set(requests.map(({ token }) => token))], ['Bearer hf_stored']);
+
+  requests = [];
+  await db.projectMembers.updateMany({ data: { huggingfaceToken: '' } });
+  assert.equal((await upload({ fileFormat: 'json' })).status, 400);
+  assert.deepEqual([requests, fs.readdirSync(temp)], [[], []]);
 });

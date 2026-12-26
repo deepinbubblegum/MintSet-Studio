@@ -199,7 +199,7 @@ function readsOf(handler, { scopeManager, visitorKeys, text }) {
     now = [...found.values()].reduce((sum, paths) => sum + paths.size, 0);
   }
 
-  // The whole body goes nowhere but into variables, its own fields and pickFields
+  // The whole body goes nowhere but into variables, its own fields, pickFields and saveModel
   for (const node of nodes) {
     if (isCallOf(node, 'pickFields') && pathsOf(node.arguments[0]).length > 0) {
       const names = node.arguments[1]?.elements?.map(item => item?.value);
@@ -220,7 +220,9 @@ function readsOf(handler, { scopeManager, visitorKeys, text }) {
       parent.type === 'AssignmentExpression' ||
       (['Property', 'AssignmentPattern'].includes(parent.type) && parent.parent.type === 'ObjectPattern') ||
       parent.type === 'RestElement' ||
-      isCallOf(parent, 'pickFields');
+      isCallOf(parent, 'pickFields') ||
+      // It picks the fields itself, see model-access.test.mjs
+      isCallOf(parent.parent?.parent, 'saveModel');
     if (!isFine) refuse(node, 'the whole body is passed on');
   }
   return { reads: [...reads], problems: [...problems] };

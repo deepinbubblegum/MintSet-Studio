@@ -6,8 +6,8 @@ import { withAuth } from '@/lib/auth/guard';
 
 // 为指定文本块生成问题
 export const POST = withAuth(
-  { scope: 'project', ids: { params: { chunkId: 'chunks' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { params: { chunkId: 'chunks' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId, chunkId } = params;
 
@@ -15,18 +15,14 @@ export const POST = withAuth(
       if (!projectId || !chunkId) {
         return NextResponse.json({ error: 'Project ID or text block ID cannot be empty' }, { status: 400 });
       } // 获取请求体
-      const { model, language = '中文', number, enableGaExpansion = false } = await request.json();
-
-      if (!model) {
-        return NextResponse.json({ error: 'Model cannot be empty' }, { status: 400 });
-      }
+      const { language = '中文', number, enableGaExpansion = false } = await request.json();
 
       // 后续会根据是否有GA对来选择是否启用GA扩展选择服务函数
       const serviceFunc = questionService.generateQuestionsForChunkWithGA;
 
       // 使用问题生成服务
       const result = await serviceFunc(projectId, chunkId, {
-        model: { ...model, projectId },
+        model,
         language,
         number,
         enableGaExpansion

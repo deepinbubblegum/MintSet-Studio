@@ -18,7 +18,6 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import useCurrentUser from '@/hooks/useCurrentUser';
 import { postAuth } from '@/lib/auth/client';
-import { forgetModels } from '@/lib/store';
 import * as styles from '../Navbar/styles';
 import ChangePasswordDialog from './ChangePasswordDialog';
 
@@ -38,7 +37,6 @@ export default function AccountMenu({ theme, inDrawer = false }) {
     const status = await postAuth('logout');
     // 401: the session had already ended
     if (status !== 200 && status !== 401) return toast.error(t('auth.logOutFailed'));
-    forgetModels();
     window.location.replace('/login');
   };
 

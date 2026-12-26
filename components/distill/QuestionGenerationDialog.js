@@ -53,7 +53,7 @@ export default function QuestionGenerationDialog({ open, onClose, onGenerated, p
         currentTag: tag.label,
         tagId: tag.id,
         count,
-        model,
+        modelConfigId: model?.id,
         language: i18n.language
       });
 

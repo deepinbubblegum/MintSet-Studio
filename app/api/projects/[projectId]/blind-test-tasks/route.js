@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
-import { getOwnModelConfigs } from '@/lib/db/model-config';
+import { loadModel } from '@/lib/services/model-access';
 import { publicParsedTask } from '@/lib/services/task-view';
-import { withAuth } from '@/lib/auth/guard';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 
 /**
  * Get all blind-test tasks for a project
@@ -107,7 +107,7 @@ export const POST = withAuth(
   {
     scope: 'project',
     ids: {
-      body: { 'modelA.id': 'modelConfig', 'modelB.id': 'modelConfig', evalDatasetIds: 'evalDatasets' }
+      body: { evalDatasetIds: 'evalDatasets' }
     }
   },
   async (request, { projectId, user }) => {
@@ -124,8 +124,9 @@ export const POST = withAuth(
         return NextResponse.json({ code: 400, error: 'Please select model B' }, { status: 400 });
       }
 
-      const ownModels = await getOwnModelConfigs(projectId, user.id);
-      const [modelConfigA, modelConfigB] = [modelA, modelB].map(({ id }) => ownModels.find(m => m.id === id));
+      const [modelConfigA, modelConfigB] = await Promise.all(
+        [modelA, modelB].map(({ id }) => loadModel({ projectId, userId: user.id, modelConfigId: id }))
+      );
 
       if (modelConfigA.modelId === modelConfigB.modelId && modelConfigA.providerId === modelConfigB.providerId) {
         return NextResponse.json({ code: 400, error: 'The two models must be different' }, { status: 400 });
@@ -195,6 +196,7 @@ export const POST = withAuth(
         message: 'Blind-test task created'
       });
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       console.error('Failed to create blind-test task:', error);
       return NextResponse.json(
         { code: 500, error: 'Failed to create blind-test task', message: error.message },

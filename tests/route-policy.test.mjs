@@ -5,6 +5,7 @@ import { routes, scan } from './routes.mjs';
 
 const { Prisma } = createRequire(import.meta.url)('@prisma/client');
 
+const MODEL = "looked up by loadModel among the caller's own models, with a message of its own";
 // Ids that name nothing inside a project, each with the reason. Written as "METHOD route source.field".
 const NOT_PROJECT_IDS = {
   'GET llm/model query.providerId': 'a provider, the same list for everyone',
@@ -18,17 +19,18 @@ const NOT_PROJECT_IDS = {
     'checked by the handler with assertInProject, at the start of an export only',
   'GET projects/[projectId]/files query.getAllIds': 'a flag',
   'GET projects/[projectId]/dataset-conversations query.getAllIds': 'a flag',
-  'POST projects/[projectId]/dataset-conversations body.model.modelId': "the provider's name for a model",
-  'POST projects/[projectId]/datasets/batch-evaluate body.model.modelId': "the provider's name for a model",
-  'POST projects/[projectId]/datasets/batch-evaluate body.model.providerId': 'a provider, not a row of the project',
   'GET monitoring/logs query.projectId': 'checked by the handler with getProjectAccess, because it may be "all"',
   'GET monitoring/summary query.projectId': 'checked by the handler with getProjectAccess, because it may be "all"',
   'POST projects/[projectId]/eval-tasks body.models[].modelId': "a name, looked up among the caller's own models",
   'POST projects/[projectId]/eval-tasks body.models[].providerId': "a name, looked up among the caller's own models",
   'POST projects/[projectId]/eval-tasks body.judgeModelId': "a name, looked up among the caller's own models",
   'POST projects/[projectId]/eval-tasks body.judgeProviderId': "a name, looked up among the caller's own models",
-  'POST projects/[projectId]/model-config body.providerId': 'a provider, not a row of the project',
-  'POST projects/[projectId]/model-config body.modelId': "the provider's name for a model"
+  'POST projects/[projectId]/blind-test-tasks body.modelA.id': MODEL,
+  'POST projects/[projectId]/blind-test-tasks body.modelB.id': MODEL,
+  'POST projects/[projectId]/tasks body.note.visionModelConfigId': MODEL,
+  'POST projects/[projectId]/batch-delete-files body.modelConfigId': MODEL,
+  'DELETE projects/[projectId]/files body.modelConfigId': MODEL,
+  'POST llm/fetch-models body.modelConfigId': "looked up by findOwnModel among the caller's own models"
 };
 
 const wrapped = routes.flatMap(({ route, handlers }) =>
@@ -75,6 +77,14 @@ test('every id that a handler reads is checked against the project, or listed wi
     uncheckedIds(route, handler).map(field => `${key} ${field}`)
   );
   assert.deepEqual(unchecked.sort(), Object.keys(NOT_PROJECT_IDS).sort());
+});
+
+test('a model that a request names is only loaded by withAuth, where the handler always needs it', () => {
+  for (const { key, options, reads } of wrapped) {
+    if (options.model) assert.ok(!reads.some(field => /^body\.(model|modelInfo|modelConfigId)$/.test(field)), key);
+    assert.ok(!reads.includes('body.model') && !reads.includes('body.modelInfo'), key);
+    if (key !== 'POST llm/fetch-models') assert.ok(!reads.some(field => /\b(apiKey|endpoint)$/.test(field)), key);
+  }
 });
 
 test('declared ids name real tables that belong to a project', () => {

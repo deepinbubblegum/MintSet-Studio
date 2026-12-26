@@ -56,7 +56,7 @@ export default function DatasetDialog({ open, projectId, image, onClose, onSucce
       await axios.post(`/api/projects/${projectId}/images/datasets`, {
         imageName: image.imageName,
         question: { question: question.trim() },
-        model: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language
       });
 

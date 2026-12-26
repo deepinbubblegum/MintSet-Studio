@@ -135,7 +135,7 @@ export default function QuestionListView({
         body: JSON.stringify({
           questionId,
           ...multiTurnConfig,
-          model: selectedModelInfo,
+          modelConfigId: selectedModelInfo?.id,
           language: i18n.language
         })
       });

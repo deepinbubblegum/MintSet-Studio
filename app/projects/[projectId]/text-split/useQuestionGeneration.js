@@ -48,7 +48,7 @@ export default function useQuestionGeneration(projectId) {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              model: selectedModelInfo,
+              modelConfigId: selectedModelInfo?.id,
               language: currentLanguage,
               enableGaExpansion: true
             })
@@ -77,7 +77,7 @@ export default function useQuestionGeneration(projectId) {
           },
           body: JSON.stringify({
             taskType: 'question-generation',
-            modelInfo: selectedModelInfo,
+            modelConfigId: selectedModelInfo?.id,
             language: i18n.language,
             detail: '批量生成问题任务',
             note: { chunkIds }

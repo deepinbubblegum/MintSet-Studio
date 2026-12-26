@@ -268,7 +268,7 @@ export default function ImagesPage() {
 
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'image-question-generation',
-        modelInfo: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language,
         note: { questionCount }
       });

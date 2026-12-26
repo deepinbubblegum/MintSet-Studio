@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import LLMClient from '@/lib/llm/core/index';
-import { withAuth } from '@/lib/auth/guard';
+import { loadModel } from '@/lib/services/model-access';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 
 /**
  * Stream answer for a specified model
@@ -65,13 +66,7 @@ export const POST = withAuth(
       // Resolve model config based on modelType
       const modelConfigKey = modelType === 'A' ? 'modelA' : 'modelB';
       const modelConfigId = modelInfo[modelConfigKey]?.id;
-      const modelConfig =
-        modelConfigId &&
-        (await db.modelConfig.findUnique({ where: { id: modelConfigId, projectId, userId: user.id } }));
-
-      if (!modelConfig) {
-        return NextResponse.json({ error: 'Model configuration not found' }, { status: 400 });
-      }
+      const modelConfig = await loadModel({ projectId, userId: user.id, modelConfigId });
 
       // Prepare messages
       const messages = [
@@ -83,10 +78,7 @@ export const POST = withAuth(
       ];
 
       // Create LLM client
-      const client = new LLMClient({
-        ...modelConfig,
-        projectId
-      });
+      const client = new LLMClient(modelConfig);
 
       // Call streaming API and return response directly
       const response = await client.chatStreamAPI(messages);
@@ -99,6 +91,7 @@ export const POST = withAuth(
         }
       });
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       console.error(`Model ${modelType} streaming call failed:`, error);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }

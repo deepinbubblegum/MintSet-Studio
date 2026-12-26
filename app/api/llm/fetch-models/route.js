@@ -1,17 +1,27 @@
 import { NextResponse } from 'next/server';
 import axios from 'axios';
-import { withAuth } from '@/lib/auth/guard';
+import { findOwnModel } from '@/lib/services/model-access';
+import { normalizeEndpoint } from '@/lib/util/model';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 
-// Fetch model list from provider
-export const POST = withAuth({ scope: 'user' }, async request => {
+const addressOf = endpoint => normalizeEndpoint(endpoint).replace(/\/+$/, '');
+
+// Fetch model list from provider, with a typed key or the stored one of a saved model
+export const POST = withAuth({ scope: 'user' }, async (request, { user }) => {
   try {
-    const { endpoint, providerId, apiKey } = await request.json();
+    const { endpoint, providerId, apiKey, modelConfigId } = await request.json();
 
     if (!endpoint) {
       return NextResponse.json({ error: 'Missing required parameter: endpoint' }, { status: 400 });
     }
 
-    let url = endpoint.replace(/\/$/, ''); // Remove trailing slash
+    let url = addressOf(endpoint);
+    let key = String(apiKey ?? '').trim();
+    if (!key && modelConfigId) {
+      const saved = await findOwnModel({ userId: user.id, modelConfigId });
+      // A stored key only goes to the address it was saved with
+      if (addressOf(saved.endpoint) === url) key = saved.apiKey;
+    }
 
     // Handle Ollama endpoint
     if (providerId === 'ollama') {
@@ -28,8 +38,8 @@ export const POST = withAuth({ scope: 'user' }, async request => {
     }
 
     const headers = {};
-    if (apiKey) {
-      headers.Authorization = `Bearer ${apiKey}`;
+    if (key) {
+      headers.Authorization = `Bearer ${key}`;
     }
 
     const response = await axios.get(url, { headers });
@@ -58,6 +68,7 @@ export const POST = withAuth({ scope: 'user' }, async request => {
 
     return NextResponse.json(formattedModels);
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     console.error('Failed to fetch model list:', String(error));
 
     // Handle known error shapes

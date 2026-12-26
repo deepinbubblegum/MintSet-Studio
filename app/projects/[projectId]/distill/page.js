@@ -229,7 +229,7 @@ export default function DistillPage() {
       // 创建后台任务
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType: 'data-distillation',
-        modelInfo: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language,
         detail: t('distill.autoDistillTaskDetail', { topic: config.topic }),
         totalCount: config.estimatedQuestions,

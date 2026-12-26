@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import axios from 'axios';
 import { loginTarget, watchSession } from '@/lib/auth/client';
-import { removeStoredKeys } from '@/lib/store';
+import { removeStoredModels } from '@/lib/store';
 
 const origin = 'http://192.168.1.10:1717';
 const at = address => new URL(address, origin);
@@ -45,7 +45,9 @@ function fakeWindow() {
     listeners,
     response,
     location,
-    fetch: async () => response,
+    async fetch() {
+      return this.answer ?? response;
+    },
     addEventListener: (name, listener) => listeners.add(listener),
     removeEventListener: (name, listener) => listeners.delete(listener)
   };
@@ -125,24 +127,43 @@ test('no route answers 401 by itself, which would log people out', () => {
   assert.deepEqual(own, [path.join('auth', 'login', 'route.js')]);
 });
 
-test('API keys that an earlier version left in the browser are removed, and nothing else', () => {
+test('models that an earlier version left in the browser are removed with their keys, and nothing else', () => {
   const stored = new Map([
-    ['modelConfigList', JSON.stringify([{ id: 'a', apiKey: 'KEY-1' }, { id: 'b' }])],
-    ['selectedModelInfo', JSON.stringify({ id: 'a', modelName: 'm', apiKey: 'KEY-1' })],
+    ['modelConfigList', '[{"id":"a","apiKey":"KEY-1"}]'],
+    ['selectedModelInfo', '{"id":"a","apiKey":"KEY-1'],
     ['theme', 'dark']
   ]);
-  const storage = {
-    getItem: name => stored.get(name) ?? null,
-    setItem: (name, value) => stored.set(name, value),
-    removeItem: name => stored.delete(name)
-  };
-  removeStoredKeys(storage);
-  assert.deepEqual(JSON.parse(stored.get('modelConfigList')), [{ id: 'a' }, { id: 'b' }]);
-  assert.deepEqual(JSON.parse(stored.get('selectedModelInfo')), { id: 'a', modelName: 'm' });
-  assert.equal(stored.get('theme'), 'dark');
+  removeStoredModels({ removeItem: name => stored.delete(name) });
+  assert.deepEqual([...stored], [['theme', 'dark']]);
+});
 
-  stored.set('modelConfigList', '[{"apiKey":"KEY-1"');
-  stored.delete('selectedModelInfo');
-  removeStoredKeys(storage);
-  assert.deepEqual([...stored.keys()], ['theme']);
+test('an error that the app explains reaches the screens in the language of the person', async () => {
+  const window = fakeWindow();
+  const client = axios.create();
+  const stop = watchSession(window, client, error => (error === 'known' ? 'explained' : undefined));
+  const viaFetch = async (status, body) => {
+    window.answer = new Response(body, { status });
+    const response = await window.fetch('/api/x');
+    return [response.status, await response.text()];
+  };
+  const told = JSON.stringify({ code: 400, error: 'explained', message: 'explained' });
+  assert.deepEqual(await viaFetch(400, '{"code":400,"error":"known"}'), [400, told]);
+  for (const [status, body] of [
+    [400, '{"error":"other"}'],
+    [400, 'no json'],
+    [400, 'null'],
+    [200, '{"error":"known"}']
+  ])
+    assert.deepEqual(await viaFetch(status, body), [status, body]);
+
+  const refuse = data => ({
+    adapter: async config => {
+      throw new axios.AxiosError('400', 'ERR_BAD_REQUEST', config, {}, { status: 400, data });
+    }
+  });
+  const explained = ({ message, response }) => message === 'explained' && response.data.error === 'explained';
+  await assert.rejects(client.get('/api/x', refuse({ error: 'known' })), explained);
+  await assert.rejects(client.get('/api/x', refuse({ error: 'other' })), { message: '400' });
+  assert.deepEqual(window.visited, []);
+  stop();
 });

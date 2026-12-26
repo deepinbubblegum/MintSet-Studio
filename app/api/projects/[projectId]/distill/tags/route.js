@@ -10,8 +10,8 @@ import { withAuth } from '@/lib/auth/guard';
  * 生成标签接口：根据顶级主题、某级标签构造指定数量的子标签
  */
 export const POST = withAuth(
-  { scope: 'project', ids: { body: { parentTagId: 'tags' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { body: { parentTagId: 'tags' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId } = params;
 
@@ -20,7 +20,7 @@ export const POST = withAuth(
         return NextResponse.json({ error: '项目ID不能为空' }, { status: 400 });
       }
 
-      const { parentTag, parentTagId, tagPath, count = 10, model, language = 'zh' } = await request.json();
+      const { parentTag, parentTagId, tagPath, count = 10, language = 'zh' } = await request.json();
 
       if (!parentTag) {
         const errorMsg = language === 'en' ? 'Topic tag name cannot be empty' : '主题标签名称不能为空';
@@ -38,7 +38,7 @@ export const POST = withAuth(
       const existingTagNames = existingTags.map(tag => tag.label);
 
       // 创建LLM客户端
-      const llmClient = new LLMClient({ ...model, projectId });
+      const llmClient = new LLMClient(model);
 
       // 生成提示词
       const prompt = await distillTagsPrompt(

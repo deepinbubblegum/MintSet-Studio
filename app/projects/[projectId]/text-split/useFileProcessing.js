@@ -49,17 +49,13 @@ export default function useFileProcessing(projectId) {
       try {
         const currentLanguage = i18n.language;
 
-        //获取到视觉策略要使用的模型
-        const availableModels = JSON.parse(localStorage.getItem('modelConfigList'));
-        const vsionModel = availableModels.find(m => m.id === selectedViosnModel);
-
         const response = await axios.post(`/api/projects/${projectId}/tasks`, {
           taskType: 'file-processing',
-          modelInfo: model,
+          modelConfigId: model?.id,
           language: currentLanguage,
           detail: '文件处理任务',
           note: {
-            vsionModel,
+            visionModelConfigId: selectedViosnModel,
             projectId,
             fileList: files,
             strategy: pdfStrategy,

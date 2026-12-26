@@ -22,3 +22,15 @@ test('every language has every text about accounts', () => {
   const used = new Set(files.flatMap(source => [...source.matchAll(/['"]auth\.(\w+)['"]/g)].map(match => match[1])));
   assert.deepEqual([...used].sort(), keys);
 });
+
+test('every language has every text about keys and models', () => {
+  const { settings, models } = read('en');
+  for (const language of languages) {
+    const texts = read(language);
+    for (const key of Object.keys(settings).filter(name => name.startsWith('secret')))
+      assert.ok(texts.settings[key]?.trim(), `${language} ${key}`);
+    assert.ok(texts.settings.secretRemoveConfirm.includes('{{name}}'), language);
+    for (const key of ['notReady', 'keyNeedsSavedEndpoint'])
+      assert.ok(models[key] && texts.models[key]?.trim(), `${language} ${key}`);
+  }
+});

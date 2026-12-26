@@ -100,7 +100,7 @@ export default function TaskIcon({ projectId, theme }) {
     try {
       const response = await axios.post(`/api/projects/${projectId}/tasks`, {
         taskType,
-        modelInfo: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language,
         detail
       });

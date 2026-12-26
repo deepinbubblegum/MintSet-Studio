@@ -6,22 +6,18 @@ import { withAuth } from '@/lib/auth/guard';
  * 评估单个数据集的质量
  */
 export const POST = withAuth(
-  { scope: 'project', ids: { params: { datasetId: 'datasets' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { params: { datasetId: 'datasets' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId, datasetId } = params;
-      const { model, language = 'zh-CN' } = await request.json();
+      const { language = 'zh-CN' } = await request.json();
 
       if (!projectId || !datasetId) {
         return NextResponse.json({ success: false, message: '项目ID和数据集ID不能为空' }, { status: 400 });
       }
 
-      if (!model) {
-        return NextResponse.json({ success: false, message: '模型配置不能为空' }, { status: 400 });
-      }
-
       // 使用评估服务进行数据集评估
-      const result = await evaluateDataset(projectId, datasetId, { ...model, projectId }, language);
+      const result = await evaluateDataset(projectId, datasetId, model, language);
 
       if (!result.success) {
         return NextResponse.json({ success: false, message: result.error }, { status: 500 });

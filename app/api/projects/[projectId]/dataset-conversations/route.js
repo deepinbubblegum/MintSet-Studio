@@ -69,29 +69,19 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
  * 创建多轮对话数据集
  */
 export const POST = withAuth(
-  { scope: 'project', ids: { body: { questionId: 'questions' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { body: { questionId: 'questions' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId } = params;
       const body = await request.json();
 
-      const { questionId, systemPrompt, scenario, rounds, roleA, roleB, model, language = '中文' } = body;
+      const { questionId, systemPrompt, scenario, rounds, roleA, roleB, language = '中文' } = body;
 
       if (!questionId) {
         return NextResponse.json(
           {
             success: false,
             message: '问题ID不能为空'
-          },
-          { status: 400 }
-        );
-      }
-
-      if (!model || !model.modelId) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: '模型配置不能为空'
           },
           { status: 400 }
         );
@@ -104,7 +94,7 @@ export const POST = withAuth(
         rounds: rounds || 3,
         roleA: roleA || '用户',
         roleB: roleB || '助手',
-        model: { ...model, projectId },
+        model,
         language
       };
 

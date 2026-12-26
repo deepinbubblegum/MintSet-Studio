@@ -7,8 +7,8 @@ import { withAuth } from '@/lib/auth/guard';
  * 为指定文本块生成测评题目
  */
 export const POST = withAuth(
-  { scope: 'project', ids: { params: { chunkId: 'chunks' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { params: { chunkId: 'chunks' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId, chunkId } = params;
 
@@ -18,15 +18,11 @@ export const POST = withAuth(
       }
 
       // 获取请求体
-      const { model, language = 'zh-CN' } = await request.json();
-
-      if (!model) {
-        return NextResponse.json({ error: 'Model configuration is required' }, { status: 400 });
-      }
+      const { language = 'zh-CN' } = await request.json();
 
       // 调用服务层生成测评题目
       const result = await generateEvalQuestionsForChunk(projectId, chunkId, {
-        model: { ...model, projectId },
+        model,
         language
       });
 

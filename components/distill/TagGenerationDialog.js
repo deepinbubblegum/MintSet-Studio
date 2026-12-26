@@ -69,7 +69,7 @@ export default function TagGenerationDialog({ open, onClose, onGenerated, projec
         parentTagId: parentTag ? parentTag.id : null,
         tagPath: tagPath || parentTagName,
         count,
-        model,
+        modelConfigId: model?.id,
         language: i18n.language
       });
 

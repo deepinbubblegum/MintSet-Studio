@@ -8,17 +8,13 @@ import { projectFile } from '@/lib/util/project-file';
 
 // 处理文本分割请求
 export const POST = withAuth(
-  { scope: 'project', ids: { body: { 'fileNames[].fileId': 'uploadFiles' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { body: { 'fileNames[].fileId': 'uploadFiles' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId } = params;
 
       // 获取请求体
-      const { fileNames, model, language, domainTreeAction = 'rebuild' } = await request.json();
-
-      if (!model) {
-        return NextResponse.json({ error: 'Please Select Model' }, { status: 400 });
-      }
+      const { fileNames, language, domainTreeAction = 'rebuild' } = await request.json();
 
       if (!Array.isArray(fileNames) || !fileNames.every(file => file?.fileId)) {
         return NextResponse.json({ error: 'Files with an id are required' }, { status: 400 });
@@ -48,7 +44,7 @@ export const POST = withAuth(
         projectId,
         action: domainTreeAction,
         newToc: result.toc,
-        model: { ...model, projectId },
+        model,
         language,
         fileNames,
         project

@@ -27,6 +27,7 @@ import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 
 // 样式
 import * as styles from './contextBarStyles';
+import { readyDefault } from '@/lib/util/model';
 
 export default function ContextBar({ projects = [], currentProjectId, onMouseLeave }) {
   const { t } = useTranslation();
@@ -64,13 +65,7 @@ export default function ContextBar({ projects = [], currentProjectId, onMouseLea
       // Fetch model config for new project
       const response = await axios.get(`/api/projects/${newProjectId}/model-config`);
       setConfigList(response.data.data);
-
-      if (response.data.defaultModelConfigId) {
-        const defaultModel = response.data.data.find(item => item.id === response.data.defaultModelConfigId);
-        setSelectedModelInfo(defaultModel || null);
-      } else {
-        setSelectedModelInfo(null);
-      }
+      setSelectedModelInfo(readyDefault(response.data));
 
       // Navigate to the new project's text-split page
       router.push(`/projects/${newProjectId}/text-split`);

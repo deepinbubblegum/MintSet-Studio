@@ -51,7 +51,7 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete, onGone) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model,
+          modelConfigId: model?.id,
           language: i18n.language
         })
       });
@@ -104,7 +104,7 @@ const useDatasetEvaluation = (projectId, onEvaluationComplete, onGone) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model,
+          modelConfigId: model?.id,
           language: i18n.language
         })
       });

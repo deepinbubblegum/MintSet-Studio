@@ -362,7 +362,7 @@ export default function useDatasetDetails(projectId, datasetId) {
           },
           body: JSON.stringify({
             datasetId,
-            model,
+            modelConfigId: model?.id,
             advice,
             language
           })

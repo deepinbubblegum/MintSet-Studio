@@ -5,18 +5,14 @@ import { withAuth } from '@/lib/auth/guard';
 
 // 生成图像数据集
 export const POST = withAuth(
-  { scope: 'project', ids: { body: { 'question.id': 'questions' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { body: { 'question.id': 'questions' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId } = params;
-      const { imageName, question, model, language = 'zh', previewOnly = false } = await request.json();
+      const { imageName, question, language = 'zh', previewOnly = false } = await request.json();
 
       if (!imageName || !question) {
         return NextResponse.json({ error: '缺少必要参数' }, { status: 400 });
-      }
-
-      if (!model) {
-        return NextResponse.json({ error: '请选择一个视觉模型' }, { status: 400 });
       }
 
       // 获取图片信息
@@ -27,7 +23,7 @@ export const POST = withAuth(
 
       // 调用图片数据集生成服务
       const result = await imageService.generateDatasetForImage(projectId, image.id, question, {
-        model: { ...model, projectId },
+        model,
         language,
         previewOnly
       });

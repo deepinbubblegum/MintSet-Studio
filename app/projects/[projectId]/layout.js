@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import { useSetAtom } from 'jotai';
 import { modelConfigListAtom, selectedModelInfoAtom } from '@/lib/store';
+import { readyDefault } from '@/lib/util/model';
 
 export default function ProjectLayout({ children, params }) {
   const router = useRouter();
@@ -49,12 +50,7 @@ export default function ProjectLayout({ children, params }) {
         const modelConfigData = await modelConfigResponse.json();
         const modelList = Array.isArray(modelConfigData?.data) ? modelConfigData.data : [];
         setModelConfigList(modelList);
-        if (modelConfigData?.defaultModelConfigId) {
-          const defaultModel = modelList.find(item => item.id === modelConfigData.defaultModelConfigId);
-          setSelectedModelInfo(defaultModel || null);
-        } else {
-          setSelectedModelInfo(null);
-        }
+        setSelectedModelInfo(readyDefault({ ...modelConfigData, data: modelList }));
       } else {
         setModelConfigList([]);
         setSelectedModelInfo(null);

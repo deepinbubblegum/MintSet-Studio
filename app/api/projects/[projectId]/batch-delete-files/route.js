@@ -6,7 +6,8 @@ import { batchSaveTags } from '@/lib/db/tags';
 import { handleDomainTree } from '@/lib/util/domain-tree';
 import path from 'path';
 import { promises as fs } from 'fs';
-import { withAuth } from '@/lib/auth/guard';
+import { loadModel } from '@/lib/services/model-access';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 import { projectFile } from '@/lib/util/project-file';
 
 /**
@@ -15,7 +16,7 @@ import { projectFile } from '@/lib/util/project-file';
  */
 export const POST = withAuth(
   { scope: 'project', ids: { body: { fileIds: 'uploadFiles' } } },
-  async (request, { params }) => {
+  async (request, { params, user }) => {
     try {
       const { projectId } = params;
       const body = await request.json();
@@ -24,7 +25,7 @@ export const POST = withAuth(
         return NextResponse.json({ error: 'Project ID is required' }, { status: 400 });
       }
 
-      const { fileIds, domainTreeAction = 'keep', model, language = '中文' } = body;
+      const { fileIds, domainTreeAction = 'keep', modelConfigId, language = '中文' } = body;
 
       if (!fileIds || !Array.isArray(fileIds) || fileIds.length === 0) {
         return NextResponse.json({ error: 'File IDs array is required' }, { status: 400 });
@@ -40,6 +41,9 @@ export const POST = withAuth(
       if (!project) {
         return NextResponse.json({ error: 'The project does not exist' }, { status: 404 });
       }
+
+      // Before anything is deleted, so that the domain tree can follow
+      const model = domainTreeAction !== 'keep' && (await loadModel({ projectId, userId: user.id, modelConfigId }));
 
       // 验证文件并删除
       const results = [];
@@ -167,7 +171,7 @@ export const POST = withAuth(
           projectId,
           action: domainTreeAction,
           allToc: toc,
-          model: { ...model, projectId },
+          model,
           language,
           deleteToc: deletedTocs.length > 0 ? deletedTocs : undefined,
           project
@@ -190,6 +194,7 @@ export const POST = withAuth(
         message: `Successfully deleted ${deletedCount} files, ${failedCount} failed`
       });
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       console.error('Error batch deleting files:', String(error));
       return NextResponse.json({ error: String(error) || 'Failed to batch delete files' }, { status: 500 });
     }

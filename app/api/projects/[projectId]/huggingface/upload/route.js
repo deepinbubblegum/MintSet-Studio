@@ -6,15 +6,15 @@ import { formatDataBatch } from '@/lib/util/datasetFormat';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { getUserTokens } from '@/lib/services/model-access';
 import { withAuth } from '@/lib/auth/guard';
 import { uploadFiles, createRepo, checkRepoAccess } from '@huggingface/hub';
 
 // 上传数据集到 HuggingFace
-export const POST = withAuth({ scope: 'project' }, async (request, { projectId }) => {
+export const POST = withAuth({ scope: 'project' }, async (request, { projectId, user }) => {
   let tempDir;
   try {
     const {
-      token,
       datasetName,
       isPrivate,
       formatType,
@@ -29,6 +29,14 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId }
     // It becomes part of the path of a file that is uploaded
     if (!['json', 'jsonl', 'csv'].includes(fileFormat)) {
       return NextResponse.json({ error: 'Unknown file format' }, { status: 400 });
+    }
+
+    const { huggingfaceToken: token } = await getUserTokens({ projectId, userId: user.id });
+    if (!token) {
+      return NextResponse.json(
+        { error: 'Please enter your Hugging Face token in the task settings first' },
+        { status: 400 }
+      );
     }
 
     // 获取项目信息

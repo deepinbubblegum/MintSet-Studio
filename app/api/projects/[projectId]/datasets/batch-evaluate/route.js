@@ -7,46 +7,29 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/index';
 import { processTask } from '@/lib/services/tasks/index';
 import { withAuth } from '@/lib/auth/guard';
-import { pickFields } from '@/lib/util/pick-fields';
+import { taskModel } from '@/lib/services/model-access';
 
 /**
  * 创建批量数据集评估任务
  */
-export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
+export const POST = withAuth({ scope: 'project', model: true }, async (request, { params, user, model }) => {
   try {
     const { projectId } = params;
-    const { model, language = 'zh-CN' } = await request.json();
+    const { language = 'zh-CN' } = await request.json();
 
     if (!projectId) {
       return NextResponse.json({ success: false, message: '项目ID不能为空' }, { status: 400 });
     }
 
-    if (!model || !model.modelId) {
-      return NextResponse.json({ success: false, message: '模型配置不能为空' }, { status: 400 });
-    }
-
-    const modelInfo = pickFields(model, [
-      'providerId',
-      'providerName',
-      'endpoint',
-      'apiKey',
-      'modelId',
-      'modelName',
-      'type',
-      'temperature',
-      'maxTokens',
-      'topP',
-      'topK'
-    ]);
-
     // 创建批量评估任务
     const newTask = await db.task.create({
       data: {
         projectId,
+        userId: user.id,
         taskType: 'dataset-evaluation',
         status: 0, // 初始状态: 处理中
-        modelInfo: JSON.stringify({ ...modelInfo, projectId }),
-        language: language || 'zh-CN',
+        modelInfo: JSON.stringify(taskModel(model)),
+        language: String(language || 'zh-CN'),
         detail: '',
         totalCount: 0,
         note: '准备开始批量评估数据集质量...',
@@ -65,7 +48,8 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       data: { taskId: newTask.id }
     });
   } catch (error) {
-    console.error('创建批量评估任务失败:', error);
-    return NextResponse.json({ success: false, message: `创建任务失败: ${error.message}` }, { status: 500 });
+    // Not its text, which can show the key
+    console.error('创建批量评估任务失败:', error.code ?? error.name);
+    return NextResponse.json({ success: false, message: '创建任务失败' }, { status: 500 });
   }
 });

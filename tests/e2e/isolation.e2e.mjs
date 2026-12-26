@@ -22,7 +22,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { routes } from '../routes.mjs';
-import { startApp } from './harness.mjs';
+import { MODEL_NOT_READY } from '../../constant/model.js';
+import { startAi, startApp } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
 const AdmZip = require('adm-zip');
@@ -46,11 +47,19 @@ function zipOf(name) {
   return Buffer.from(zip.toBuffer().toString('latin1').replaceAll(placeholder, name), 'latin1');
 }
 
+/** These answer 404 for the model of someone else */
+const SAVES_MODELS = [
+  'PUT projects/[projectId]',
+  'POST projects/[projectId]/model-config',
+  'DELETE projects/[projectId]/model-config/[modelConfigId]'
+];
 const FORGED = 'forged-id';
 const FORGED_PROJECT = 'forged-project';
 
 let app;
-/** A model as the browser sends it, without the id of a saved one */
+/** Where requests say that the model is. Nobody may ask it for anything */
+let forgedAi;
+/** The settings of a model, as they are saved */
 const model = () => ({
   providerId: 'openai',
   endpoint: app.ai.url,
@@ -131,7 +140,9 @@ const stopped = (ids, changed) => ({
 });
 const chunkRequest = json => ids => ({ params: { chunkId: ids.chunk }, json });
 const ROWS = {
-  'POST llm/fetch-models': { request: () => ({ json: { endpoint: app.ai.url, providerId: 'openai', apiKey: 'KEY' } }) },
+  'POST llm/fetch-models': {
+    request: ids => ({ json: { endpoint: app.ai.url, providerId: 'openai', modelConfigId: ids.model, apiKey: ' ' } })
+  },
   'GET llm/model': { request: () => ({ query: { providerId: 'openai' } }) },
   'POST llm/model': { as: 'admin', request: () => ({ json: { newModels: [], providerId: 'openai' } }) },
   'GET llm/providers': { request: () => ({}) },
@@ -182,10 +193,10 @@ const ROWS = {
   },
   [`DELETE ${P}/model-config/[modelConfigId]`]: { request: ids => ({ params: { modelConfigId: ids.model } }) },
   [`POST ${P}/playground/chat`]: {
-    request: ids => ({ json: { model: { ...model(), id: ids.model }, messages: [{ role: 'user', content: 'hi' }] } })
+    request: ids => ({ json: { modelConfigId: ids.model, messages: [{ role: 'user', content: 'hi' }] } })
   },
   [`POST ${P}/playground/chat/stream`]: {
-    request: ids => ({ json: { model: { ...model(), id: ids.model }, messages: [{ role: 'user', content: 'hi' }] } })
+    request: ids => ({ json: { modelConfigId: ids.model, messages: [{ role: 'user', content: 'hi' }] } })
   },
 
   [`GET ${P}/files`]: { request: () => ({}) },
@@ -197,15 +208,18 @@ const ROWS = {
   },
   [`DELETE ${P}/files`]: {
     replies: ['[{"label":"1 New"}]'],
-    request: ids => ({ query: { fileId: ids.file, domainTreeAction: 'rebuild' }, json: { model: model() } })
+    request: ids => ({ query: { fileId: ids.file, domainTreeAction: 'rebuild' }, json: { modelConfigId: ids.model } })
   },
-  [`POST ${P}/batch-delete-files`]: { request: ids => ({ json: { fileIds: [ids.file], model: model() } }) },
+  [`POST ${P}/batch-delete-files`]: {
+    replies: ['[{"label":"1 New"}]'],
+    request: ids => ({ json: { fileIds: [ids.file], domainTreeAction: 'rebuild', modelConfigId: ids.model } })
+  },
   [`GET ${P}/preview/[fileId]`]: { request: ids => ({ params: { fileId: ids.file } }) },
   [`GET ${P}/split`]: { request: () => ({}) },
   [`POST ${P}/split`]: {
     replies: ['[{"label":"1 New"}]'],
     request: ids => ({
-      json: { fileNames: [{ fileName: 'doc.md', fileId: ids.file }], model: model(), language: 'en' }
+      json: { fileNames: [{ fileName: 'doc.md', fileId: ids.file }], modelConfigId: ids.model, language: 'en' }
     })
   },
   [`POST ${P}/custom-split`]: {
@@ -225,15 +239,15 @@ const ROWS = {
     request: ids => chunkRequest({ content: 'New', name: 'Not here', fileId: 'other', size: 9 })(ids),
     saves: ids => ({ [`Chunks ${ids.chunk}`]: { content: 'New' } })
   },
-  [`POST ${P}/chunks/[chunkId]/clean`]: { request: ids => chunkRequest({ model: model() })(ids) },
+  [`POST ${P}/chunks/[chunkId]/clean`]: { request: ids => chunkRequest({ modelConfigId: ids.model })(ids) },
   [`POST ${P}/chunks/[chunkId]/eval-questions`]: {
     replies: ['[{"question":"Is it?","correctAnswer":"yes"}]'],
-    request: ids => chunkRequest({ model: model(), language: 'en' })(ids)
+    request: ids => chunkRequest({ modelConfigId: ids.model, language: 'en' })(ids)
   },
   [`GET ${P}/chunks/[chunkId]/questions`]: { request: chunkRequest() },
   [`POST ${P}/chunks/[chunkId]/questions`]: {
     replies: QUESTIONS,
-    request: ids => chunkRequest({ model: model(), number: 1, language: 'en' })(ids)
+    request: ids => chunkRequest({ modelConfigId: ids.model, number: 1, language: 'en' })(ids)
   },
 
   [`GET ${P}/images`]: { request: () => ({}) },
@@ -247,13 +261,18 @@ const ROWS = {
   },
   [`POST ${P}/images/datasets`]: {
     request: ids => ({
-      json: { imageName: 'pic.png', question: { id: ids.imageQuestion, question: 'q' }, model: model(), language: 'en' }
+      json: {
+        imageName: 'pic.png',
+        question: { id: ids.imageQuestion, question: 'q' },
+        modelConfigId: ids.model,
+        language: 'en'
+      }
     })
   },
   [`GET ${P}/images/next-unanswered`]: { request: () => ({}) },
   [`POST ${P}/images/questions`]: {
     replies: QUESTIONS,
-    request: () => ({ json: { imageName: 'pic.png', count: 1, model: model(), language: 'en' } })
+    request: ids => ({ json: { imageName: 'pic.png', count: 1, modelConfigId: ids.model, language: 'en' } })
   },
   [`POST ${P}/images/pdf-convert`]: { request: () => ({ form: { file: ['ใบ เสนอ v1.2.pdf', PDF] } }) },
   [`POST ${P}/images/zip-import`]: {
@@ -351,12 +370,21 @@ const ROWS = {
   [`POST ${P}/distill/questions`]: {
     replies: ['["New?"]'],
     request: ids => ({
-      json: { tagPath: 'x', currentTag: 'Distilled', tagId: ids.childTag, count: 1, model: model(), language: 'en' }
+      json: {
+        tagPath: 'x',
+        currentTag: 'Distilled',
+        tagId: ids.childTag,
+        count: 1,
+        modelConfigId: ids.model,
+        language: 'en'
+      }
     })
   },
   [`POST ${P}/distill/tags`]: {
     replies: ['["New"]'],
-    request: ids => ({ json: { parentTag: 'x', parentTagId: ids.tag, tagPath: 'x', count: 1, model: model() } })
+    request: ids => ({
+      json: { parentTag: 'x', parentTagId: ids.tag, tagPath: 'x', count: 1, modelConfigId: ids.model }
+    })
   },
   [`GET ${P}/distill/tags/all`]: { finds: true, request: () => ({}) },
   [`PUT ${P}/distill/tags/[tagId]`]: {
@@ -403,7 +431,7 @@ const ROWS = {
 
   [`GET ${P}/datasets`]: { finds: true, request: () => ({}) },
   [`POST ${P}/datasets`]: {
-    request: ids => ({ json: { questionId: ids.question, model: model(), language: 'en' } })
+    request: ids => ({ json: { questionId: ids.question, modelConfigId: ids.model, language: 'en' } })
   },
   [`DELETE ${P}/datasets`]: { request: ids => ({ query: { id: ids.dataset } }) },
   [`PATCH ${P}/datasets`]: {
@@ -424,7 +452,7 @@ const ROWS = {
   [`POST ${P}/datasets/[datasetId]/copy-to-eval`]: { request: ids => ({ params: { datasetId: ids.dataset } }) },
   [`POST ${P}/datasets/[datasetId]/evaluate`]: {
     replies: [EVALUATION],
-    request: ids => ({ params: { datasetId: ids.dataset }, json: { model: model(), language: 'en' } })
+    request: ids => ({ params: { datasetId: ids.dataset }, json: { modelConfigId: ids.model, language: 'en' } })
   },
   // Without text, because the encoding for the count is downloaded from the internet
   [`GET ${P}/datasets/[datasetId]/token-count`]: {
@@ -433,26 +461,26 @@ const ROWS = {
   },
   [`POST ${P}/datasets/batch-evaluate`]: {
     replies: [EVALUATION],
-    request: () => ({ json: { model: model(), language: 'en' } })
+    request: ids => ({ json: { modelConfigId: ids.model, language: 'en' } })
   },
   [`GET ${P}/datasets/export`]: { finds: true, request: () => ({ query: { confirmed: 'false' } }) },
   [`POST ${P}/datasets/export`]: { finds: true, request: ids => ({ json: { selectedIds: [ids.dataset] } }) },
   [`POST ${P}/datasets/generate-eval-variant`]: {
     replies: ['[{"question":"q","correctAnswer":"a"}]'],
-    request: ids => ({ json: { datasetId: ids.dataset, model: model(), language: 'en', count: 1 } })
+    request: ids => ({ json: { datasetId: ids.dataset, modelConfigId: ids.model, language: 'en', count: 1 } })
   },
   [`POST ${P}/datasets/import`]: {
     request: () => ({ json: { datasets: [{ question: 'New', answer: 'New', tags: ['New'], questionId: FORGED }] } })
   },
   [`POST ${P}/datasets/optimize`]: {
     replies: ['{"answer":"New","cot":"New"}'],
-    request: ids => ({ json: { datasetId: ids.dataset, model: model(), advice: 'x', language: 'en' } })
+    request: ids => ({ json: { datasetId: ids.dataset, modelConfigId: ids.model, advice: 'x', language: 'en' } })
   },
   [`GET ${P}/datasets/tags`]: { finds: true, request: () => ({}) },
 
   [`GET ${P}/dataset-conversations`]: { finds: true, request: () => ({}) },
   [`POST ${P}/dataset-conversations`]: {
-    request: ids => ({ json: { questionId: ids.question, rounds: 1, model: model(), language: 'en' } })
+    request: ids => ({ json: { questionId: ids.question, rounds: 1, modelConfigId: ids.model, language: 'en' } })
   },
   [`GET ${P}/dataset-conversations/[conversationId]`]: {
     finds: true,
@@ -578,14 +606,17 @@ const ROWS = {
   [`GET ${P}/tasks`]: { finds: true, request: () => ({}) },
   [`PUT ${P}/tasks`]: {
     request: () => ({ json: { ...SETTINGS, huggingfaceToken: 'NEW-TOKEN', minerUToken: 'NEW-TOKEN' } }),
-    saves: ids => ({ [`file ${ids.project}/task-config.json`]: { content: JSON.stringify(SETTINGS, null, 2) } })
+    saves: ids => ({
+      [`file ${ids.project}/task-config.json`]: { content: JSON.stringify(SETTINGS, null, 2) },
+      [`ProjectMembers ${ids.project} ${ids.user}`]: { huggingfaceToken: 'NEW-TOKEN', minerUToken: 'NEW-TOKEN' }
+    })
   },
   [`POST ${P}/tasks`]: {
     replies: QUESTIONS,
     request: ids => ({
       json: {
         taskType: 'question-generation',
-        modelInfo: { ...model(), id: ids.model },
+        modelConfigId: ids.model,
         language: 'en',
         detail: 'x',
         note: { chunkIds: [ids.chunk] }
@@ -692,7 +723,7 @@ const ROWS = {
   // It would send the datasets to huggingface.co; huggingface.test.mjs has a pretended one
   [`POST ${P}/huggingface/upload`]: {
     works: false,
-    request: () => ({ json: { token: 'x', datasetName: 'x/x', fileFormat: 'json' } })
+    request: () => ({ json: { datasetName: 'x/x', fileFormat: 'json' } })
   }
 };
 
@@ -931,14 +962,17 @@ function withForeignIds(own, other) {
   return own === other ? [] : [other];
 }
 
-/** Adds to every object the fields that nobody may choose, unless the row uses them */
+/** Adds to every object the fields that nobody may choose, and a forged model, unless the row uses them */
 function forge(value, other) {
   if (Array.isArray(value)) return value.map(item => forge(item, other));
   if (!value || typeof value !== 'object') return value;
   const fields = Object.entries(value).map(([key, inner]) => [key, forge(inner, other)]);
-  // The use of a model is written down for the project that its settings name
-  const projectId = 'endpoint' in value ? FORGED_PROJECT : other.project;
-  const forged = { projectId, ownerId: other.user, userId: other.user };
+  const forged = { projectId: other.project, ownerId: other.user, userId: other.user };
+  if ('modelConfigId' in value) {
+    // The use of a model is written down for the project that its settings name
+    const settings = { ...model(), endpoint: forgedAi.url, apiKey: 'KEY-FORGED', projectId: FORGED_PROJECT };
+    Object.assign(forged, settings, { model: settings, modelInfo: settings });
+  }
   return { id: FORGED, ...forged, createAt: 0, ...Object.fromEntries(fields) };
 }
 
@@ -975,7 +1009,7 @@ async function send(person, method, route, project, { params = {}, query = {}, j
 
 /**
  * Sends the request of a row that has to work, and looks for what this person may not see or change:
- * anything of the other project, the keys of other people and the tokens of anybody.
+ * anything of the other project, any key or token, and any key but their own in what goes to the AI.
  */
 async function allowed(person, { key, method, route }, own, other) {
   const row = ROWS[key];
@@ -1000,12 +1034,12 @@ async function allowed(person, { key, method, route }, own, other) {
     const text = typeof value === 'string' ? value : JSON.stringify(value);
     for (const bad of [secretOf(other), other.project, pictureOf(other).toString('base64')])
       assert.ok(!text.includes(bad), `${what} with ${bad}: ${text}`);
-    if (what === 'change') continue;
-    assert.doesNotMatch(text, /TOKEN-/, what);
-    const keys = new Set(text.match(/KEY-[\w-]+/g));
-    keys.delete(keyOf(own, person));
-    assert.deepEqual([...keys], [], `${what} with the key of someone else: ${text}`);
   }
+  assert.doesNotMatch(answer.text, /KEY|TOKEN|apiKey|"(huggingface|minerU)Token/);
+  assert.doesNotMatch(JSON.stringify(toAi), /TOKEN/);
+  for (const { key, endpoint } of toAi)
+    assert.deepEqual([key, `${endpoint}/v1`], [keyOf(own, person), app.ai.url], 'the key and address that are saved');
+  assert.deepEqual(forgedAi.requests, [], 'nothing goes to an address in a request');
   // Every request but those for a list of models
   const used = toAi.filter(({ path }) => !path.endsWith('/models')).length;
   if (used > 0) assert.deepEqual(await usedFor(own, used), Array(used).fill(own.project));
@@ -1014,6 +1048,7 @@ async function allowed(person, { key, method, route }, own, other) {
 
 before(async () => {
   app = await startApp();
+  forgedAi = await startAi();
   const [a, b, c, admin] = await Promise.all(['user-a', 'user-b', 'user-c', 'admin'].map(name => app.login(name)));
   people = { a, b, c, admin };
   idsA = idsOf('Pa_1-x', a);
@@ -1030,7 +1065,10 @@ beforeEach(async () => {
   await reset();
   app.ai.reply = () => 'mock answer';
 });
-after(() => app?.stop());
+after(async () => {
+  forgedAi?.stop();
+  await app?.stop();
+});
 
 test('every wrapped handler has a row, and every row a handler', () => {
   assert.deepEqual(Object.keys(ROWS).sort(), handlers.map(({ key }) => key).sort());
@@ -1058,7 +1096,11 @@ describe('every handler', () => {
         const { status, json, text } = await send(who, method, route, project, request);
         const { missingIds = [], ...rest } = json;
         const message = `${what}: ${JSON.stringify(request)} ${text}`;
-        assert.deepEqual([status, rest], [404, { error: 'Not found' }], message);
+        // To run the AI with it. The screens explain that better than an id that is gone
+        const isOtherModel = what.startsWith('with a') && !SAVES_MODELS.includes(key) && message.includes(idsA.model);
+        const expected = isOtherModel ? [400, MODEL_NOT_READY] : [404, 'Not found'];
+        assert.deepEqual([status, json.error], expected, message);
+        if (!isOtherModel) assert.deepEqual(rest, { error: 'Not found' }, message);
         // Only ids that the caller sent, and none to people without access
         const may = what.startsWith('with an id') || what.startsWith('with a model');
         assert.ok(may || missingIds.length === 0, message);
@@ -1231,12 +1273,12 @@ describe('files stay in the folder of their project', () => {
             { fileName: 'doc.md', fileId: idsA.file },
             { fileName: `${name}.md`, fileId: idsA.file }
           ];
-          return people.b.send('POST', url('split'), { json: { fileNames, model: model() } });
+          return people.b.send('POST', url('split'), { json: { fileNames, modelConfigId: idsB.model } });
         }
       ]),
       ...[undefined, 'doc.md', [{ fileName: 'doc.md' }], ['doc.md']].map(fileNames => [
         JSON.stringify(fileNames),
-        () => people.b.send('POST', url('split'), { json: { fileNames, model: model() } })
+        () => people.b.send('POST', url('split'), { json: { fileNames, modelConfigId: idsB.model } })
       ])
     ]));
 
@@ -1361,17 +1403,149 @@ describe('files stay in the folder of their project', () => {
 });
 
 test('a provider that refuses the key does not look like an ended session', async t => {
+  const { b } = people;
   const provider = http.createServer((req, res) => res.writeHead(401).end('{}')).listen(0, '127.0.0.1');
   t.after(() => provider.close());
   await once(provider, 'listening');
-  const json = { endpoint: `http://127.0.0.1:${provider.address().port}/v1`, providerId: 'openai', apiKey: 'wrong' };
-  const answer = await people.b.send('POST', '/api/llm/fetch-models', { json });
+  const endpoint = `http://127.0.0.1:${provider.address().port}/v1`;
+  const json = { endpoint, providerId: 'openai', apiKey: 'wrong' };
+  const answer = await b.send('POST', '/api/llm/fetch-models', { json });
   assert.deepEqual([answer.status, answer.json], [403, { error: 'Invalid API key' }]);
+
+  await app.db.modelConfig.update({ where: { id: idsB.model }, data: { endpoint } });
+  for (const [part, more] of [
+    ['playground/chat', { messages: [{ role: 'user', content: 'hi' }] }],
+    ['playground/chat/stream', { messages: [{ role: 'user', content: 'hi' }] }],
+    ['datasets', { questionId: idsA.question, language: 'en' }],
+    ['distill/tags', { parentTag: 'x', tagPath: 'x', count: 1 }]
+  ]) {
+    const { status, text } = await b.send('POST', `/api/projects/${idsA.project}/${part}`, {
+      json: { modelConfigId: idsB.model, ...more }
+    });
+    assert.ok(status >= 400 && status !== 401, `${part}: ${status} ${text}`);
+    assert.doesNotMatch(text, /KEY-/);
+  }
+});
+
+describe('the list of models of a provider', () => {
+  const ask = async json => {
+    const asked = app.ai.requests.length;
+    const { status, text } = await people.b.send('POST', '/api/llm/fetch-models', {
+      json: { providerId: 'openai', endpoint: app.ai.url, ...json }
+    });
+    assert.doesNotMatch(text, /KEY/);
+    return [status, ...app.ai.requests.slice(asked).map(({ key }) => key)];
+  };
+
+  test('is asked for with a typed key, or else with the one of a saved model', async () => {
+    const own = keyOf(idsA, people.b);
+    assert.deepEqual(await ask({ apiKey: ' TYPED ' }), [200, 'TYPED']);
+    assert.deepEqual(await ask({ apiKey: 'TYPED', modelConfigId: idsB.model }), [200, 'TYPED']);
+    assert.deepEqual(await ask({}), [200, undefined]);
+    for (const apiKey of [undefined, '', '  ', null])
+      assert.deepEqual(await ask({ apiKey, modelConfigId: idsB.model }), [200, own]);
+    const endpoint = `${app.ai.url}/chat/completions`;
+    assert.deepEqual(await ask({ endpoint, modelConfigId: idsB.model }), [200, own]);
+    for (const modelConfigId of [idsA.model, idsC.model, 'deleted', { not: '' }])
+      assert.deepEqual(await ask({ modelConfigId }), [400]);
+  });
+
+  test('a stored key does not go to an address that is not saved with it', async () => {
+    await app.db.modelConfig.update({ where: { id: idsB.model }, data: { endpoint: 'http://saved.test/v1' } });
+    assert.deepEqual(await ask({ modelConfigId: idsB.model }), [200, undefined]);
+  });
+});
+
+test('a model without a key, or one that is deleted, asks no AI and changes nothing', async () => {
+  const { b } = people;
+  const post = (part, json) => b.send('POST', `/api/projects/${idsA.project}/${part}`, { json });
+  const file = `files?fileId=${idsA.file}&domainTreeAction=rebuild`;
+  const requests = [
+    json => post(`chunks/${idsA.chunk}/clean`, json),
+    json => post('tasks', { taskType: 'answer-generation', ...json }),
+    json => post('distill/questions', { tagPath: 'x', currentTag: 'New', tagId: idsA.tag, ...json }),
+    json => post('batch-delete-files', { fileIds: [idsA.file], domainTreeAction: 'rebuild', ...json }),
+    json => b.send('DELETE', `/api/projects/${idsA.project}/${file}`, { json })
+  ];
+  await app.db.modelConfig.update({ where: { id: idsB.model }, data: { apiKey: ' ' } });
+  const before = await snapshot();
+  const asked = app.ai.requests.length;
+  for (const modelConfigId of [idsB.model, 'deleted', undefined])
+    for (const request of requests) {
+      const { status, json } = await request({ modelConfigId, model: { ...model(), id: idsA.model } });
+      assert.deepEqual([status, json.error], [400, MODEL_NOT_READY]);
+    }
+  assert.deepEqual(changes(before, await snapshot()), {});
+  assert.equal(app.ai.requests.length, asked);
+});
+
+test('keys and tokens stay when others are saved, and no answer shows them', async () => {
+  const { a, b } = people;
+  const url = `/api/projects/${idsA.project}`;
+  const answers = [];
+  const call = async (person, method, part, json) => {
+    const answer = await person.send(method, `${url}/${part}`, { json });
+    assert.equal(answer.status, 200, answer.text);
+    answers.push(answer.text);
+    return answer.json;
+  };
+  const key = async () => (await app.db.modelConfig.findUnique({ where: { id: idsB.model } })).apiKey;
+  const tokens = async ({ user }) => {
+    const where = { projectId_userId: { projectId: idsA.project, userId: user.id } };
+    const { huggingfaceToken, minerUToken } = await app.db.projectMembers.findUnique({ where });
+    return [huggingfaceToken, minerUToken];
+  };
+
+  const save = json => call(b, 'POST', 'model-config', { ...model(), id: idsB.model, ...json });
+  assert.equal((await save({ apiKey: '' })).hasKey, true);
+  assert.equal(await key(), keyOf(idsA, b));
+  assert.equal((await save({ apiKey: null })).hasKey, false);
+  assert.equal(await key(), '');
+  assert.equal((await call(b, 'GET', 'model-config')).data[0].hasKey, false);
+  assert.equal((await save({ apiKey: 'KEY-NEW' })).hasKey, true);
+
+  const flags = async person => {
+    const { hasHuggingfaceToken, hasMinerUToken } = await call(person, 'GET', 'tasks');
+    return [hasHuggingfaceToken, hasMinerUToken];
+  };
+  const config = path.join(projectDir(idsA), 'task-config.json');
+  await call(b, 'PUT', 'tasks', { ...SETTINGS, minerUToken: 'TOKEN-NEW', huggingfaceToken: '' });
+  assert.deepEqual(
+    [await tokens(a), await tokens(b)],
+    [
+      ['TOKEN-MEMBER', ''],
+      ['TOKEN-MEMBER', 'TOKEN-NEW']
+    ]
+  );
+  assert.deepEqual(
+    [await flags(a), await flags(b)],
+    [
+      [true, false],
+      [true, true]
+    ]
+  );
+  // The button that removes a token sends nothing else
+  await call(b, 'PUT', 'tasks', { huggingfaceToken: null });
+  assert.deepEqual(
+    [await tokens(a), await tokens(b)],
+    [
+      ['TOKEN-MEMBER', ''],
+      ['', 'TOKEN-NEW']
+    ]
+  );
+  assert.deepEqual(JSON.parse(fs.readFileSync(config)), SETTINGS);
+  const refused = await b.send('PUT', `${url}/tasks`, { json: { ...SETTINGS, concurrencyLimit: 9, minerUToken: 5 } });
+  assert.equal(refused.status, 400);
+  assert.deepEqual(JSON.parse(fs.readFileSync(config)), SETTINGS);
+
+  await call(b, 'GET', 'config');
+  await call(b, 'GET', 'tasks/list');
+  for (const text of [...answers, app.output()]) assert.doesNotMatch(text, /KEY-|TOKEN-/);
 });
 
 test('settings that are saved while a failing split runs stay saved', async () => {
   const { b } = people;
-  const json = { fileNames: [{ fileName: 'doc.md', fileId: idsA.file }], model: model(), language: 'en' };
+  const json = { fileNames: [{ fileName: 'doc.md', fileId: idsA.file }], modelConfigId: idsB.model, language: 'en' };
   // Nothing that can be made into a list of labels
   app.ai.reply = () => 'null';
   const count = app.ai.requests.length;
@@ -1399,7 +1573,7 @@ test('rows of another project are not reached through a row of the own project',
   // The person who runs the model decides what it answers
   const replies = [QUESTIONS[0], JSON.stringify([{ question: 'q', label: 'l', templateId: idsC.template }])];
   app.ai.reply = () => replies.shift();
-  const json = { model: model(), number: 1, language: 'en' };
+  const json = { modelConfigId: idsB.model, number: 1, language: 'en' };
   assert.equal((await b.send('POST', url(`chunks/${idsA.chunk}/questions`), { json })).status, 200);
   assert.equal(await app.db.questions.count({ where: { projectId: idsA.project, templateId: idsC.template } }), 1);
 
@@ -1433,9 +1607,9 @@ describe('rows that already point to another project', () => {
     const { json } = await own('POST', `${part}/copy-to-eval`);
     assert.equal(json.evalDataset.chunkId, null);
     app.ai.reply = () => EVALUATION;
-    assert.equal((await own('POST', `${part}/evaluate`, { model: model(), language: 'en' })).toAi.length, 1);
+    assert.equal((await own('POST', `${part}/evaluate`, { modelConfigId: idsB.model, language: 'en' })).toAi.length, 1);
     app.ai.reply = () => '{"answer":"New","cot":"New"}';
-    const optimize = { datasetId: idsA.dataset, model: model(), advice: 'x', language: 'en' };
+    const optimize = { datasetId: idsA.dataset, modelConfigId: idsB.model, advice: 'x', language: 'en' };
     assert.equal((await own('POST', 'datasets/optimize', optimize)).toAi.length, 1);
 
     const before = await snapshot();
@@ -1446,7 +1620,7 @@ describe('rows that already point to another project', () => {
   test('deleting a file leaves the datasets of other projects', async () => {
     await update('datasets', idsA.dataset, { questionId: idsC.question });
     const answer = await people.c.send('DELETE', `/api/projects/${idsC.project}/files?fileId=${idsC.file}`, {
-      json: { model: model(), language: 'en', domainTreeAction: 'keep' }
+      json: { language: 'en', domainTreeAction: 'keep' }
     });
     assert.equal(answer.status, 200, answer.text);
     assert.equal(await app.db.datasets.count({ where: { id: idsC.dataset } }), 0);
@@ -1455,7 +1629,7 @@ describe('rows that already point to another project', () => {
 
   test('a question of a chunk of another project', async () => {
     await update('questions', idsA.question, { chunkId: idsC.chunk });
-    const json = { questionId: idsA.question, model: model(), rounds: 1, language: 'en' };
+    const json = { questionId: idsA.question, modelConfigId: idsB.model, rounds: 1, language: 'en' };
     for (const part of ['datasets', 'dataset-conversations'])
       assert.equal((await own('POST', part, json, 500)).toAi.length, 0);
 
@@ -1604,7 +1778,7 @@ test('GA pairs are made with the default model of the person who asks', async ()
     for (const request of generate) {
       const { status, json } = await request();
       assert.equal(status, 400, String(model));
-      assert.match(json.error, /No active AI model configured/);
+      assert.equal(json.error, MODEL_NOT_READY);
     }
     assert.equal(app.ai.requests.length, asked);
     assert.deepEqual(changes(before, await snapshot()), {});
@@ -1646,12 +1820,12 @@ test('a request without the id that it needs changes nothing', async () => {
     ['GET', 'distill/questions/by-tag'],
     ['DELETE', 'datasets'],
     ['PATCH', 'datasets', { answer: 'New' }],
-    ['POST', 'datasets', { model: model() }],
+    ['POST', 'datasets', { modelConfigId: idsB.model }],
     ['POST', 'datasets', { questionId: question }],
-    ['POST', 'datasets/optimize', { model: model(), advice: 'x' }],
-    ['POST', 'datasets/generate-eval-variant', { model: model() }],
+    ['POST', 'datasets/optimize', { modelConfigId: idsB.model, advice: 'x' }],
+    ['POST', 'datasets/generate-eval-variant', { modelConfigId: idsB.model }],
     ['POST', 'datasets/batch-evaluate', {}],
-    ['POST', 'dataset-conversations', { model: model() }],
+    ['POST', 'dataset-conversations', { modelConfigId: idsB.model }],
     ['PUT', `dataset-conversations/${idsA.conversation}`, { messages: 'x' }],
     ['POST', 'batch-add-manual-ga', { gaPair: PAIR }],
     ['POST', 'batch-generateGA', { language: 'en' }],
@@ -1683,7 +1857,7 @@ describe('tasks', () => {
   const url = (part, ids = idsA) => `/api/projects/${ids.project}/${part}`;
   const start = (taskType, note, more = {}) =>
     people.b.send('POST', url('tasks'), {
-      json: { taskType, modelInfo: { ...model(), id: idsB.model }, language: 'en', note, ...more }
+      json: { taskType, modelConfigId: idsB.model, language: 'en', note, ...more }
     });
   /** The row of a task once it has ended */
   async function ended({ json }) {
@@ -1715,14 +1889,28 @@ describe('tasks', () => {
         400,
         () => start('file-processing', { fileList })
       ]),
-      [404, () => start('file-processing', { fileList: [{ fileId: idsA.file }], vsionModel: { id: idsA.model } })],
-      [404, () => start('answer-generation', '', { modelInfo: { ...model(), id: idsA.model } })],
+      ...[idsA.model, 'deleted', { not: '' }, undefined].flatMap(id => [
+        [400, () => start('answer-generation', '', { modelConfigId: id, modelInfo: { ...model(), id: idsB.model } })],
+        [
+          400,
+          () =>
+            start('file-processing', {
+              fileList: [{ fileId: idsA.file }],
+              strategy: 'vision',
+              visionModelConfigId: id,
+              vsionModel: model()
+            })
+        ]
+      ]),
       // These would take a detail that nobody has checked
       ...['model-evaluation', 'blind-test', 'dataset-evaluation', 'x', ['question-generation'], undefined].map(type => [
         400,
         () => start(type, {}, { detail: JSON.stringify({ evalDatasetIds: [idsC.evalDataset] }) })
       ]),
-      ...[null, [], {}, { huggingfaceToken: 'x' }].map(json => [400, () => b.send('PUT', url('tasks'), { json })])
+      ...[null, [], {}, { hasMinerUToken: true }, { minerUToken: 5 }].map(json => [
+        400,
+        () => b.send('PUT', url('tasks'), { json })
+      ])
     ]);
   });
 
@@ -1737,7 +1925,7 @@ describe('tasks', () => {
       strategy: 'default',
       domainTreeAction: 'rebuild',
       options: { projectId: idsC.project },
-      vsionModel: { ...model(), id: idsB.model, apiKey: 'KEY-VISION' }
+      vsionModel: { ...model(), apiKey: 'KEY-VISION' }
     });
     assert.equal(answer.status, 200, answer.text);
     assert.doesNotMatch(answer.text, /KEY/);
@@ -1896,7 +2084,7 @@ describe('tasks', () => {
         [
           [400, pair(idsB.model, idsB.model)],
           [400, pair(idsB.model, undefined)],
-          [404, pair(idsB.model, idsA.model)],
+          [400, pair(idsB.model, idsA.model)],
           ...[[], [''], idsA.evalDataset].map(ids => [400, pair(idsB.model, other, ids)])
         ].map(([status, [json, create]]) => [status, () => create(json)])
       );

@@ -30,7 +30,7 @@ export function useGenerateDataset() {
           axios.post(`/api/projects/${projectId}/images/datasets`, {
             imageName,
             question: { question: questionInfo, id: questionId },
-            model,
+            modelConfigId: model?.id,
             language: currentLanguage
           }),
           {
@@ -50,7 +50,7 @@ export function useGenerateDataset() {
         toast.promise(
           axios.post(`/api/projects/${projectId}/datasets`, {
             questionId,
-            model,
+            modelConfigId: model?.id,
             language: currentLanguage
           }),
           {
@@ -88,14 +88,14 @@ export function useGenerateDataset() {
             response = await axios.post(`/api/projects/${projectId}/images/datasets`, {
               imageName: question.imageName,
               question,
-              model,
+              modelConfigId: model?.id,
               language: i18n.language
             });
           } else {
             // 文本问题
             response = await axios.post(`/api/projects/${projectId}/datasets`, {
               questionId: question.id,
-              model,
+              modelConfigId: model?.id,
               language: i18n.language
             });
           }

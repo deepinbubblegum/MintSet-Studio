@@ -3,6 +3,8 @@ import { db } from '@/lib/db/index';
 import { getOwnModelConfigs } from '@/lib/db/model-config';
 import { processTask } from '@/lib/services/tasks';
 import { publicParsedTask, publicTask } from '@/lib/services/task-view';
+import { MODEL_NOT_READY } from '@/constant/model';
+import { hasOwnKey } from '@/lib/services/model-access';
 import { withAuth } from '@/lib/auth/guard';
 import { pickFields } from '@/lib/util/pick-fields';
 
@@ -123,16 +125,13 @@ export const POST = withAuth(
       }
 
       // Everybody in the project may use the same models, but each with their own settings
-      const ownModels = await getOwnModelConfigs(projectId, user.id);
+      const ownModels = (await getOwnModelConfigs(projectId, user.id)).filter(hasOwnKey);
       const findOwn = (modelId, providerId) =>
         ownModels.find(m => m.modelId === modelId && m.providerId === providerId);
       const modelConfigs = models.map(m => findOwn(m.modelId, m.providerId));
       const judgeMissing = judgeModelId && judgeProviderId && !findOwn(judgeModelId, judgeProviderId);
       if (judgeMissing || !modelConfigs.every(Boolean)) {
-        return NextResponse.json(
-          { code: 400, error: 'Please set up this model in the project settings first' },
-          { status: 400 }
-        );
+        return NextResponse.json({ code: 400, error: MODEL_NOT_READY }, { status: 400 });
       }
 
       // Create one task per model

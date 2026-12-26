@@ -47,7 +47,7 @@ export default function AIGenerateButton({
       const response = await axios.post(`/api/projects/${projectId}/images/datasets`, {
         imageName,
         question,
-        model,
+        modelConfigId: model?.id,
         language: i18n.language,
         previewOnly
       });

@@ -119,8 +119,7 @@ export default function TextSplitPage({ params }) {
       await fileApi.deleteFile({
         fileToDelete,
         projectId,
-        domainTreeActionType: 'keep',
-        modelInfo: selectedModelInfo || {}
+        domainTreeActionType: 'keep'
       });
       await fetchUploadedFiles();
       fetchChunks();

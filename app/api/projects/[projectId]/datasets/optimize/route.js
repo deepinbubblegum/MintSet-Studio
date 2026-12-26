@@ -8,8 +8,8 @@ import { withAuth } from '@/lib/auth/guard';
 
 // 优化数据集答案
 export const POST = withAuth(
-  { scope: 'project', ids: { body: { datasetId: 'datasets' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { body: { datasetId: 'datasets' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId } = params;
 
@@ -19,14 +19,10 @@ export const POST = withAuth(
       }
 
       // 获取请求体
-      const { datasetId, model, advice, language } = await request.json();
+      const { datasetId, advice, language } = await request.json();
 
       if (!datasetId) {
         return NextResponse.json({ error: 'Dataset ID cannot be empty' }, { status: 400 });
-      }
-
-      if (!model) {
-        return NextResponse.json({ error: 'Model cannot be empty' }, { status: 400 });
       }
 
       if (!advice) {
@@ -40,7 +36,7 @@ export const POST = withAuth(
       }
 
       // 创建LLM客户端
-      const llmClient = new LLMClient({ ...model, projectId });
+      const llmClient = new LLMClient(model);
 
       const { question, answer, cot, chunkContent: storedChunkContent, questionId } = dataset;
 

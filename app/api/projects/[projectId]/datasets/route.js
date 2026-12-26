@@ -15,19 +15,19 @@ import { withAuth } from '@/lib/auth/guard';
  * 生成数据集（为单个问题生成答案）
  */
 export const POST = withAuth(
-  { scope: 'project', ids: { body: { questionId: 'questions' } } },
-  async (request, { params }) => {
+  { scope: 'project', model: true, ids: { body: { questionId: 'questions' } } },
+  async (request, { params, model }) => {
     try {
       const { projectId } = params;
-      const { questionId, model, language } = await request.json();
+      const { questionId, language } = await request.json();
 
-      if (!questionId || !model) {
+      if (!questionId) {
         return NextResponse.json({ error: '缺少必要参数' }, { status: 400 });
       }
 
       // 使用数据集生成服务
       const result = await datasetService.generateDatasetForQuestion(projectId, questionId, {
-        model: { ...model, projectId },
+        model,
         language
       });
 

@@ -4,17 +4,13 @@ import imageService from '@/lib/services/images';
 import { withAuth } from '@/lib/auth/guard';
 
 // 生成图片问题
-export const POST = withAuth({ scope: 'project' }, async (request, { params }) => {
+export const POST = withAuth({ scope: 'project', model: true }, async (request, { params, model }) => {
   try {
     const { projectId } = params;
-    const { imageName, count = 3, model, language = 'zh' } = await request.json();
+    const { imageName, count = 3, language = 'zh' } = await request.json();
 
     if (!imageName) {
       return NextResponse.json({ error: '缺少图片名称' }, { status: 400 });
-    }
-
-    if (!model) {
-      return NextResponse.json({ error: '请选择一个视觉模型' }, { status: 400 });
     }
 
     // 获取图片信息
@@ -25,7 +21,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
 
     // 调用图片问题生成服务
     const result = await imageService.generateQuestionsForImage(projectId, image.id, {
-      model: { ...model, projectId },
+      model,
       language,
       count
     });

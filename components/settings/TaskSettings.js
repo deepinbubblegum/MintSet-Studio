@@ -23,7 +23,9 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import SaveIcon from '@mui/icons-material/Save';
+import { toast } from 'sonner';
 import useTaskSettings from '@/hooks/useTaskSettings';
+import SecretField from './SecretField';
 
 export default function TaskSettings({ projectId }) {
   const { t } = useTranslation();
@@ -60,6 +62,18 @@ export default function TaskSettings({ projectId }) {
     }));
   };
 
+  /** Only this sends null, so that saving other values cannot remove a token */
+  const removeToken = (name, status) => async () => {
+    const response = await fetch(`/api/projects/${projectId}/tasks`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ [name]: null })
+    }).catch(() => null);
+    if (!response?.ok) return toast.error(t('settings.saveTasksFailed'));
+    setTaskSettings(prev => ({ ...prev, [name]: '', ...status }));
+    toast.success(t('settings.secretRemoved'));
+  };
+
   // 保存任务配置
   const handleSaveTaskSettings = async () => {
     try {
@@ -73,8 +87,6 @@ export default function TaskSettings({ projectId }) {
         }
       }
 
-      console.log('Saving settings:', settingsToSave);
-
       const response = await fetch(`/api/projects/${projectId}/tasks`, {
         method: 'PUT',
         headers: {
@@ -87,9 +99,18 @@ export default function TaskSettings({ projectId }) {
         throw new Error(t('settings.saveTasksFailed'));
       }
 
+      // The fields are always empty, except while something new is typed
+      setTaskSettings(prev => ({
+        ...prev,
+        minerUToken: '',
+        huggingfaceToken: '',
+        hasMinerUToken: prev.hasMinerUToken || Boolean(taskSettings.minerUToken?.trim()),
+        hasHuggingfaceToken: prev.hasHuggingfaceToken || Boolean(taskSettings.huggingfaceToken?.trim())
+      }));
       setSuccess(true);
     } catch (error) {
       console.error('保存任务配置出错:', error);
+      toast.error(error.message);
       //setError(error.message);
     }
   };
@@ -398,13 +419,13 @@ export default function TaskSettings({ projectId }) {
               <Typography variant="subtitle1" gutterBottom>
                 {t('settings.pdfSettings')}
               </Typography>
-              <TextField
-                fullWidth
+              <SecretField
                 label={t('settings.minerUToken')}
                 name="minerUToken"
-                value={taskSettings.minerUToken}
+                value={taskSettings.minerUToken || ''}
                 onChange={handleSettingChange}
-                type="password"
+                isSet={Boolean(taskSettings.hasMinerUToken)}
+                onRemove={removeToken('minerUToken', { hasMinerUToken: false })}
                 helperText={t('settings.minerUHelper')}
               />
             </Grid>
@@ -645,13 +666,13 @@ export default function TaskSettings({ projectId }) {
               <Typography variant="subtitle1" gutterBottom>
                 {t('settings.huggingfaceSettings')}
               </Typography>
-              <TextField
-                fullWidth
+              <SecretField
                 label={t('settings.huggingfaceToken')}
                 name="huggingfaceToken"
                 value={taskSettings.huggingfaceToken || ''}
                 onChange={handleSettingChange}
-                type="password"
+                isSet={Boolean(taskSettings.hasHuggingfaceToken)}
+                onRemove={removeToken('huggingfaceToken', { hasHuggingfaceToken: false })}
               />
             </Grid>
           </Grid>

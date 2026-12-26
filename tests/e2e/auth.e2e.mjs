@@ -247,9 +247,15 @@ describe('an app with accounts', () => {
     assert.deepEqual([node, edge], [{}, {}]);
   });
 
+  const addModel = async (person, apiKey) => {
+    const model = { providerId: 'openai', endpoint: app.ai.url, apiKey, modelId: 'mock', modelName: 'mock' };
+    const answer = await person.send('POST', `/api/projects/${project}/model-config`, { json: model });
+    assert.equal(answer.status, 200, answer.text);
+    return answer.json.id;
+  };
+
   test('requests from other sites and server actions are refused', async () => {
-    const model = { providerId: 'openai', endpoint: app.ai.url, apiKey: 'KEY-A', modelId: 'mock', modelName: 'mock' };
-    const json = { model, messages: [{ role: 'user', content: 'hi' }] };
+    const json = { modelConfigId: await addModel(a, 'KEY-A'), messages: [{ role: 'user', content: 'hi' }] };
     for (const site of ['cross-site', 'same-site'])
       for (const url of [`/api/projects/${project}/playground/chat`, `/%61pi/projects/${project}/playground/chat`]) {
         const answer = await a.send('POST', url, { json, headers: { 'sec-fetch-site': site } });
@@ -264,8 +270,7 @@ describe('an app with accounts', () => {
   });
 
   test('a member reaches the AI, plain and streaming', async () => {
-    const model = { providerId: 'openai', endpoint: app.ai.url, apiKey: 'KEY-B', modelId: 'mock', modelName: 'mock' };
-    const json = { model, messages: [{ role: 'user', content: 'hello there' }] };
+    const json = { modelConfigId: await addModel(b, 'KEY-B'), messages: [{ role: 'user', content: 'hello there' }] };
     const plain = await b.send('POST', `/api/projects/${project}/playground/chat`, { json });
     assert.match(plain.json.response, /mock answer/);
     const stream = await b.send('POST', `/api/projects/${project}/playground/chat/stream`, { json });

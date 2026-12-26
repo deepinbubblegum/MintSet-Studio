@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 import { getGaPairsByFileId, toggleGaPairActive, saveGaPairs, createGaPairs } from '@/lib/db/ga-pairs';
 import { getUploadFileInfoById } from '@/lib/db/upload-files';
 import { getProjectFileContent } from '@/lib/db/files';
-import { getActiveModel } from '@/lib/services/models';
+import { loadDefaultModel } from '@/lib/services/model-access';
 import { generateGaPairs } from '@/lib/services/ga/ga-generation';
 import logger from '@/lib/util/logger';
 import { db } from '@/lib/db/index';
-import { withAuth } from '@/lib/auth/guard';
+import { HttpError, withAuth } from '@/lib/auth/guard';
 
 /**
  * 生成文件的 GA 对
@@ -52,13 +52,7 @@ export const POST = withAuth(
       logger.info(`File content loaded successfully, length: ${fileContent.length}`);
 
       // 检查模型配置
-      if (!(await getActiveModel(projectId, user.id))) {
-        logger.error('No active model configuration found');
-        return NextResponse.json(
-          { error: 'No active AI model configured. Please configure a model in settings first.' },
-          { status: 400 }
-        );
-      }
+      await loadDefaultModel({ projectId, userId: user.id });
 
       // 调用 LLM 生成 GA 对
       logger.info(`Generating GA pairs for file: ${fileId}`);
@@ -84,9 +78,7 @@ export const POST = withAuth(
 
         // 现有的错误处理逻辑...
         let errorMessage = 'Failed to generate GA pairs';
-        if (generationError.message.includes('No active model')) {
-          errorMessage = 'No active AI model available. Please configure and activate a model in settings.';
-        } else if (generationError.message.includes('API key')) {
+        if (generationError.message.includes('API key')) {
           errorMessage = 'Invalid API key or model configuration. Please check your AI model settings.';
         } else if (generationError.message.includes('rate limit')) {
           errorMessage = 'API rate limit exceeded. Please try again later.';
@@ -157,6 +149,7 @@ export const POST = withAuth(
         });
       }
     } catch (error) {
+      if (error instanceof HttpError) throw error;
       logger.error('Unexpected error in GA pairs generation:', error);
       return NextResponse.json(
         { error: error.message || 'Unexpected error occurred during GA pairs generation' },

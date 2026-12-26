@@ -56,7 +56,7 @@ export default function QuestionDialog({ open, projectId, image, onClose, onSucc
       const response = await axios.post(`/api/projects/${projectId}/images/questions`, {
         imageName: image.imageName,
         count,
-        model: selectedModel,
+        modelConfigId: selectedModel?.id,
         language: i18n.language
       });
 
