@@ -1,4 +1,60 @@
 {
+  "quality": {
+    "openButton": "Veri Seti Sağlığı",
+    "title": "Veri Seti Kalitesi ve Sağlığı",
+    "subtitle": "API maliyeti olmadan deterministik kalite kontrolleri. Sorunları inceleyin ve düzenlemek için açın.",
+    "backToDatasets": "Veri Setlerine Dön",
+    "refresh": "Yenile",
+    "loadError": "Veri seti kalite raporu yüklenemedi",
+    "emptyTitle": "Henüz veri seti yok",
+    "emptyDescription": "Kalite kontrollerini ve dağılım grafiklerini görmek için önce veri seti oluşturun veya içe aktarın.",
+    "healthScoreLabel": "Genel Sağlık Puanı",
+    "totalDatasets": "Toplam Veri Seti",
+    "readyForExport": "Hazır (Kritik Sorun Yok)",
+    "blockingRows": "Kritik Sorunlu",
+    "issueBreakdown": "Sorun Dağılımı",
+    "scoreChartTitle": "Puan Dağılımı",
+    "labelChartTitle": "Etiket Dağılımı",
+    "unscored": "Puansız",
+    "unlabeled": "Etiketsiz",
+    "otherLabels": "Diğer",
+    "itemsTitle": "Veri Seti Kayıtları",
+    "noMatchingItems": "Bu filtreyle eşleşen kayıt yok",
+    "edit": "Düzenle",
+    "filters": {
+      "any_issue": "Herhangi Bir Sorun",
+      "blocking": "Yalnızca Kritik",
+      "ready": "Hazır",
+      "all": "Tümü"
+    },
+    "columns": {
+      "question": "Soru",
+      "answer": "Yanıt",
+      "issues": "Sorunlar",
+      "score": "Puan",
+      "action": "İşlem"
+    },
+    "issues": {
+      "empty_answer": "Boş Yanıt",
+      "short_answer": "Kısa Yanıt",
+      "invalid_json": "Geçersiz JSON",
+      "text_artifact": "Bozuk Karakter",
+      "exact_duplicate": "Birebir Kopya",
+      "missing_cot": "CoT Eksik",
+      "low_score": "Düşük Puan",
+      "unconfirmed": "Onaylanmamış"
+    },
+    "issueHints": {
+      "empty_answer": "Yanıt boş veya yalnızca boşluk içeriyor",
+      "short_answer": "{{min}} karakterden kısa",
+      "invalid_json": "custom_format yanıtı geçerli JSON değil",
+      "text_artifact": "Gizli karakterler veya bozuk Tayca işaretleri",
+      "exact_duplicate": "Birebir aynı soru ve yanıt çifti",
+      "missing_cot": "Akıl yürütme / CoT metni yok",
+      "low_score": "Puan 3'ün altında",
+      "unconfirmed": "Henüz onaylanmadı"
+    }
+  },
   "language": {
     "switcherTitle": "Dil Değiştir / Change Language / 切换语言",
     "english": "İngilizce",

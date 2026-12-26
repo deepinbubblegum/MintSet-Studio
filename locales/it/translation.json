@@ -1,4 +1,60 @@
 {
+  "quality": {
+    "openButton": "Salute del Dataset",
+    "title": "Qualità e Salute del Dataset",
+    "subtitle": "Controlli deterministici senza costi API. Rivedi i problemi e apri qualsiasi elemento per modificarlo.",
+    "backToDatasets": "Torna ai Dataset",
+    "refresh": "Aggiorna",
+    "loadError": "Impossibile caricare il report di qualità",
+    "emptyTitle": "Nessun dataset presente",
+    "emptyDescription": "Genera o importa prima dei dataset per vedere i controlli di qualità e i grafici di distribuzione.",
+    "healthScoreLabel": "Punteggio Generale",
+    "totalDatasets": "Totale Dataset",
+    "readyForExport": "Pronti (Nessun Problema Critico)",
+    "blockingRows": "Con Problemi Critici",
+    "issueBreakdown": "Riepilogo Problemi",
+    "scoreChartTitle": "Distribuzione Punteggi",
+    "labelChartTitle": "Distribuzione Etichette",
+    "unscored": "Senza voto",
+    "unlabeled": "Senza etichetta",
+    "otherLabels": "Altro",
+    "itemsTitle": "Elementi del Dataset",
+    "noMatchingItems": "Nessun elemento corrisponde al filtro",
+    "edit": "Modifica",
+    "filters": {
+      "any_issue": "Qualsiasi Problema",
+      "blocking": "Solo Critici",
+      "ready": "Pronti",
+      "all": "Tutti"
+    },
+    "columns": {
+      "question": "Domanda",
+      "answer": "Risposta",
+      "issues": "Problemi",
+      "score": "Voto",
+      "action": "Azione"
+    },
+    "issues": {
+      "empty_answer": "Risposta Vuota",
+      "short_answer": "Risposta Breve",
+      "invalid_json": "JSON Non Valido",
+      "text_artifact": "Artefatto di Testo",
+      "exact_duplicate": "Duplicato Esatto",
+      "missing_cot": "CoT Mancante",
+      "low_score": "Voto Basso",
+      "unconfirmed": "Non Confermato"
+    },
+    "issueHints": {
+      "empty_answer": "La risposta è vuota o contiene solo spazi",
+      "short_answer": "Più breve di {{min}} caratteri",
+      "invalid_json": "La risposta custom_format non è un JSON valido",
+      "text_artifact": "Caratteri nascosti o segni thailandesi non validi",
+      "exact_duplicate": "Coppia domanda e risposta identica",
+      "missing_cot": "Nessun testo di ragionamento / CoT",
+      "low_score": "Punteggio inferiore a 3",
+      "unconfirmed": "Non ancora confermato"
+    }
+  },
   "language": {
     "english": "Inglese",
     "chineseSimplified": "Cinese (Semplificato)",

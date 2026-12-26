@@ -1,4 +1,60 @@
 {
+  "quality": {
+    "openButton": "สุขภาพ Dataset",
+    "title": "คุณภาพและสุขภาพ Dataset",
+    "subtitle": "ตรวจสอบคุณภาพแบบไม่ต้องเสียค่า API กดดูรายละเอียดและเปิดแก้ไขทีละข้อได้ทันที",
+    "backToDatasets": "กลับไปหน้า Datasets",
+    "refresh": "รีเฟรช",
+    "loadError": "โหลดรายงานคุณภาพ Dataset ไม่สำเร็จ",
+    "emptyTitle": "ยังไม่มีชุดข้อมูล",
+    "emptyDescription": "สร้างหรือนำเข้า Dataset ก่อนเพื่อดูคะแนนสุขภาพและกราฟการกระจายตัว",
+    "healthScoreLabel": "คะแนนสุขภาพรวม",
+    "totalDatasets": "จำนวนทั้งหมด",
+    "readyForExport": "พร้อมใช้งาน (ไม่มีปัญหาหลัก)",
+    "blockingRows": "มีปัญหาที่ควรแก้ก่อน",
+    "issueBreakdown": "สรุปปัญหาแยกตามหมวด",
+    "scoreChartTitle": "การกระจายคะแนน",
+    "labelChartTitle": "การกระจายตามหมวด / Tag",
+    "unscored": "ยังไม่ให้คะแนน",
+    "unlabeled": "ไม่มีหมวด",
+    "otherLabels": "อื่น ๆ",
+    "itemsTitle": "รายการ Dataset",
+    "noMatchingItems": "ไม่พบรายการตามตัวกรองนี้",
+    "edit": "แก้ไข",
+    "filters": {
+      "any_issue": "ที่มีปัญหาทั้งหมด",
+      "blocking": "เฉพาะปัญหาหลัก",
+      "ready": "พร้อมใช้งาน",
+      "all": "ทั้งหมด"
+    },
+    "columns": {
+      "question": "คำถาม",
+      "answer": "คำตอบ",
+      "issues": "ปัญหาที่พบ",
+      "score": "คะแนน",
+      "action": "จัดการ"
+    },
+    "issues": {
+      "empty_answer": "คำตอบว่าง",
+      "short_answer": "คำตอบสั้นเกินไป",
+      "invalid_json": "JSON ไม่ถูกต้อง",
+      "text_artifact": "อักขระผิดปกติ",
+      "exact_duplicate": "ซ้ำตรงตัว",
+      "missing_cot": "ไม่มี CoT",
+      "low_score": "คะแนนต่ำ",
+      "unconfirmed": "ยังไม่ยืนยัน"
+    },
+    "issueHints": {
+      "empty_answer": "ไม่มีข้อความคำตอบหรือมีแต่ช่องว่าง",
+      "short_answer": "สั้นกว่า {{min}} ตัวอักษร",
+      "invalid_json": "รูปแบบ custom_format ไม่ใช่ JSON ที่ถูกต้อง",
+      "text_artifact": "พบอักขระซ่อนหรือสระ/วรรณยุกต์ไทยลอย",
+      "exact_duplicate": "คู่คำถามและคำตอบซ้ำกันทั้งหมด",
+      "missing_cot": "ยังไม่มีข้อความ reasoning / CoT",
+      "low_score": "คะแนนต่ำกว่า 3",
+      "unconfirmed": "ยังไม่ได้กดยืนยัน"
+    }
+  },
   "language": {
     "switcherTitle": "Change Language / 切换语言 / เปลี่ยนภาษา",
     "english": "English",

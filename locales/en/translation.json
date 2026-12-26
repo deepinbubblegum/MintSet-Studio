@@ -1,4 +1,60 @@
 {
+  "quality": {
+    "openButton": "Dataset Health",
+    "title": "Dataset Quality & Health",
+    "subtitle": "Deterministic quality checks with zero API cost. Review issues and open any item to edit.",
+    "backToDatasets": "Back to Datasets",
+    "refresh": "Refresh",
+    "loadError": "Failed to load dataset quality report",
+    "emptyTitle": "No datasets yet",
+    "emptyDescription": "Generate or import datasets first to see quality checks and distribution charts.",
+    "healthScoreLabel": "Overall Health Score",
+    "totalDatasets": "Total Datasets",
+    "readyForExport": "Ready (No Blocking Issues)",
+    "blockingRows": "With Blocking Issues",
+    "issueBreakdown": "Issue Breakdown",
+    "scoreChartTitle": "Score Distribution",
+    "labelChartTitle": "Label Distribution",
+    "unscored": "Unscored",
+    "unlabeled": "Unlabeled",
+    "otherLabels": "Other",
+    "itemsTitle": "Dataset Items",
+    "noMatchingItems": "No items match this filter",
+    "edit": "Edit",
+    "filters": {
+      "any_issue": "Any Issue",
+      "blocking": "Blocking Only",
+      "ready": "Ready",
+      "all": "All"
+    },
+    "columns": {
+      "question": "Question",
+      "answer": "Answer",
+      "issues": "Issues",
+      "score": "Score",
+      "action": "Action"
+    },
+    "issues": {
+      "empty_answer": "Empty Answer",
+      "short_answer": "Short Answer",
+      "invalid_json": "Invalid JSON",
+      "text_artifact": "Text Artifact",
+      "exact_duplicate": "Exact Duplicate",
+      "missing_cot": "Missing CoT",
+      "low_score": "Low Score",
+      "unconfirmed": "Unconfirmed"
+    },
+    "issueHints": {
+      "empty_answer": "Answer is blank or whitespace",
+      "short_answer": "Shorter than {{min}} characters",
+      "invalid_json": "Custom format answer is not valid JSON",
+      "text_artifact": "Hidden characters or broken Thai marks",
+      "exact_duplicate": "Identical question and answer pair",
+      "missing_cot": "No reasoning / chain-of-thought text",
+      "low_score": "Score is below 3",
+      "unconfirmed": "Not yet marked as confirmed"
+    }
+  },
   "language": {
     "switcherTitle": "Change Language / 切换语言 / Dil Değiştir",
     "english": "English",

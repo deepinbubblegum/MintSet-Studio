@@ -1,4 +1,60 @@
 {
+  "quality": {
+    "openButton": "数据集健康度",
+    "title": "数据集质量与健康度",
+    "subtitle": "零 API 成本的确定性质量检查，可按问题筛选并跳转编辑。",
+    "backToDatasets": "返回数据集",
+    "refresh": "刷新",
+    "loadError": "加载数据集质量报告失败",
+    "emptyTitle": "暂无数据集",
+    "emptyDescription": "请先生成或导入数据集，再查看质量检查和分布图表。",
+    "healthScoreLabel": "综合健康分",
+    "totalDatasets": "数据集总数",
+    "readyForExport": "就绪（无严重问题）",
+    "blockingRows": "存在严重问题",
+    "issueBreakdown": "问题分类统计",
+    "scoreChartTitle": "评分分布",
+    "labelChartTitle": "标签分布",
+    "unscored": "未评分",
+    "unlabeled": "未分类",
+    "otherLabels": "其他",
+    "itemsTitle": "数据集列表",
+    "noMatchingItems": "没有符合该筛选条件的记录",
+    "edit": "编辑",
+    "filters": {
+      "any_issue": "有问题的",
+      "blocking": "仅严重问题",
+      "ready": "就绪",
+      "all": "全部"
+    },
+    "columns": {
+      "question": "问题",
+      "answer": "答案",
+      "issues": "问题项",
+      "score": "评分",
+      "action": "操作"
+    },
+    "issues": {
+      "empty_answer": "空答案",
+      "short_answer": "答案过短",
+      "invalid_json": "JSON 无效",
+      "text_artifact": "异常字符",
+      "exact_duplicate": "完全重复",
+      "missing_cot": "缺少 CoT",
+      "low_score": "评分较低",
+      "unconfirmed": "未确认"
+    },
+    "issueHints": {
+      "empty_answer": "答案为空或仅包含空白字符",
+      "short_answer": "少于 {{min}} 个字符",
+      "invalid_json": "custom_format 答案不是有效的 JSON",
+      "text_artifact": "包含隐藏字符或异常泰语组合符号",
+      "exact_duplicate": "问题与答案完全相同",
+      "missing_cot": "缺少推理过程 / CoT",
+      "low_score": "评分低于 3 分",
+      "unconfirmed": "尚未标记为已确认"
+    }
+  },
   "language": {
     "switcherTitle": "切换语言 / Change Language / Dil Değiştir",
     "english": "English",

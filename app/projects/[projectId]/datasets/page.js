@@ -475,6 +475,7 @@ export default function DatasetsPage() {
           <ActionBar
             batchEvaluating={batchEvaluating}
             onBatchEvaluate={handleBatchEvaluate}
+            onOpenQuality={() => router.push(`/projects/${projectId}/quality`)}
             onImport={handleOpenImportDialog}
             onExport={handleOpenExportDialog}
           />

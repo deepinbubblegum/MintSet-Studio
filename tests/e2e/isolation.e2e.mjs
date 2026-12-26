@@ -494,6 +494,7 @@ const ROWS = {
   },
   [`GET ${P}/datasets/export`]: { finds: true, request: () => ({ query: { confirmed: 'false' } }) },
   [`POST ${P}/datasets/export`]: { finds: true, request: ids => ({ json: { selectedIds: [ids.dataset] } }) },
+  [`GET ${P}/datasets/quality`]: { finds: true, request: () => ({ query: { page: '1', pageSize: '20' } }) },
   [`POST ${P}/datasets/generate-eval-variant`]: {
     replies: ['[{"question":"q","correctAnswer":"a"}]'],
     request: ids => ({ json: { datasetId: ids.dataset, modelConfigId: ids.model, language: 'en', count: 1 } })

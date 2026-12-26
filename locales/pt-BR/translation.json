@@ -1,4 +1,60 @@
 {
+  "quality": {
+    "openButton": "Saúde do Dataset",
+    "title": "Qualidade e Saúde do Dataset",
+    "subtitle": "Verificações determinísticas sem custo de API. Revise os problemas e abra qualquer item para editar.",
+    "backToDatasets": "Voltar aos Datasets",
+    "refresh": "Atualizar",
+    "loadError": "Falha ao carregar o relatório de qualidade",
+    "emptyTitle": "Nenhum dataset ainda",
+    "emptyDescription": "Gere ou importe datasets primeiro para ver as verificações e gráficos de distribuição.",
+    "healthScoreLabel": "Pontuação Geral de Saúde",
+    "totalDatasets": "Total de Datasets",
+    "readyForExport": "Prontos (Sem Erros Críticos)",
+    "blockingRows": "Com Erros Críticos",
+    "issueBreakdown": "Resumo de Problemas",
+    "scoreChartTitle": "Distribuição de Pontuações",
+    "labelChartTitle": "Distribuição por Rótulo",
+    "unscored": "Sem nota",
+    "unlabeled": "Sem rótulo",
+    "otherLabels": "Outros",
+    "itemsTitle": "Itens do Dataset",
+    "noMatchingItems": "Nenhum item corresponde a este filtro",
+    "edit": "Editar",
+    "filters": {
+      "any_issue": "Qualquer Problema",
+      "blocking": "Somente Críticos",
+      "ready": "Prontos",
+      "all": "Todos"
+    },
+    "columns": {
+      "question": "Pergunta",
+      "answer": "Resposta",
+      "issues": "Problemas",
+      "score": "Nota",
+      "action": "Ação"
+    },
+    "issues": {
+      "empty_answer": "Resposta Vazia",
+      "short_answer": "Resposta Curta",
+      "invalid_json": "JSON Inválido",
+      "text_artifact": "Artefato de Texto",
+      "exact_duplicate": "Duplicata Exata",
+      "missing_cot": "Sem CoT",
+      "low_score": "Nota Baixa",
+      "unconfirmed": "Não Confirmado"
+    },
+    "issueHints": {
+      "empty_answer": "A resposta está vazia ou apenas com espaços",
+      "short_answer": "Menor que {{min}} caracteres",
+      "invalid_json": "Resposta custom_format não é um JSON válido",
+      "text_artifact": "Caracteres ocultos ou marcas tailandesas quebradas",
+      "exact_duplicate": "Par idêntico de pergunta e resposta",
+      "missing_cot": "Sem texto de raciocínio / CoT",
+      "low_score": "Pontuação abaixo de 3",
+      "unconfirmed": "Ainda não confirmado"
+    }
+  },
   "language": {
     "switcherTitle": "Mudar Idioma / Change Language / Dil Değiştir",
     "english": "Inglês",

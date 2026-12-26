@@ -2,15 +2,21 @@
 
 import { Box, Button } from '@mui/material';
 import AssessmentIcon from '@mui/icons-material/Assessment';
+import HealthAndSafetyIcon from '@mui/icons-material/HealthAndSafety';
 import FileUploadIcon from '@mui/icons-material/FileUpload';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { useTranslation } from 'react-i18next';
 
-const ActionBar = ({ onBatchEvaluate, onImport, onExport, batchEvaluating = false }) => {
+const ActionBar = ({ onBatchEvaluate, onOpenQuality, onImport, onExport, batchEvaluating = false }) => {
   const { t } = useTranslation();
 
   return (
-    <Box sx={{ display: 'flex', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+      {onOpenQuality && (
+        <Button variant="outlined" startIcon={<HealthAndSafetyIcon />} sx={{ borderRadius: 2 }} onClick={onOpenQuality}>
+          {t('quality.openButton')}
+        </Button>
+      )}
       <Button
         variant="outlined"
         startIcon={<AssessmentIcon />}
