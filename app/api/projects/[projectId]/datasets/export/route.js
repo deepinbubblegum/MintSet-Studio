@@ -21,11 +21,11 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
       return NextResponse.json({ error: 'Project ID cannot be empty' }, { status: 400 });
     }
 
-    const confirmedParam = searchParams.get('confirmed');
-    const confirmed = confirmedParam === null ? undefined : confirmedParam === 'true';
+    // A page from before the update sends confirmed
+    const status = searchParams.get('status') ?? (searchParams.get('confirmed') === 'true' ? 'confirmed' : undefined);
 
     // 获取标签统计信息
-    const tagStats = await getTagsWithDatasetCounts(projectId, confirmed);
+    const tagStats = await getTagsWithDatasetCounts(projectId, status);
     return NextResponse.json(tagStats);
   } catch (error) {
     console.error('Failed to get tag statistics:', String(error));
@@ -51,11 +51,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
       return NextResponse.json({ error: 'Project ID cannot be empty' }, { status: 400 });
     }
 
-    let status = body.status;
-    let confirmed = undefined;
-    if (status === 'confirmed') confirmed = true;
-    if (status === 'unconfirmed') confirmed = false;
-
+    const { status } = body;
     const offset = body.offset ?? 0;
     const batchSize = body.batchSize ?? 1000;
 
@@ -83,7 +79,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     const { balanceMode, balanceConfig } = body;
     if (balanceMode && balanceConfig) {
       // The choice is made once. The next batches ask for these ids, whatever is added or deleted meanwhile
-      const ids = await getBalancedDatasetIds(projectId, balanceConfig, confirmed);
+      const ids = await getBalancedDatasetIds(projectId, balanceConfig, status);
       return NextResponse.json({
         data: await getDatasetsByIdsBatch(projectId, ids, 0, batchSize),
         hasMore: batchSize < ids.length,
@@ -97,7 +93,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     const isValid = typeof after?.id === 'string' && !Number.isNaN(Date.parse(after.createAt));
     if (after && !isValid) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     const last = after && { id: after.id, createAt: new Date(after.createAt) };
-    const datasets = await getDatasetsBatch(projectId, confirmed, last, batchSize);
+    const datasets = await getDatasetsBatch(projectId, status, last, batchSize);
     const { id, createAt } = datasets.at(-1) ?? {};
     return NextResponse.json({
       data: datasets,

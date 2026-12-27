@@ -99,6 +99,24 @@ test('uploads the datasets in the three formats and removes its folder', async (
   }
 });
 
+test('leaves out what the autopilot rejected, and can upload only what is ready', async () => {
+  const [{ id, ...row }] = await db.datasets.findMany();
+  const add = (question, data) => db.datasets.create({ data: { ...row, question, ...data } });
+  await add('passed one', { aiReview: 'passed' });
+  await add('rejected one', { aiReview: 'rejected' });
+  await db.datasets.update({ where: { id }, data: { confirmed: false } });
+  const uploaded = async status => {
+    requests = [];
+    assert.equal((await upload({ fileFormat: 'json', status })).status, 200);
+    const { body } = requests.find(({ pathname }) => pathname.includes('/commit/'));
+    const content = Buffer.from(JSON.parse(body.split('\n')[1]).value.content, 'base64').toString();
+    return ['the question', 'passed one', 'rejected one'].filter(text => content.includes(text));
+  };
+  assert.deepEqual(await uploaded('all'), ['the question', 'passed one']);
+  assert.deepEqual(await uploaded('ready'), ['passed one']);
+  await db.datasets.deleteMany({ where: { id: { not: id } } });
+});
+
 test('a README that is already on Hugging Face stays as it is', async () => {
   hasCard = true;
   assert.equal((await upload({ fileFormat: 'json' })).status, 200);

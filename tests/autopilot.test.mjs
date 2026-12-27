@@ -536,3 +536,89 @@ test('autopilot: it ends when a judge is deleted', async () => {
   assert.equal((await getTask(task.id)).status, 3);
   assert.deepEqual(await verdicts(), { d0: '', d1: '', d2: '' });
 });
+
+const FIVE = {
+  plain: {},
+  confirmed: { confirmed: true },
+  passed: { aiReview: 'passed' },
+  rejected: { aiReview: 'rejected' },
+  rescued: { aiReview: 'rejected', confirmed: true }
+};
+const addFive = async () => {
+  for (const [id, data] of Object.entries(FIVE)) await addDataset(id, { question: id, ...data });
+};
+const EXPORTED = {
+  ready: ['confirmed', 'passed', 'rescued'],
+  confirmed: ['confirmed', 'rescued'],
+  unconfirmed: ['passed', 'plain'],
+  all: ['confirmed', 'passed', 'plain', 'rescued']
+};
+/** The questions of every batch, as the page asks for them */
+const exportAll = async body => {
+  const questions = [];
+  for (let next = {}, hasMore = true; hasMore;) {
+    const {
+      data,
+      hasMore: more,
+      after,
+      offset,
+      selectedIds
+    } = await call('POST', 'datasets/export', { ...body, ...next });
+    questions.push(...data.map(({ question }) => question));
+    next = { after, offset, ...(selectedIds && { selectedIds }) };
+    hasMore = more;
+  }
+  return questions.sort();
+};
+const generated = async body => {
+  await call('POST', 'llamaFactory/generate', body);
+  const rows = JSON.parse(fs.readFileSync(path.join(project, 'alpaca.json'), 'utf8'));
+  return rows.map(({ instruction }) => instruction).sort();
+};
+
+for (const [status, expected] of Object.entries(EXPORTED))
+  test(`the export of ${status} datasets is the same everywhere`, async () => {
+    await addFive();
+    const balance = { balanceMode: true, balanceConfig: [{ tagLabel: 'l', maxCount: 9 }] };
+    assert.deepEqual(await exportAll({ status }), expected);
+    assert.deepEqual(await exportAll({ status, batchSize: 1 }), expected);
+    assert.deepEqual(await exportAll({ status, ...balance, batchSize: 2 }), expected);
+    assert.deepEqual(await generated({ status }), expected);
+    const tags = await call('GET', `datasets/export?status=${status}`);
+    assert.deepEqual(tags, [{ tagLabel: 'l', datasetCount: expected.length }]);
+  });
+
+test('a page from before the update still gets the confirmed ones only', async () => {
+  await addFive();
+  assert.deepEqual(await generated({ confirmedOnly: true }), EXPORTED.confirmed);
+  assert.deepEqual(await generated({ confirmedOnly: false }), EXPORTED.all);
+  const [{ datasetCount }] = await call('GET', 'datasets/export?confirmed=true');
+  assert.equal(datasetCount, 2);
+});
+
+test('selected datasets are exported whatever their verdict', async () => {
+  await addFive();
+  assert.deepEqual(await exportAll({ status: 'ready', selectedIds: ['rejected', 'plain'] }), ['plain', 'rejected']);
+});
+
+test('without the autopilot, all means all', async () => {
+  for (const id of ['a', 'b']) await addDataset(id, { question: id, confirmed: id === 'a' });
+  assert.deepEqual(await exportAll({}), ['a', 'b']);
+});
+
+test('the list, its selection and its next one can be filtered by verdict', async () => {
+  await addFive();
+  const listed = async value => {
+    const { data } = await call('GET', `datasets?aiReview=${value}`);
+    const all = await call('GET', `datasets?aiReview=${value}&selectedAll=1`);
+    const ids = data.map(({ id }) => id).sort();
+    assert.deepEqual(all.map(({ id }) => id).sort(), ids);
+    return ids;
+  };
+  assert.deepEqual(await listed('passed'), ['passed']);
+  assert.deepEqual(await listed('rejected'), ['rejected', 'rescued']);
+  assert.deepEqual(await listed('none'), ['confirmed', 'plain']);
+  const params = { params: { datasetId: 'rescued' } };
+  const next = await call('GET', 'datasets/[datasetId]?operateType=next&aiReview=rejected', undefined, params);
+  assert.equal(next.id, 'rejected');
+});

@@ -20,6 +20,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
       isPrivate,
       formatType,
       systemPrompt,
+      status,
       confirmedOnly,
       includeCOT,
       fileFormat,
@@ -46,8 +47,8 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
       return NextResponse.json({ error: '项目不存在' }, { status: 404 });
     }
 
-    // 获取数据集问题
-    const questions = await getDatasets(projectId, confirmedOnly ? true : undefined);
+    // 获取数据集问题. A page from before the update sends confirmedOnly
+    const questions = await getDatasets(projectId, status ?? (confirmedOnly ? 'confirmed' : 'all'));
     if (!questions || questions.length === 0) {
       return NextResponse.json({ error: '没有可用的数据集问题' }, { status: 400 });
     }

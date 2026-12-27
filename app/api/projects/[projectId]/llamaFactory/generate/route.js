@@ -8,7 +8,7 @@ import { formatDataBatch } from '@/lib/util/datasetFormat';
 
 export const POST = withAuth({ scope: 'project' }, async (request, { projectId }) => {
   try {
-    const { systemPrompt, confirmedOnly, includeCOT, reasoningLanguage } = await request.json();
+    const { systemPrompt, status, confirmedOnly, includeCOT, reasoningLanguage } = await request.json();
 
     const projectPath = await getProjectPath(projectId);
     const configPath = path.join(projectPath, 'dataset_info.json');
@@ -16,8 +16,8 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId }
     const sharegptPath = path.join(projectPath, 'sharegpt.json');
     const multilingualThinkingPath = path.join(projectPath, 'multilingual-thinking.json');
 
-    // 获取数据集
-    let datasets = await getDatasets(projectId, confirmedOnly ? true : undefined);
+    // 获取数据集. A page from before the update sends confirmedOnly
+    let datasets = await getDatasets(projectId, status ?? (confirmedOnly ? 'confirmed' : 'all'));
 
     // 创建 dataset_info.json 配置
     const config = {

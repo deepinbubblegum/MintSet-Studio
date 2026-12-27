@@ -66,7 +66,8 @@ export const GET = withAuth({ scope: 'project' }, async (request, { params }) =>
       scoreRange: searchParams.get('scoreRange'),
       customTag: searchParams.get('customTag'),
       noteKeyword: searchParams.get('noteKeyword'),
-      chunkName: searchParams.get('chunkName')
+      chunkName: searchParams.get('chunkName'),
+      aiReview: searchParams.get('aiReview')
     };
 
     let selectedAll = searchParams.get('selectedAll');

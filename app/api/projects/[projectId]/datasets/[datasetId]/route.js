@@ -29,7 +29,8 @@ export const GET = withAuth(
           scoreRange: searchParams.get('scoreRange'),
           customTag: searchParams.get('customTag'),
           noteKeyword: searchParams.get('noteKeyword'),
-          chunkName: searchParams.get('chunkName')
+          chunkName: searchParams.get('chunkName'),
+          aiReview: searchParams.get('aiReview')
         };
         const data = await getNavigationItems(projectId, datasetId, operateType, filters);
         return NextResponse.json(data);
