@@ -248,6 +248,19 @@ test('the writer is told to keep the language and to add nothing', async () => {
   assert.match(promptOf(ai.requests[1]), /no other facts/i);
 });
 
+test('the prompt that asks for Thai is not used for a dataset without Thai', async () => {
+  const written = async data => {
+    reply({ judge1: [WRONG, OK], writer: [FIXED] });
+    const dataset = await addDataset('d', data);
+    const options = { dataset, writer: models.writer, judges: [models.judge1], language: 'th', projectId };
+    await inTask(() => reviewDataset(options));
+    await db.datasets.deleteMany();
+    return promptOf(ai.requests.at(-2));
+  };
+  assert.doesNotMatch(await written({}), /เขียนผลลัพธ์เป็นภาษาไทย/);
+  assert.match(await written({ question: 'ปีใด' }), /เขียนผลลัพธ์เป็นภาษาไทย/);
+});
+
 test('an answer that cannot be read is asked for once more, and never a verdict', async () => {
   const text = OK.replace('true', '"true"');
   reply({ judge1: [text, text, OK] });

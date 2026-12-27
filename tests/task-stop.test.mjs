@@ -410,7 +410,8 @@ async function seedFor(taskType) {
         data: {
           id,
           projectId,
-          question: 'q',
+          // Not copies of each other: the autopilot rejects a copy without a request
+          question: id,
           answer: 'a',
           model: 'm',
           questionId: '',
