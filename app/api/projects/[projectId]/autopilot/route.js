@@ -5,7 +5,7 @@ import { db } from '@/lib/db/index';
 import { loadModel } from '@/lib/services/model-access';
 import { startTask } from '@/lib/services/tasks';
 import { modelNames, publicTask } from '@/lib/services/task-view';
-import { estimateCalls, MAX_CALLS } from '@/lib/util/autopilot';
+import { estimateCalls, isRouter, MAX_CALLS } from '@/lib/util/autopilot';
 
 /** The last run of the autopilot, and how many datasets have which verdict */
 export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
@@ -21,7 +21,7 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
   const { writerId, judgeIds, maxCalls, includeRejected, language } = await request.json();
   const refuse = error => NextResponse.json({ error }, { status: 400 });
   // The same judge twice is allowed: it is asked twice
-  if (!Array.isArray(judgeIds) || judgeIds.length < 1 || judgeIds.length > 2) return refuse('Choose one or two judges');
+  if (!Array.isArray(judgeIds) || judgeIds.length > 2) return refuse('Choose one or two judges');
   if (!Number.isInteger(maxCalls) || maxCalls > MAX_CALLS) return refuse(`maxCalls must be at most ${MAX_CALLS}`);
 
   const counts = await getAutopilotCounts(projectId);
@@ -34,6 +34,8 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
 
   const own = modelConfigId => loadModel({ projectId, userId: user.id, modelConfigId });
   const [writer, ...judges] = await Promise.all([writerId, ...judgeIds].map(own));
+  // Without judges, the autopilot chooses all models on the server of the writer
+  if (judges.length === 0 && !isRouter(writer)) return refuse('Choose one or two judges');
   const task = await startTask({
     projectId,
     userId: user.id,

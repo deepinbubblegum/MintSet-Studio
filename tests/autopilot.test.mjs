@@ -22,10 +22,11 @@ const { updateUnchangedDataset } = await import('@/lib/db/datasets');
 const { default: LLMClient } = await import('@/lib/llm/core/index');
 const { getDatasetReviewPrompt } = await import('@/lib/llm/prompts/datasetReview');
 const { getPlantedErrorPrompt } = await import('@/lib/llm/prompts/plantedError');
+const { candidatesOf } = await import('@/lib/services/autopilot/pick-models');
 const { examineJudges } = await import('@/lib/services/autopilot/exam');
 const { judge, reviewDataset } = await import('@/lib/services/autopilot/review');
 const { getSourceText } = await import('@/lib/services/datasets/source');
-const { estimateCalls, hasPassedExam } = await import('@/lib/util/autopilot');
+const { estimateCalls, hasPassedExam, isRouter } = await import('@/lib/util/autopilot');
 const { processTask } = await import('@/lib/services/tasks/index');
 const { recoverPendingTasks } = await import('@/lib/services/tasks/recovery');
 const { limitCalls, runTask } = await import('@/lib/services/task-context');
@@ -822,4 +823,134 @@ test('the API gives the answer from before the AI back, once', async () => {
   await addDataset('far', { projectId: 'p2', aiReview: 'passed', aiReviewData });
   await call('POST', 'autopilot/restore', { datasetId: 'far' }, { status: 404 });
   assert.equal((await get('far')).aiReview, 'passed');
+});
+
+test('the models worth trying: a mix of families first, and only those that chat', () => {
+  const list = [
+    'auto',
+    'openrouter/auto',
+    'text-embedding-3-large',
+    'whisper-1',
+    'gpt-5-mini',
+    'google/gemini-3-pro',
+    'google/gemini-3-flash',
+    'gpt-5',
+    'qwen3-8b',
+    'qwen3-235b',
+    'gpt-5'
+  ].map(id => ({ id }));
+  const dear = { id: 'claude-x', pricing: { completion: '0.000075' } };
+  const cheap = { id: 'mistral-x', pricing: { completion: '0.000002' } };
+  assert.deepEqual(candidatesOf([...list, dear, cheap, {}]), [
+    'google/gemini-3-pro',
+    'gpt-5',
+    'qwen3-235b',
+    'mistral-x',
+    'google/gemini-3-flash',
+    'gpt-5-mini',
+    'qwen3-8b'
+  ]);
+  for (const modelId of ['auto', 'AUTO', 'openrouter/auto', 'auto:free']) assert.ok(isRouter({ modelId }), modelId);
+  for (const modelId of ['gpt-5', 'autogen-1', 'my-auto', undefined])
+    assert.ok(!isRouter({ modelId }), String(modelId));
+});
+
+const isWrongInQuiz = messages => /เล่มละ 8 บาท|Yes, cycling|30 วัน/.test(JSON.stringify(messages));
+/** A server with these models behind "auto". Each is a function of the request, and the others do not answer */
+const serve = async servedModels => {
+  await db.modelConfig.update({ where: { id: 'writer' }, data: { modelId: 'auto', modelName: 'auto' } });
+  ai.reply = body => {
+    if (!body.model)
+      return { status: 200, text: JSON.stringify({ data: Object.keys(servedModels).map(id => ({ id })) }) };
+    return servedModels[body.model]?.(body) ?? { status: 400, text: '{"error":{"message":"no such model"}}' };
+  };
+};
+const good = ({ messages }) => (isWrongInQuiz(messages) ? WRONG : OK);
+const AUTOMATIC = { judgeIds: [], detail: {} };
+
+test('automatic: it finds judges and a writer that are fit, without a hand', async () => {
+  await addDatasets(2);
+  await serve({
+    auto: () => OK,
+    dead: () => undefined,
+    lenient: () => OK,
+    strict: () => WRONG,
+    first: good,
+    second: good,
+    third: good
+  });
+  const started = await call('POST', 'autopilot', { ...START, judgeIds: [], maxCalls: 1000 }, { status: 201 });
+  const task = await ended(started.task.id);
+  const { picked, passed, judgedByWriter, standIns } = task.detail;
+  assert.equal(task.status, 1, task.note);
+  assert.deepEqual([passed, judgedByWriter, standIns], [2, false, 0]);
+  assert.deepEqual([...picked.judges, picked.writer].sort(), ['first', 'second', 'third']);
+  const { judges } = JSON.parse((await get('d0')).aiReviewData);
+  assert.deepEqual(judges, picked.judges);
+  assert.ok(asked().filter(model => model === 'dead').length <= 3);
+  // The key goes along to the same server only, and to nobody else
+  assert.ok(ai.requests.every(({ key }) => key === 'secret-key'));
+  assert.ok(!JSON.stringify(await call('GET', 'autopilot')).includes('secret-key'));
+});
+
+for (const [name, served] of Object.entries({
+  'no list': { auto: good },
+  'none that is fit': { auto: good, lenient: () => OK, strict: () => WRONG }
+}))
+  test(`automatic: with ${name}, the server goes on choosing by itself`, async () => {
+    await addDataset('d');
+    await serve(served);
+    const { status, detail } = await runAutopilot(AUTOMATIC);
+    assert.deepEqual([status, detail.passed, detail.judgedByWriter], [1, 1, true]);
+    assert.deepEqual(detail.picked, { judges: [], writer: null });
+    assert.deepEqual(JSON.parse((await get('d')).aiReviewData).judges, ['auto']);
+  });
+
+test('automatic: when a chosen model fails, the server chooses for it, and the verdict names who gave it', async () => {
+  oneAtATime();
+  await addDatasets(6);
+  let isDown = false;
+  const falls = body => (isDown ? undefined : good(body));
+  await serve({ auto: good, falls, steady: good });
+  const { id } = await makeAutopilot({
+    judgeIds: [],
+    detail: { picked: { judges: ['falls', 'steady'], writer: null } }
+  });
+  isDown = true;
+  await processTask(id);
+  const { status, detail } = await getTask(id);
+  assert.deepEqual([status, detail.passed, detail.failed, detail.standIns], [1, 6, 0, 6]);
+  assert.deepEqual(JSON.parse((await get('d5')).aiReviewData).judges, ['auto', 'steady']);
+  // Not asked for ever
+  assert.equal(asked().filter(model => model === 'falls').length, 3);
+  // A restart, or the models that were chosen already, need no list
+  assert.ok(asked().every(Boolean));
+});
+
+test('automatic: the limit also ends the choice, and nothing is judged', async () => {
+  await addDataset('d');
+  await serve({ first: good, second: good, third: good });
+  const { status, detail } = await runAutopilot({ ...AUTOMATIC, maxCalls: 4 });
+  assert.deepEqual([status, detail.stoppedBy, detail.calls, detail.picked], [1, 'limit', 4, undefined]);
+  assert.deepEqual(await verdicts(), { d: '' });
+});
+
+test('automatic: it can be stopped while it chooses', async () => {
+  await addDataset('d');
+  await serve({ first: good, second: good, third: good });
+  const { id } = await makeAutopilot(AUTOMATIC);
+  const release = ai.hold();
+  const running = processTask(id);
+  await ai.waitFor(1);
+  await call('PATCH', 'tasks/[taskId]', { status: 3 }, { params: { taskId: id } });
+  release();
+  await running;
+  assert.equal((await getTask(id)).status, 3);
+  assert.deepEqual(asked(), [undefined]);
+});
+
+test('automatic: the estimate includes the choice', () => {
+  const chosen = estimateCalls(1000, 2);
+  const automatic = estimateCalls(1000, 0);
+  assert.deepEqual([automatic.min, automatic.max - chosen.max, automatic.lowestLimit], [2000, 30, 181]);
 });

@@ -15,7 +15,20 @@ const FAILED = 2;
 export default function RunStatus({ projectId, task, onStopped }) {
   const { t } = useTranslation();
   const detail = parseObject(task.detail);
-  const { step, calls = 0, exam, passed = 0, rejected = 0, failed = 0, stoppedBy, lastError, judgedByWriter } = detail;
+  const {
+    step,
+    calls = 0,
+    exam,
+    passed = 0,
+    rejected = 0,
+    failed = 0,
+    stoppedBy,
+    lastError,
+    judgedByWriter,
+    picked,
+    standIns = 0
+  } = detail;
+  const { modelName } = parseObject(task.modelInfo);
   const isRunning = task.status === RUNNING;
   const isExamFailed = exam?.planted > 0 && !hasPassedExam(exam);
   const isExamining = isRunning && step !== 'review';
@@ -36,7 +49,13 @@ export default function RunStatus({ projectId, task, onStopped }) {
     <Paper variant="outlined" sx={{ p: 3, mb: 3, borderRadius: 3 }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
         <Typography variant="h6">
-          {!isRunning ? t('autopilot.lastRun') : isExamining ? t('autopilot.stepExam') : t('autopilot.stepReview')}
+          {!isRunning
+            ? t('autopilot.lastRun')
+            : step === 'pick'
+              ? t('autopilot.stepPick')
+              : isExamining
+                ? t('autopilot.stepExam')
+                : t('autopilot.stepReview')}
         </Typography>
         {!isRunning && <TaskStatusChip status={task.status} />}
         <Typography color="text.secondary" sx={{ flexGrow: 1 }}>
@@ -58,13 +77,26 @@ export default function RunStatus({ projectId, task, onStopped }) {
       )}
 
       <Stack spacing={1} sx={{ mt: 2 }}>
+        {picked?.judges.length > 0 && (
+          <Alert severity="info">
+            {t('autopilot.picked', { judges: picked.judges.join(', '), writer: picked.writer || modelName })}
+          </Alert>
+        )}
+        {picked?.judges.length === 0 && (
+          <Alert severity="warning">{t('autopilot.pickedNone', { name: modelName })}</Alert>
+        )}
+        {standIns > 0 && (
+          <Alert severity="warning">
+            {t('autopilot.standIns', { total: standIns.toLocaleString(), name: modelName })}
+          </Alert>
+        )}
         {exam?.planted > 0 && (
           <Alert severity={isExamFailed ? 'error' : 'info'}>
             {t('autopilot.exam', exam)} {isExamFailed && t('autopilot.examFailed')}
           </Alert>
         )}
         {exam?.isSkipped && <Alert severity="info">{t('autopilot.examSkipped')}</Alert>}
-        {judgedByWriter && <Alert severity="info">{t('autopilot.judgedByWriter')}</Alert>}
+        {judgedByWriter && !picked && <Alert severity="info">{t('autopilot.judgedByWriter')}</Alert>}
         {stoppedBy === 'limit' && <Alert severity="warning">{t('autopilot.stoppedByLimit')}</Alert>}
         {task.status === FAILED && !isExamFailed && (
           <Alert severity="error">
