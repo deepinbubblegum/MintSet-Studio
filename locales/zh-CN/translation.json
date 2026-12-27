@@ -117,8 +117,10 @@
       "ready": "可用：AI 通过或已确认（{{total}} 条）",
       "confirmed": "仅人工确认（{{total}} 条）",
       "all": "全部（{{total}} 条）",
-      "leftOut": "不包含 AI 淘汰的 {{total}} 条"
-    }
+      "leftOut": "不包含 AI 淘汰的 {{total}} 条",
+      "selected": "将导出所选的 {{total}} 条数据，不论审核结论如何。下面的选项仅用于平衡导出。"
+    },
+    "changedMeanwhile": "该数据在此期间已被修改，请重新查看。"
   },
   "language": {
     "switcherTitle": "切换语言 / Change Language / Dil Değiştir",

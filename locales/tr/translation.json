@@ -117,8 +117,10 @@
       "ready": "Hazır: yapay zekânın geçirdiği veya onaylanan ({{total}})",
       "confirmed": "Yalnızca bir kişinin onayladıkları ({{total}})",
       "all": "Tümü ({{total}})",
-      "leftOut": "Yapay zekânın elediği {{total}} veri seti dahil edilmez"
-    }
+      "leftOut": "Yapay zekânın elediği {{total}} veri seti dahil edilmez",
+      "selected": "Seçilen {{total}} veri seti, kararı ne olursa olsun dışa aktarılır. Aşağıdaki seçim yalnızca dengeli dışa aktarma içindir."
+    },
+    "changedMeanwhile": "Veri seti bu arada değiştirildi. Lütfen yeniden bakın."
   },
   "language": {
     "switcherTitle": "Dil Değiştir / Change Language / 切换语言",

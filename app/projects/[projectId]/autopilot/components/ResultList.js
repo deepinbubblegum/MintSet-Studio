@@ -46,12 +46,15 @@ function Item({ projectId, item, onChanged }) {
       onChanged();
     } catch (error) {
       console.error('Failed to change the dataset:', error);
-      toast.error(t('autopilot.actionError'));
+      const isChanged = error.response?.status === 409;
+      toast.error(t(isChanged ? 'autopilot.changedMeanwhile' : 'autopilot.actionError'));
+      if (isChanged) onChanged();
     } finally {
       setIsSaving(false);
     }
   };
-  const use = () => axios.patch(`/api/projects/${projectId}/datasets?id=${id}`, { confirmed: true });
+  const use = () =>
+    axios.patch(`/api/projects/${projectId}/datasets?id=${id}`, { confirmed: true, shown: { question, answer, cot } });
   const restore = () => axios.post(`/api/projects/${projectId}/autopilot/restore`, { datasetId: id });
 
   return (

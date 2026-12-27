@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Alert, Box, Button, LinearProgress, Paper, Stack, Typography } from '@mui/material';
 import StopIcon from '@mui/icons-material/Stop';
 import TaskStatusChip from '@/components/tasks/TaskStatusChip';
+import { hasPassedExam } from '@/lib/util/autopilot';
 import { parseObject } from '@/lib/util/parse-object';
 
 const RUNNING = 0;
@@ -16,8 +17,7 @@ export default function RunStatus({ projectId, task, onStopped }) {
   const detail = parseObject(task.detail);
   const { step, calls = 0, exam, passed = 0, rejected = 0, failed = 0, stoppedBy, lastError, judgedByWriter } = detail;
   const isRunning = task.status === RUNNING;
-  // The step stays "exam" until the judges have passed it
-  const isExamFailed = task.status === FAILED && exam?.planted > 0 && passed + rejected + failed === 0;
+  const isExamFailed = exam?.planted > 0 && !hasPassedExam(exam);
   const isExamining = isRunning && step !== 'review';
   const { completedCount, totalCount } = task;
 

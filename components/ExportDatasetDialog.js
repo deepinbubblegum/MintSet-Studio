@@ -2,14 +2,25 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Dialog, DialogTitle, DialogContent, Box, LinearProgress, MenuItem, Tabs, Tab, TextField } from '@mui/material';
+import {
+  Alert,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  Box,
+  LinearProgress,
+  MenuItem,
+  Tabs,
+  Tab,
+  TextField
+} from '@mui/material';
 
 // 导入拆分后的组件
 import LocalExportTab from './export/LocalExportTab';
 import LlamaFactoryTab from './export/LlamaFactoryTab';
 import HuggingFaceTab from './export/HuggingFaceTab';
 
-const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
+const ExportDatasetDialog = ({ open, onClose, onExport, projectId, selectedCount }) => {
   const { t } = useTranslation();
   const [formatType, setFormatType] = useState('alpaca');
   const [systemPrompt, setSystemPrompt] = useState('');
@@ -174,6 +185,11 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
           </Tabs>
         </Box>
 
+        {currentTab === 0 && selectedCount > 0 && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t('autopilot.exportStatus.selected', { total: selectedCount.toLocaleString() })}
+          </Alert>
+        )}
         {counts === undefined ? (
           <LinearProgress sx={{ my: 4 }} />
         ) : (

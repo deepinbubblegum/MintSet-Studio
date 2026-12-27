@@ -4,7 +4,8 @@ import {
   getDatasetsByPagination,
   getDatasetsIds,
   getDatasetsById,
-  updateDataset
+  updateDataset,
+  updateUnchangedDataset
 } from '@/lib/db/datasets';
 import datasetService from '@/lib/services/datasets';
 import { withAuth } from '@/lib/auth/guard';
@@ -132,7 +133,7 @@ export const PATCH = withAuth({ scope: 'project', ids: { query: { id: 'datasets'
   try {
     const { searchParams } = new URL(request.url);
     const datasetId = searchParams.get('id');
-    const { answer, cot, question, confirmed } = await request.json();
+    const { answer, cot, question, confirmed, shown } = await request.json();
     if (!datasetId) {
       return NextResponse.json(
         {
@@ -150,6 +151,15 @@ export const PATCH = withAuth({ scope: 'project', ids: { query: { id: 'datasets'
         },
         { status: 404 }
       );
+    }
+    // What the person saw when they confirmed. The autopilot may have rewritten it since
+    if (shown) {
+      const { question, answer, cot, aiReview, aiReviewData } = dataset;
+      const isSame = shown.question === question && shown.answer === answer && shown.cot === cot;
+      const given = { id: datasetId, question, answer, cot };
+      if (!isSame || !(await updateUnchangedDataset(given, { confirmed, aiReview, aiReviewData })))
+        return NextResponse.json({ error: 'The dataset was changed meanwhile' }, { status: 409 });
+      return NextResponse.json({ success: true });
     }
     // 保存更新后的数据集列表，undefined 的字段不会更新
     await updateDataset({

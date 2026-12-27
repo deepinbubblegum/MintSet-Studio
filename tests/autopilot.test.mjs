@@ -22,10 +22,10 @@ const { updateUnchangedDataset } = await import('@/lib/db/datasets');
 const { default: LLMClient } = await import('@/lib/llm/core/index');
 const { getDatasetReviewPrompt } = await import('@/lib/llm/prompts/datasetReview');
 const { getPlantedErrorPrompt } = await import('@/lib/llm/prompts/plantedError');
-const { examineJudges, hasPassedExam } = await import('@/lib/services/autopilot/exam');
+const { examineJudges } = await import('@/lib/services/autopilot/exam');
 const { judge, reviewDataset } = await import('@/lib/services/autopilot/review');
 const { getSourceText } = await import('@/lib/services/datasets/source');
-const { estimateCalls } = await import('@/lib/util/autopilot');
+const { estimateCalls, hasPassedExam } = await import('@/lib/util/autopilot');
 const { processTask } = await import('@/lib/services/tasks/index');
 const { recoverPendingTasks } = await import('@/lib/services/tasks/recovery');
 const { limitCalls, runTask } = await import('@/lib/services/task-context');
@@ -134,6 +134,20 @@ test('a verdict belongs to the text it was given for', async () => {
   assert.equal((await get('d')).aiReview, '');
 });
 
+test('a person confirms only what was on their screen', async () => {
+  await addDataset('d', { answer: 'rewritten', cot: 'new' });
+  const shown = { question: 'question d', answer: 'answer d', cot: '' };
+  await call('PATCH', 'datasets?id=d', { confirmed: true, shown }, { status: 409 });
+  assert.equal((await get('d')).confirmed, false);
+  await call('PATCH', 'datasets?id=d', { confirmed: true, shown: { ...shown, answer: { not: '' } } }, { status: 409 });
+  await call('PATCH', 'datasets?id=d', { confirmed: true, shown: { ...shown, answer: 'rewritten', cot: 'new' } });
+  assert.equal((await get('d')).confirmed, true);
+  // A page from before the update
+  await addDataset('old');
+  await call('PATCH', 'datasets?id=old', { confirmed: true });
+  assert.equal((await get('old')).confirmed, true);
+});
+
 test('never more requests than the limit, retries included', async () => {
   ai.reply = () => ({ status: 500, text: '{"error":{"message":"busy"}}' });
   let limit;
@@ -150,10 +164,19 @@ test('work without a limit is not counted', async () => {
 });
 
 test('the prompts hold the texts as they are, in every language', async () => {
-  const texts = { source: 'S $& {{answer}}', question: 'Q', answer: 'A' };
+  const texts = { source: 'S $& {{answer}}', question: 'Q', answer: 'A', cot: 'THOUGHT' };
   for (const language of ['zh-CN', 'en', 'tr', 'th']) {
     const review = await getDatasetReviewPrompt(language, texts, projectId);
-    for (const part of ['<source>', 'S $& {{answer}}', 'questionOk', 'correct', 'supported', 'complete', 'reason'])
+    for (const part of [
+      '<source>',
+      'S $& {{answer}}',
+      'THOUGHT',
+      'questionOk',
+      'correct',
+      'supported',
+      'complete',
+      'reason'
+    ])
       assert.ok(review.includes(part), `${language}: ${part}`);
     const planted = await getPlantedErrorPrompt(language, texts, projectId);
     for (const part of ['"answer"', '"change"']) assert.ok(planted.includes(part), `${language}: ${part}`);
@@ -202,6 +225,27 @@ test('the reason goes to the writer, and a thought is not made up', async () => 
   assert.equal((await review()).cot, '');
   assert.match(promptOf(ai.requests[1]), /the year is wrong/);
   assert.match(promptOf(ai.requests[1]), /source of d/);
+});
+
+test('the judges see the thought, and the writer has to give a new one as text', async () => {
+  reply({ judge1: [WRONG, OK], judge2: [OK], writer: ['{"answer":"1960"}', '{"answer":"1960","cot":"so 1960"}'] });
+  const { answer, cot } = await review({ answer: '1950', cot: 'so 1950' });
+  assert.deepEqual([answer, cot], ['1960', 'so 1960']);
+  assert.deepEqual(asked(), ['judge1', 'writer', 'writer', 'judge1', 'judge2']);
+  assert.match(promptOf(ai.requests[0]), /so 1950/);
+  assert.match(promptOf(ai.requests[3]), /so 1960/);
+
+  await db.datasets.deleteMany();
+  const parts = '{"answer":"1960","cot":{"step1":"x"}}';
+  reply({ judge1: [WRONG], writer: [parts, parts] });
+  await assert.rejects(review({ cot: 'so 1950' }));
+});
+
+test('the writer is told to keep the language and to add nothing', async () => {
+  reply({ judge1: [WRONG, OK], judge2: [OK], writer: [FIXED] });
+  await review();
+  assert.match(promptOf(ai.requests[1]), /keep the language/i);
+  assert.match(promptOf(ai.requests[1]), /no other facts/i);
 });
 
 test('an answer that cannot be read is asked for once more, and never a verdict', async () => {
@@ -323,6 +367,11 @@ test('the exam of 60 datasets asks about 50, and nothing is stored', async () =>
   assert.deepEqual(await db.datasets.findMany({ orderBy: { id: 'asc' } }), before);
 });
 
+test('an exam in which one of ten fails still counts', async () => {
+  ai.reply = body => (asksAbout('d3', body) ? { status: 400, text: '{"error":{"message":"filtered"}}' } : honest(body));
+  assert.deepEqual(await examine(await addDatasets(10)), { planted: 9, caught: 9 });
+});
+
 test('an exam that the AI could not take is an error', async () => {
   ai.reply = () => ({ status: 401, text: '{"error":{"message":"no credit"}}' });
   await assert.rejects(examine(await addDatasets(12)), /no credit/);
@@ -412,11 +461,12 @@ test('autopilot: what a person confirms before its turn is not paid for', async 
   const task = await makeAutopilot();
   const running = processTask(task.id);
   await ai.waitFor(1);
-  await db.datasets.update({ where: { id: 'b' }, data: { confirmed: true } });
+  const [first, second] = asksAbout('a', ai.requests[0].body) ? ['a', 'b'] : ['b', 'a'];
+  await db.datasets.update({ where: { id: second }, data: { confirmed: true } });
   release();
   await running;
   assert.equal(ai.requests.length, 2);
-  assert.deepEqual(await verdicts(), { a: 'passed', b: '' });
+  assert.deepEqual({ ...(await verdicts()) }, { [first]: 'passed', [second]: '' });
 });
 
 test('autopilot: an AI that fails rejects nothing', async () => {
@@ -443,6 +493,36 @@ test('autopilot: ten failures in a row stop the task', async () => {
   ai.reply = () => ({ status: 401, text: '{"error":{"message":"no credit"}}' });
   const { status, detail } = await runAutopilot();
   assert.deepEqual([status, detail.failed, ai.requests.length], [2, 10, 10]);
+});
+
+test('autopilot: the oldest ones that always fail do not keep the others from their turn', async () => {
+  oneAtATime();
+  const day = n => ({ createAt: new Date(2026, 0, n) });
+  for (let i = 0; i < 30; i++) await addDataset(`${i < 10 ? 'bad' : 'good'}${i}`, day(i + 1));
+  ai.reply = body => (/question bad/.test(promptOf({ body })) ? 'no JSON' : OK);
+  const { status, detail } = await runAutopilot();
+  assert.deepEqual([status, detail.passed, detail.failed], [1, 20, 10]);
+});
+
+test('autopilot: a template asks the same about many texts, and needs its text', async () => {
+  const chunk = { projectId, fileId: 'f', fileName: 'f', summary: '', size: 1, name: 'c1', content: 'x' };
+  await db.chunks.create({ data: { ...chunk, id: 'c' } });
+  const question = 'What is the mood of the text?';
+  for (const id of ['a', 'b', 'c']) {
+    const templateId = 'template';
+    await db.questions.create({ data: { id: `q${id}`, projectId, chunkId: 'c', question, label: 'l', templateId } });
+    await addDataset(id, { questionId: `q${id}`, question, answer: 'positive' });
+  }
+  ai.reply = () => BAD_QUESTION;
+  await runAutopilot();
+  assert.deepEqual(await verdicts(), { a: 'passed', b: 'passed', c: 'passed' });
+});
+
+test('autopilot: extra copies take no exam', async () => {
+  await addDataset('kept', { question: 'What?', answer: 'This.', aiReview: 'passed' });
+  await addDatasets(12, { question: 'What?', answer: 'This.' });
+  const { status, detail } = await runAutopilot({ detail: {} });
+  assert.deepEqual([status, detail.rejected, ai.requests.length], [1, 12, 0]);
 });
 
 test('autopilot: judges that accept planted errors change nothing', async () => {

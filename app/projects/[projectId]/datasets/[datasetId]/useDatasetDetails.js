@@ -119,9 +119,15 @@ export default function useDatasetDetails(projectId, datasetId) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          confirmed: true
+          confirmed: true,
+          shown: { question: currentDataset.question, answer: currentDataset.answer, cot: currentDataset.cot }
         })
       });
+
+      if (response.status === 409) {
+        await fetchDatasets(true);
+        throw new Error(t('autopilot.changedMeanwhile'));
+      }
 
       if (!response.ok) {
         throw new Error(t('questions.operationFailed'));

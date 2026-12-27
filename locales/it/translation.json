@@ -117,8 +117,10 @@
       "ready": "Pronti: superati (IA) o confermati ({{total}})",
       "confirmed": "Solo quelli confermati da una persona ({{total}})",
       "all": "Tutti ({{total}})",
-      "leftOut": "Sono esclusi {{total}} scartati dall’IA"
-    }
+      "leftOut": "Sono esclusi {{total}} scartati dall’IA",
+      "selected": "I {{total}} dataset selezionati vengono esportati qualunque sia il loro esito. La scelta qui sotto vale solo per l’esportazione bilanciata."
+    },
+    "changedMeanwhile": "Il dataset è stato modificato nel frattempo. Controllalo di nuovo."
   },
   "language": {
     "english": "Inglese",

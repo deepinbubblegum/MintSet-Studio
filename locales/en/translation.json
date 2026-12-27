@@ -117,8 +117,10 @@
       "ready": "Ready: passed by AI or confirmed ({{total}})",
       "confirmed": "Only those that a person confirmed ({{total}})",
       "all": "All ({{total}})",
-      "leftOut": "{{total}} that the AI rejected are left out"
-    }
+      "leftOut": "{{total}} that the AI rejected are left out",
+      "selected": "The {{total}} selected datasets are exported, whatever their verdict. The choice below is only for the balanced export."
+    },
+    "changedMeanwhile": "The dataset was changed meanwhile. Look at it again."
   },
   "language": {
     "switcherTitle": "Change Language / 切换语言 / Dil Değiştir",

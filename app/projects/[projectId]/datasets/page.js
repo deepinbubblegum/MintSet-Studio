@@ -577,6 +577,7 @@ export default function DatasetsPage() {
         onClose={handleCloseExportDialog}
         onExport={handleExportDatasets}
         projectId={projectId}
+        selectedCount={selectedIds.length}
       />
 
       <ImportDatasetDialog

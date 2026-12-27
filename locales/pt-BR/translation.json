@@ -117,8 +117,10 @@
       "ready": "Prontos: aprovados pela IA ou confirmados ({{total}})",
       "confirmed": "Somente os confirmados por uma pessoa ({{total}})",
       "all": "Todos ({{total}})",
-      "leftOut": "{{total}} rejeitados pela IA ficam de fora"
-    }
+      "leftOut": "{{total}} rejeitados pela IA ficam de fora",
+      "selected": "Os {{total}} conjuntos selecionados são exportados, seja qual for o resultado. A escolha abaixo vale só para a exportação balanceada."
+    },
+    "changedMeanwhile": "O conjunto de dados foi alterado nesse meio-tempo. Veja-o novamente."
   },
   "language": {
     "switcherTitle": "Mudar Idioma / Change Language / Dil Değiştir",
