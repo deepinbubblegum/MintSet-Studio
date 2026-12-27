@@ -25,6 +25,7 @@ const { getPlantedErrorPrompt } = await import('@/lib/llm/prompts/plantedError')
 const { examineJudges, hasPassedExam } = await import('@/lib/services/autopilot/exam');
 const { judge, reviewDataset } = await import('@/lib/services/autopilot/review');
 const { getSourceText } = await import('@/lib/services/datasets/source');
+const { estimateCalls } = await import('@/lib/util/autopilot');
 const { processTask } = await import('@/lib/services/tasks/index');
 const { recoverPendingTasks } = await import('@/lib/services/tasks/recovery');
 const { limitCalls, runTask } = await import('@/lib/services/task-context');
@@ -628,6 +629,19 @@ const ended = async id => {
   for (let i = 0; i < 100 && (await getTask(id)).status === 0; i++) await new Promise(r => setTimeout(r, 50));
   return getTask(id);
 };
+
+test('the estimate of a run', () => {
+  assert.deepEqual(estimateCalls(1000, 2), { min: 2000, max: 8150, suggested: 5150, lowestLimit: 151 });
+  assert.deepEqual(estimateCalls(9, 1), { min: 9, max: 45, suggested: 195, lowestLimit: 1 });
+  assert.equal(estimateCalls(500_000, 2).suggested, 1_000_000);
+});
+
+test('autopilot: a run tells when the writer is its only judge', async () => {
+  await addDataset('d');
+  ai.reply = () => OK;
+  assert.equal((await runAutopilot({ judgeIds: ['writer'] })).detail.judgedByWriter, true);
+  assert.equal((await runAutopilot({ judgeIds: ['writer', 'judge1'] })).detail.judgedByWriter, false);
+});
 
 test('the API starts a run, and shows it without keys', async () => {
   await addDatasets(3);

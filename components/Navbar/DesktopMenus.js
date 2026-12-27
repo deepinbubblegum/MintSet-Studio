@@ -8,6 +8,7 @@ import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import ImageIcon from '@mui/icons-material/Image';
 import DatasetOutlinedIcon from '@mui/icons-material/DatasetOutlined';
 import ChatIcon from '@mui/icons-material/Chat';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import StorageIcon from '@mui/icons-material/Storage';
@@ -132,6 +133,21 @@ export default function DesktopMenus({
             primary={t('datasets.singleTurn', '单轮问答数据集')}
             primaryTypographyProps={styles.smallListItemTextStyles}
           />
+        </MenuItem>
+        <Divider sx={{ my: 0.5, mx: 1 }} />
+        <MenuItem
+          component={Link}
+          href={`/projects/${currentProject}/autopilot`}
+          onClick={() => {
+            onNavigateStart?.();
+            handleMenuClose();
+          }}
+          sx={styles.getSimpleMenuItemStyles(theme)}
+        >
+          <ListItemIcon sx={styles.smallListItemIconStyles}>
+            <AutoFixHighIcon fontSize="small" sx={styles.getPrimaryIconColorStyles(theme)} />
+          </ListItemIcon>
+          <ListItemText primary={t('autopilot.menu')} primaryTypographyProps={styles.smallListItemTextStyles} />
         </MenuItem>
         <Divider sx={{ my: 0.5, mx: 1 }} />
         <MenuItem

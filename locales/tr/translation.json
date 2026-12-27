@@ -57,6 +57,69 @@
       "unconfirmed": "Henüz onaylanmadı"
     }
   },
+  "autopilot": {
+    "menu": "Otomatik pilot",
+    "subtitle": "Yapay zekâ veri setlerinizi denetler, düzeltir ve ayıklar; siz yalnızca istediklerinize bakarsınız.",
+    "writer": "Yazar (cevapları düzeltir)",
+    "judge1": "Denetçi 1",
+    "judge2": "Denetçi 2",
+    "toJudge": "Denetlenecek veri seti: {{total}}",
+    "estimate": "Yaklaşık {{min}}–{{max}} yapay zekâ isteği",
+    "maxCalls": "Yapay zekâ isteği sınırı",
+    "maxCallsError": "{{min}} ile {{max}} arasında bir tam sayı girin",
+    "includeRejected": "Elenenleri yeniden denetle ({{total}})",
+    "start": "Başlat",
+    "startError": "Çalışma başlatılamadı",
+    "sameModel": "Bir model kendi hatalarını kabul etme eğilimindedir. Her rol için farklı model daha iyi denetler.",
+    "oneModel": "Hazır yalnızca bir modeliniz var; bu yüzden her veri seti, onu düzelten model tarafından bir kez denetlenir. Daha iyi denetim için bir model daha ekleyin.",
+    "noModel": "Önce anahtarıyla birlikte bir model ayarlayın.",
+    "modelSettings": "Model ayarları",
+    "nothingToJudge": "Her veri setinin bir kararı var ya da onaylanmış.",
+    "emptyProject": "Henüz veri seti yok. Önce oluşturun veya içe aktarın.",
+    "stepExam": "Denetçiler yanlış cevaplarla sınanıyor…",
+    "stepReview": "Denetleniyor",
+    "usedCalls": "{{used}} yapay zekâ isteği kullanıldı",
+    "stop": "Durdur",
+    "lastRun": "Son çalışma",
+    "exam": "Denetçiler, bilerek yanlış yazılan {{planted}} cevaptan {{caught}} tanesini fark etti. Bu, verinizin doğruluğunu değil, bu tür hataları ne kadar iyi fark ettiklerini gösterir.",
+    "examSkipped": "Denetçiler sınanmadı: bunun için çok az cevap vardı.",
+    "examFailed": "En az %80’ini fark etmeleri gerekir; bu yüzden hiçbir şey değiştirilmedi. Denetçi olarak başka modeller seçin.",
+    "stoppedByLimit": "Yapay zekâ isteği sınırında durdu. Kalanlara devam etmek için yeniden başlatın.",
+    "someFailed": "{{failed}} tanesi denetlenemedi ve sonraki çalışmaya kaldı: {{reason}}",
+    "runFailed": "Çalışma başarısız oldu: {{reason}}",
+    "manyRejected": "Yarısından fazlası elendi. Cevap istemi, yazar model veya denetçilerin katılığı değiştirilmeli olabilir.",
+    "caution": "İki denetçi aynı anda yanılabilir; yanlış belge yanlış cevap verir. Hukuk, tıp veya finans verilerinde örnekleri bir kişiye kontrol ettirin.",
+    "judgedByWriter": "Yazan modelin kendisi tarafından denetlendi",
+    "loadError": "Sonuçlar yüklenemedi",
+    "empty": "Burada bir şey yok",
+    "reason": "Neden: {{reason}}",
+    "judges": "Denetleyen: {{names}}",
+    "compare": "Önce ve sonrayı karşılaştır",
+    "before": "Önce",
+    "after": "Sonra",
+    "restore": "Önceki cevabı geri al",
+    "use": "Bunu kullan",
+    "actionError": "İşlem başarısız oldu",
+    "export": "Dışa aktarmaya git",
+    "views": {
+      "passed": "Geçen",
+      "fixed": "Yapay zekânın düzelttiği",
+      "rejected": "Elenen",
+      "unreviewed": "Denetlenmeyen"
+    },
+    "badge": {
+      "passed": "Yapay zekâ onayladı",
+      "rejected": "Yapay zekâ eledi"
+    },
+    "filterLabel": "Otomatik pilot kararı",
+    "exportStatus": {
+      "label": "Hangi veri setleri",
+      "ready": "Hazır: yapay zekânın geçirdiği veya onaylanan ({{total}})",
+      "confirmed": "Yalnızca bir kişinin onayladıkları ({{total}})",
+      "all": "Tümü ({{total}})",
+      "leftOut": "Yapay zekânın elediği {{total}} veri seti dahil edilmez"
+    }
+  },
   "language": {
     "switcherTitle": "Dil Değiştir / Change Language / 切换语言",
     "english": "İngilizce",
@@ -1143,7 +1206,8 @@
       "multi-turn-generation": "Çok Turlu Oluşturma",
       "image-question-generation": "Görsel Soru Oluşturma",
       "data-distillation": "Veri Damıtma",
-      "pdf-processing": "PDF İşleme"
+      "pdf-processing": "PDF İşleme",
+      "autopilot": "Otomatik pilot"
     },
     "filters": {
       "status": "Görev Durumu",

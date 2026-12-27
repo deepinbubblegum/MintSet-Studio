@@ -25,6 +25,7 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import ScienceOutlinedIcon from '@mui/icons-material/ScienceOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ChatIcon from '@mui/icons-material/Chat';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import ImageIcon from '@mui/icons-material/Image';
 import StorageIcon from '@mui/icons-material/Storage';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
@@ -206,6 +207,17 @@ export default function MobileDrawer({
                 primary={t('datasets.singleTurn', '单轮问答数据集')}
                 primaryTypographyProps={styles.smallListItemTextStyles}
               />
+            </ListItemButton>
+            <ListItemButton
+              sx={styles.getDrawerSubmenuItemStyles(theme)}
+              component={Link}
+              href={`/projects/${currentProject}/autopilot`}
+              onClick={handleNavigateStart}
+            >
+              <ListItemIcon sx={styles.smallListItemIconStyles}>
+                <AutoFixHighIcon fontSize="small" />
+              </ListItemIcon>
+              <ListItemText primary={t('autopilot.menu')} primaryTypographyProps={styles.smallListItemTextStyles} />
             </ListItemButton>
             <ListItemButton
               sx={styles.getDrawerSubmenuItemStyles(theme)}

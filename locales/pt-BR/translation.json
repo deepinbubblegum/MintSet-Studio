@@ -57,6 +57,69 @@
       "unconfirmed": "Ainda não confirmado"
     }
   },
+  "autopilot": {
+    "menu": "Piloto automático",
+    "subtitle": "A IA verifica, corrige e seleciona os conjuntos de dados; você só olha o que quiser.",
+    "writer": "Redator (corrige as respostas)",
+    "judge1": "Avaliador 1",
+    "judge2": "Avaliador 2",
+    "toJudge": "Conjuntos de dados a avaliar: {{total}}",
+    "estimate": "Cerca de {{min}}–{{max}} solicitações à IA",
+    "maxCalls": "Limite de solicitações à IA",
+    "maxCallsError": "Digite um número inteiro de {{min}} a {{max}}",
+    "includeRejected": "Avaliar novamente os rejeitados ({{total}})",
+    "start": "Iniciar",
+    "startError": "Não foi possível iniciar a execução",
+    "sameModel": "Um modelo tende a aceitar os próprios erros. Modelos diferentes para cada função avaliam melhor.",
+    "oneModel": "Você tem apenas um modelo pronto, então cada conjunto é avaliado uma vez, pelo modelo que o corrige. Adicione outro para uma verificação melhor.",
+    "noModel": "Configure primeiro um modelo com sua chave.",
+    "modelSettings": "Configurações do modelo",
+    "nothingToJudge": "Todos os conjuntos já têm um resultado ou estão confirmados.",
+    "emptyProject": "Ainda não há conjuntos de dados. Gere ou importe alguns primeiro.",
+    "stepExam": "Testando os avaliadores com respostas erradas…",
+    "stepReview": "Avaliando",
+    "usedCalls": "{{used}} solicitações à IA usadas",
+    "stop": "Parar",
+    "lastRun": "Última execução",
+    "exam": "Os avaliadores perceberam {{caught}} de {{planted}} respostas erradas de propósito. Isso indica o quanto percebem esses erros, não o quanto seus dados estão corretos.",
+    "examSkipped": "Os avaliadores não foram testados: havia poucas respostas para isso.",
+    "examFailed": "Eles precisam perceber pelo menos 80%, então nada foi alterado. Escolha outros modelos como avaliadores.",
+    "stoppedByLimit": "Parou no limite de solicitações à IA. Inicie novamente para continuar com o restante.",
+    "someFailed": "{{failed}} não puderam ser avaliados e ficam para a próxima execução: {{reason}}",
+    "runFailed": "A execução falhou: {{reason}}",
+    "manyRejected": "Mais da metade foi rejeitada. Talvez seja preciso mudar o prompt das respostas, o redator ou o rigor dos avaliadores.",
+    "caution": "Dois avaliadores podem errar juntos, e um documento errado gera respostas erradas. Peça a uma pessoa que verifique amostras de dados jurídicos, médicos ou financeiros.",
+    "judgedByWriter": "Avaliado pelo mesmo modelo que escreve",
+    "loadError": "Não foi possível carregar os resultados",
+    "empty": "Nada aqui",
+    "reason": "Motivo: {{reason}}",
+    "judges": "Avaliado por {{names}}",
+    "compare": "Comparar antes e depois",
+    "before": "Antes",
+    "after": "Depois",
+    "restore": "Restaurar a resposta anterior",
+    "use": "Usar este",
+    "actionError": "Não funcionou",
+    "export": "Ir para exportação",
+    "views": {
+      "passed": "Aprovados",
+      "fixed": "Corrigidos pela IA",
+      "rejected": "Rejeitados",
+      "unreviewed": "Não avaliados"
+    },
+    "badge": {
+      "passed": "Aprovado pela IA",
+      "rejected": "Rejeitado pela IA"
+    },
+    "filterLabel": "Resultado do piloto automático",
+    "exportStatus": {
+      "label": "Quais conjuntos de dados",
+      "ready": "Prontos: aprovados pela IA ou confirmados ({{total}})",
+      "confirmed": "Somente os confirmados por uma pessoa ({{total}})",
+      "all": "Todos ({{total}})",
+      "leftOut": "{{total}} rejeitados pela IA ficam de fora"
+    }
+  },
   "language": {
     "switcherTitle": "Mudar Idioma / Change Language / Dil Değiştir",
     "english": "Inglês",
@@ -1126,7 +1189,8 @@
       "eval-generation": "Geração de Conjunto de Avaliação",
       "image-question-generation": "Geração de Perguntas de Imagem",
       "data-distillation": "Destilação de Dados",
-      "pdf-processing": "Análise de PDF"
+      "pdf-processing": "Análise de PDF",
+      "autopilot": "Piloto automático"
     },
     "filters": {
       "status": "Status da Tarefa",

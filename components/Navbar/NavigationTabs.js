@@ -35,7 +35,7 @@ export default function NavigationTabs({
     if (pathname.includes('/eval-datasets') || pathname.includes('/eval-tasks')) {
       return 'eval';
     }
-    if (['/datasets', '/multi-turn', '/image-datasets', '/quality'].some(part => pathname.includes(part))) {
+    if (['/datasets', '/multi-turn', '/image-datasets', '/quality', '/autopilot'].some(part => pathname.includes(part))) {
       return 'datasets';
     }
     if (pathname.includes('/text-split') || pathname.includes('/images')) {

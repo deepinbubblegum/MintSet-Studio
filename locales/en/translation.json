@@ -57,6 +57,69 @@
       "unconfirmed": "Not yet marked as confirmed"
     }
   },
+  "autopilot": {
+    "menu": "Autopilot",
+    "subtitle": "AI checks, corrects and sorts your datasets, so that you only look at what you want to.",
+    "writer": "Writer",
+    "judge1": "Judge 1",
+    "judge2": "Judge 2",
+    "toJudge": "{{total}} datasets to judge",
+    "estimate": "About {{min}}–{{max}} AI requests",
+    "maxCalls": "Limit of AI requests",
+    "maxCallsError": "Enter a whole number from {{min}} to {{max}}",
+    "includeRejected": "Judge the rejected ones again ({{total}})",
+    "start": "Start",
+    "startError": "The run could not be started",
+    "sameModel": "A model tends to accept its own mistakes. Different models for each role judge better.",
+    "oneModel": "You have only one model that is ready, so each dataset is judged once, by the model that corrects it. Add another one for a better check.",
+    "noModel": "Set up a model with its key first.",
+    "modelSettings": "Model settings",
+    "nothingToJudge": "Every dataset has a verdict or is confirmed.",
+    "emptyProject": "There are no datasets yet. Generate or import some first.",
+    "stepExam": "Examining the judges with wrong answers…",
+    "stepReview": "Judging",
+    "usedCalls": "{{used}} AI requests used",
+    "stop": "Stop",
+    "lastRun": "Last run",
+    "exam": "The judges noticed {{caught}} of {{planted}} answers that were made wrong on purpose. This tells how well they notice such errors, not how correct your data is.",
+    "examSkipped": "The judges were not examined: there were too few answers for it.",
+    "examFailed": "They have to notice at least 80%, so nothing was changed. Choose other models as judges.",
+    "stoppedByLimit": "Stopped at the limit of AI requests. Start again to go on with the rest.",
+    "someFailed": "{{failed}} could not be judged and are left for the next run: {{reason}}",
+    "runFailed": "The run failed: {{reason}}",
+    "manyRejected": "More than half were rejected. The prompt for the answers, the writer or the strictness of the judges may need a change.",
+    "caution": "Two judges can be wrong together, and a wrong document gives wrong answers. Have a person check samples of legal, medical or financial data.",
+    "judgedByWriter": "Judged by the same model that writes",
+    "loadError": "The results could not be loaded",
+    "empty": "Nothing here",
+    "reason": "Reason: {{reason}}",
+    "judges": "Judged by {{names}}",
+    "compare": "Compare before and after",
+    "before": "Before",
+    "after": "After",
+    "restore": "Take the earlier answer back",
+    "use": "Use this one",
+    "actionError": "That did not work",
+    "export": "Go to export",
+    "views": {
+      "passed": "Passed",
+      "fixed": "Corrected by AI",
+      "rejected": "Rejected",
+      "unreviewed": "Not judged"
+    },
+    "badge": {
+      "passed": "Passed by AI",
+      "rejected": "Rejected by AI"
+    },
+    "filterLabel": "Verdict of the autopilot",
+    "exportStatus": {
+      "label": "Which datasets",
+      "ready": "Ready: passed by AI or confirmed ({{total}})",
+      "confirmed": "Only those that a person confirmed ({{total}})",
+      "all": "All ({{total}})",
+      "leftOut": "{{total}} that the AI rejected are left out"
+    }
+  },
   "language": {
     "switcherTitle": "Change Language / 切换语言 / Dil Değiştir",
     "english": "English",
@@ -1143,7 +1206,8 @@
       "multi-turn-generation": "Multi-turn Generation",
       "image-question-generation": "Image Question Generation",
       "data-distillation": "Data Distillation",
-      "pdf-processing": "PDF Processing"
+      "pdf-processing": "PDF Processing",
+      "autopilot": "Autopilot"
     },
     "filters": {
       "status": "Task Status",

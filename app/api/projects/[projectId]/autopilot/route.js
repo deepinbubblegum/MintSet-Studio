@@ -2,12 +2,10 @@ import { NextResponse } from 'next/server';
 import { withAuth } from '@/lib/auth/guard';
 import { getAutopilotCounts } from '@/lib/db/datasets';
 import { db } from '@/lib/db/index';
-import { examCalls } from '@/lib/services/autopilot/exam';
 import { loadModel } from '@/lib/services/model-access';
 import { startTask } from '@/lib/services/tasks';
 import { modelNames, publicTask } from '@/lib/services/task-view';
-
-const MAX_CALLS = 1_000_000;
+import { estimateCalls, MAX_CALLS } from '@/lib/util/autopilot';
 
 /** The last run of the autopilot, and how many datasets have which verdict */
 export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
@@ -30,8 +28,9 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
   const left = counts.unreviewed + (includeRejected ? counts.rejected : 0);
   if (left === 0) return refuse('There are no datasets to judge');
   // Each run would pay for the exam, and judge nothing
-  const exam = examCalls(left, judgeIds.length);
-  if (maxCalls <= exam) return refuse(`maxCalls must be more than ${exam}, which the exam of the judges can take`);
+  const { lowestLimit } = estimateCalls(left, judgeIds.length);
+  if (maxCalls < lowestLimit)
+    return refuse(`maxCalls must be at least ${lowestLimit}, as the judges are examined first`);
 
   const own = modelConfigId => loadModel({ projectId, userId: user.id, modelConfigId });
   const [writer, ...judges] = await Promise.all([writerId, ...judgeIds].map(own));

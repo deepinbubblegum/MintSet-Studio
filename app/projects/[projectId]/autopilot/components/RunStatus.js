@@ -1,0 +1,82 @@
+'use client';
+
+import { useTranslation } from 'react-i18next';
+import axios from 'axios';
+import { toast } from 'sonner';
+import { Alert, Box, Button, LinearProgress, Paper, Stack, Typography } from '@mui/material';
+import StopIcon from '@mui/icons-material/Stop';
+import TaskStatusChip from '@/components/tasks/TaskStatusChip';
+import { parseObject } from '@/lib/util/parse-object';
+
+const RUNNING = 0;
+const FAILED = 2;
+
+export default function RunStatus({ projectId, task, onStopped }) {
+  const { t } = useTranslation();
+  const detail = parseObject(task.detail);
+  const { step, calls = 0, exam, passed = 0, rejected = 0, failed = 0, stoppedBy, lastError, judgedByWriter } = detail;
+  const isRunning = task.status === RUNNING;
+  // The step stays "exam" until the judges have passed it
+  const isExamFailed = task.status === FAILED && exam?.planted > 0 && passed + rejected + failed === 0;
+  const isExamining = isRunning && step !== 'review';
+  const { completedCount, totalCount } = task;
+
+  const handleStop = async () => {
+    if (!confirm(t('tasks.confirmAbort'))) return;
+    try {
+      await axios.patch(`/api/projects/${projectId}/tasks/${task.id}`, { status: 3 });
+      onStopped();
+    } catch (error) {
+      console.error('Failed to stop the autopilot:', error);
+      toast.error(t('tasks.abortFailed'));
+    }
+  };
+
+  return (
+    <Paper variant="outlined" sx={{ p: 3, mb: 3, borderRadius: 3 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+        <Typography variant="h6">
+          {!isRunning ? t('autopilot.lastRun') : isExamining ? t('autopilot.stepExam') : t('autopilot.stepReview')}
+        </Typography>
+        {!isRunning && <TaskStatusChip status={task.status} />}
+        <Typography color="text.secondary" sx={{ flexGrow: 1 }}>
+          {completedCount.toLocaleString()} / {totalCount.toLocaleString()} ·{' '}
+          {t('autopilot.usedCalls', { used: calls.toLocaleString() })}
+        </Typography>
+        {isRunning && (
+          <Button color="error" variant="outlined" startIcon={<StopIcon />} onClick={handleStop}>
+            {t('autopilot.stop')}
+          </Button>
+        )}
+      </Box>
+      {isRunning && (
+        <LinearProgress
+          sx={{ mt: 2 }}
+          variant={isExamining || totalCount === 0 ? 'indeterminate' : 'determinate'}
+          value={totalCount ? (completedCount / totalCount) * 100 : 0}
+        />
+      )}
+
+      <Stack spacing={1} sx={{ mt: 2 }}>
+        {exam?.planted > 0 && (
+          <Alert severity={isExamFailed ? 'error' : 'info'}>
+            {t('autopilot.exam', exam)} {isExamFailed && t('autopilot.examFailed')}
+          </Alert>
+        )}
+        {exam?.isSkipped && <Alert severity="info">{t('autopilot.examSkipped')}</Alert>}
+        {judgedByWriter && <Alert severity="info">{t('autopilot.judgedByWriter')}</Alert>}
+        {stoppedBy === 'limit' && <Alert severity="warning">{t('autopilot.stoppedByLimit')}</Alert>}
+        {task.status === FAILED && !isExamFailed && (
+          <Alert severity="error">
+            {t('autopilot.runFailed', { reason: task.note.replace(/^Processing failed: /, '') })}
+          </Alert>
+        )}
+        {task.status !== FAILED && failed > 0 && (
+          <Alert severity="warning">{t('autopilot.someFailed', { failed, reason: lastError })}</Alert>
+        )}
+        {rejected > passed && <Alert severity="warning">{t('autopilot.manyRejected')}</Alert>}
+        {passed > 0 && <Alert severity="info">{t('autopilot.caution')}</Alert>}
+      </Stack>
+    </Paper>
+  );
+}

@@ -57,6 +57,69 @@
       "unconfirmed": "Non ancora confermato"
     }
   },
+  "autopilot": {
+    "menu": "Pilota automatico",
+    "subtitle": "L'IA controlla, corregge e seleziona i dataset: guardi solo ciò che vuoi.",
+    "writer": "Autore (corregge le risposte)",
+    "judge1": "Giudice 1",
+    "judge2": "Giudice 2",
+    "toJudge": "Dataset da valutare: {{total}}",
+    "estimate": "Circa {{min}}–{{max}} richieste all’IA",
+    "maxCalls": "Limite di richieste all’IA",
+    "maxCallsError": "Inserisci un numero intero da {{min}} a {{max}}",
+    "includeRejected": "Valuta di nuovo quelli scartati ({{total}})",
+    "start": "Avvia",
+    "startError": "Impossibile avviare l’esecuzione",
+    "sameModel": "Un modello tende ad accettare i propri errori. Modelli diversi per ogni ruolo valutano meglio.",
+    "oneModel": "Hai un solo modello pronto, quindi ogni dataset è valutato una volta dal modello che lo corregge. Aggiungine un altro per un controllo migliore.",
+    "noModel": "Configura prima un modello con la sua chiave.",
+    "modelSettings": "Impostazioni modello",
+    "nothingToJudge": "Ogni dataset ha già un esito o è confermato.",
+    "emptyProject": "Non ci sono ancora dataset. Generane o importane prima.",
+    "stepExam": "Esame dei giudici con risposte sbagliate…",
+    "stepReview": "Valutazione in corso",
+    "usedCalls": "{{used}} richieste all’IA usate",
+    "stop": "Ferma",
+    "lastRun": "Ultima esecuzione",
+    "exam": "I giudici hanno notato {{caught}} risposte su {{planted}} rese sbagliate di proposito. Indica quanto bene notano questi errori, non quanto sono corretti i tuoi dati.",
+    "examSkipped": "I giudici non sono stati esaminati: le risposte erano troppo poche.",
+    "examFailed": "Devono notarne almeno l’80%, quindi non è stato modificato nulla. Scegli altri modelli come giudici.",
+    "stoppedByLimit": "Interrotto al limite di richieste all’IA. Riavvia per continuare con il resto.",
+    "someFailed": "{{failed}} non valutati, restano per la prossima esecuzione: {{reason}}",
+    "runFailed": "Esecuzione non riuscita: {{reason}}",
+    "manyRejected": "Più della metà è stata scartata. Potrebbe servire cambiare il prompt delle risposte, l’autore o la severità dei giudici.",
+    "caution": "Due giudici possono sbagliare insieme, e un documento errato dà risposte errate. Fai controllare a una persona dei campioni di dati legali, medici o finanziari.",
+    "judgedByWriter": "Valutato dallo stesso modello che scrive",
+    "loadError": "Impossibile caricare i risultati",
+    "empty": "Nessun elemento",
+    "reason": "Motivo: {{reason}}",
+    "judges": "Valutato da {{names}}",
+    "compare": "Confronta prima e dopo",
+    "before": "Prima",
+    "after": "Dopo",
+    "restore": "Ripristina la risposta precedente",
+    "use": "Usa questo",
+    "actionError": "Operazione non riuscita",
+    "export": "Vai all’esportazione",
+    "views": {
+      "passed": "Superati",
+      "fixed": "Corretti dall’IA",
+      "rejected": "Scartati",
+      "unreviewed": "Non valutati"
+    },
+    "badge": {
+      "passed": "Superato (IA)",
+      "rejected": "Scartato (IA)"
+    },
+    "filterLabel": "Esito del pilota automatico",
+    "exportStatus": {
+      "label": "Quali dataset",
+      "ready": "Pronti: superati (IA) o confermati ({{total}})",
+      "confirmed": "Solo quelli confermati da una persona ({{total}})",
+      "all": "Tutti ({{total}})",
+      "leftOut": "Sono esclusi {{total}} scartati dall’IA"
+    }
+  },
   "language": {
     "english": "Inglese",
     "chineseSimplified": "Cinese (Semplificato)",
@@ -1068,7 +1131,8 @@
       "question-generation": "Generazione di domande",
       "answer-generation": "Generazione di risposte",
       "data-distillation": "Distillazione dei dati",
-      "pdf-processing": "Elaborazione PDF"
+      "pdf-processing": "Elaborazione PDF",
+      "autopilot": "Pilota automatico"
     },
     "filters": {
       "status": "Stato dell'attività",

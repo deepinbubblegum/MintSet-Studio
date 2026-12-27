@@ -57,6 +57,69 @@
       "unconfirmed": "尚未标记为已确认"
     }
   },
+  "autopilot": {
+    "menu": "自动审核",
+    "subtitle": "由 AI 检查、修正并筛选数据集，您只需查看想看的内容。",
+    "writer": "撰写模型（修正答案）",
+    "judge1": "审核模型 1",
+    "judge2": "审核模型 2",
+    "toJudge": "待审核 {{total}} 条",
+    "estimate": "预计调用 AI {{min}}–{{max}} 次",
+    "maxCalls": "AI 调用次数上限",
+    "maxCallsError": "请输入 {{min}} 到 {{max}} 之间的整数",
+    "includeRejected": "重新审核已淘汰的数据（{{total}} 条）",
+    "start": "开始",
+    "startError": "无法启动任务",
+    "sameModel": "模型往往看不出自己的错误，各角色使用不同模型审核效果更好。",
+    "oneModel": "您只有一个可用模型，因此每条数据只由负责修正的模型审核一次。添加另一个模型可提高审核质量。",
+    "noModel": "请先配置模型及其密钥。",
+    "modelSettings": "模型设置",
+    "nothingToJudge": "所有数据都已有审核结论或已确认。",
+    "emptyProject": "暂无数据集，请先生成或导入。",
+    "stepExam": "正在用错误答案考核审核模型…",
+    "stepReview": "审核中",
+    "usedCalls": "已调用 AI {{used}} 次",
+    "stop": "停止",
+    "lastRun": "最近一次任务",
+    "exam": "审核模型发现了 {{planted}} 个故意写错的答案中的 {{caught}} 个。这说明它们发现此类错误的能力，而不是数据的正确率。",
+    "examSkipped": "数据太少，未对审核模型进行考核。",
+    "examFailed": "至少需要发现 80%，因此未更改任何数据。请更换审核模型。",
+    "stoppedByLimit": "已达到 AI 调用上限而停止。再次启动可继续处理剩余数据。",
+    "someFailed": "{{failed}} 条无法审核，留待下次：{{reason}}",
+    "runFailed": "任务失败：{{reason}}",
+    "manyRejected": "超过一半被淘汰。答案提示词、撰写模型或审核严格程度可能需要调整。",
+    "caution": "两个审核模型可能同时出错，文档有误时答案也会有误。法律、医疗或金融数据请人工抽查。",
+    "judgedByWriter": "由撰写模型自行审核",
+    "loadError": "无法加载结果",
+    "empty": "暂无内容",
+    "reason": "原因：{{reason}}",
+    "judges": "审核模型：{{names}}",
+    "compare": "对比修改前后",
+    "before": "修改前",
+    "after": "修改后",
+    "restore": "恢复原答案",
+    "use": "采用此条",
+    "actionError": "操作失败",
+    "export": "前往导出",
+    "views": {
+      "passed": "通过",
+      "fixed": "AI 已修正",
+      "rejected": "已淘汰",
+      "unreviewed": "未审核"
+    },
+    "badge": {
+      "passed": "AI 审核通过",
+      "rejected": "AI 已淘汰"
+    },
+    "filterLabel": "自动审核结论",
+    "exportStatus": {
+      "label": "导出范围",
+      "ready": "可用：AI 通过或已确认（{{total}} 条）",
+      "confirmed": "仅人工确认（{{total}} 条）",
+      "all": "全部（{{total}} 条）",
+      "leftOut": "不包含 AI 淘汰的 {{total}} 条"
+    }
+  },
   "language": {
     "switcherTitle": "切换语言 / Change Language / Dil Değiştir",
     "english": "English",
@@ -1143,7 +1206,8 @@
       "eval-generation": "评估集生成",
       "image-question-generation": "图片问题生成",
       "data-distillation": "数据蒸馈",
-      "pdf-processing": "PDF解析"
+      "pdf-processing": "PDF解析",
+      "autopilot": "自动审核"
     },
     "filters": {
       "status": "任务状态",
