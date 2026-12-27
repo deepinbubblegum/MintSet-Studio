@@ -23,6 +23,7 @@
 - **Document Processing & Splitting**: PDF, Markdown, DOCX, EPUB, and TXT with structure-aware, recursive, fixed-length, and custom delimiter splitting.
 - **Dataset Generation**: Single-turn QA, multi-turn dialogues, image QA (folder/PDF/ZIP), data distillation from topics, and GA (Genre–Audience) pairs.
 - **Domain Tag Trees & Custom Prompts**: Auto-generated hierarchical tag trees and project-level prompt customization with language-aware output.
+- **Autopilot**: Two judge models check every answer against its source, a writer model corrects what they object to, and what stays wrong is rejected. The judges first have to notice answers that were made wrong on purpose, and a limit on AI requests keeps the cost known. Exports can take only what is ready.
 - **Evaluation & Blind Testing**: Generate evaluation datasets (true/false, single/multiple choice, short answer, open-ended), run automated LLM-as-a-judge evaluations, and compare models via human blind tests.
 - **Monitoring & Playground**: Token usage logging, API latency tracking, and side-by-side model comparison.
 - **Export & Integration**: Alpaca, ShareGPT, and Multilingual-Thinking formats (JSON/JSONL), balanced tag export, LLaMA Factory config generation, and Hugging Face Hub upload.

@@ -490,6 +490,7 @@ const ROWS = {
   },
   [`GET ${P}/autopilot`]: { request: () => ({}) },
   [`POST ${P}/autopilot`]: {
+    status: 201,
     replies: ['{"questionOk":true,"correct":true,"supported":true,"complete":true,"reason":""}'],
     request: ids => ({ json: { writerId: ids.model, judgeIds: [ids.model], maxCalls: 100, language: 'en' } })
   },

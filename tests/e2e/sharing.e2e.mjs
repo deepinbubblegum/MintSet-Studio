@@ -190,7 +190,7 @@ const WORK = {
       const texts = { questionId: 'x', question: 'q', answer: 'a', chunkName: 'x', chunkContent: 'x', cot: '' };
       await app.db.datasets.create({ data: { projectId: id, model: 'm', questionLabel: 'l', ...texts } });
       const json = { writerId: models.b[0], judgeIds: [models.b[1]], maxCalls: 100, language: 'en' };
-      return ok(await people.b.send('POST', `${url}/autopilot`, { json })).data.task.id;
+      return ok(await people.b.send('POST', `${url}/autopilot`, { json }), 201).task.id;
     }
   },
   'model-evaluation': {
