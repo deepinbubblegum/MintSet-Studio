@@ -210,3 +210,9 @@ test('a page that would keep the app waiting is refused', () => {
   // Scripts do not count
   assert.equal(htmlToMarkdown(`<script>${'x'.repeat(900_000)}</script><p>text</p>`).text, 'text');
 });
+
+test('a page that is one large form keeps its text', () => {
+  const html =
+    '<form><p>Growing durian.</p><input value="a"><select><option>b</option></select><textarea>c</textarea></form>';
+  assert.equal(htmlToMarkdown(html).text, 'Growing durian.');
+});

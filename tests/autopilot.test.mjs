@@ -1849,3 +1849,40 @@ test('web: Wikipedia still gets its turn after many pages that do not fit', asyn
   assert.equal(status, 1, note);
   assert.deepEqual([detail.web.source, detail.web.offTopic], ['wikipedia', 4]);
 });
+
+test('web: servers that do not run are told, without their addresses', async () => {
+  const pages = { 'http://script.com/': '<div></div>' };
+  const closed = http.createServer();
+  await new Promise(resolve => closed.listen(0, resolve));
+  const { port } = closed.address();
+  await new Promise(resolve => closed.close(resolve));
+  for (const host of ['localhost', '127.0.0.1']) {
+    const options = { searxng: finds(...Object.keys(pages)), wiki: { Durian: wikiPage('Durian') } };
+    await openWeb(pages, options);
+    ai.reply = author();
+    process.env.CRAWL4AI_URL = `http://${host}:${port}`;
+    const { web: crawled } = (await runAutopilot(forTopic())).detail;
+    assert.match(crawled.crawlError, /^Crawl4AI could not be reached \(ECONNREFUSED\)$/, host);
+    for (const table of ['datasets', 'questions', 'chunks', 'uploadFiles']) await db[table].deleteMany();
+    process.env.SEARXNG_URL = `http://${host}:${port}`;
+    const { status, detail } = await runAutopilot(forTopic());
+    assert.deepEqual([status, detail.web.source], [1, 'wikipedia']);
+    assert.match(detail.web.searchError, /^SearXNG could not be reached \(ECONNREFUSED\)$/, host);
+    for (const table of ['datasets', 'questions', 'chunks', 'uploadFiles']) await db[table].deleteMany();
+    mock.restoreAll();
+    webServer.close();
+  }
+});
+
+test('web: a language is understood with its country, and nothing else gets into an address', async () => {
+  const hosts = [];
+  await openWeb({}, { searxng: url => (hosts.push(url.searchParams.get('language')), { results: [] }) });
+  const answer = languages => JSON.stringify({ queries: languages.map(language => ({ text: 'x', language })) });
+  ai.reply = author((body, step) => (step === 'queries' ? answer(['pt-BR', 'zh_CN', 'TH']) : undefined));
+  await runAutopilot(forTopic());
+  assert.deepEqual(hosts, ['pt', 'zh', 'th']);
+  ai.reply = author((body, step) => (step === 'queries' ? answer(['evil.com/']) : undefined));
+  const { status, note } = await runAutopilot(forTopic());
+  assert.equal(status, 2);
+  assert.match(note, /expected format/);
+});
