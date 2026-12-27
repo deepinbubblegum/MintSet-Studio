@@ -216,10 +216,6 @@ const ROWS = {
       body: '# New'
     })
   },
-  [`DELETE ${P}/files`]: {
-    replies: ['[{"label":"1 New"}]'],
-    request: ids => ({ query: { fileId: ids.file, domainTreeAction: 'rebuild' }, json: { modelConfigId: ids.model } })
-  },
   [`POST ${P}/batch-delete-files`]: {
     replies: ['[{"label":"1 New"}]'],
     request: ids => ({ json: { fileIds: [ids.file], domainTreeAction: 'rebuild', modelConfigId: ids.model } })
@@ -1472,7 +1468,7 @@ describe('files stay in the folder of their project', () => {
 
     // It can still be deleted, and the other project keeps its files
     const now = await snapshot();
-    assert.equal((await b.send('DELETE', url(`files?fileId=${idsA.file}`), { json: {} })).status, 200);
+    assert.equal((await b.send('POST', url('batch-delete-files'), { json: { fileIds: [idsA.file] } })).status, 200);
     assert.equal((await b.send('DELETE', url(`images?imageId=${idsA.image}`))).status, 200);
     const changed = changes(now, await snapshot());
     assert.deepEqual([changed[`UploadFiles ${idsA.file}`], changed[`Images ${idsA.image}`]], [null, null]);
@@ -1540,13 +1536,11 @@ describe('the list of models of a provider', () => {
 test('a model without a key, or one that is deleted, asks no AI and changes nothing', async () => {
   const { b } = people;
   const post = (part, json) => b.send('POST', `/api/projects/${idsA.project}/${part}`, { json });
-  const file = `files?fileId=${idsA.file}&domainTreeAction=rebuild`;
   const requests = [
     json => post(`chunks/${idsA.chunk}/clean`, json),
     json => post('tasks', { taskType: 'answer-generation', ...json }),
     json => post('distill/questions', { tagPath: 'x', currentTag: 'New', tagId: idsA.tag, ...json }),
-    json => post('batch-delete-files', { fileIds: [idsA.file], domainTreeAction: 'rebuild', ...json }),
-    json => b.send('DELETE', `/api/projects/${idsA.project}/${file}`, { json })
+    json => post('batch-delete-files', { fileIds: [idsA.file], domainTreeAction: 'rebuild', ...json })
   ];
   await app.db.modelConfig.update({ where: { id: idsB.model }, data: { apiKey: ' ' } });
   const before = await snapshot();
@@ -1725,8 +1719,8 @@ describe('rows that already point to another project', () => {
 
   test('deleting a file leaves the datasets of other projects', async () => {
     await update('datasets', idsA.dataset, { questionId: idsC.question });
-    const answer = await people.c.send('DELETE', `/api/projects/${idsC.project}/files?fileId=${idsC.file}`, {
-      json: { language: 'en', domainTreeAction: 'keep' }
+    const answer = await people.c.send('POST', `/api/projects/${idsC.project}/batch-delete-files`, {
+      json: { fileIds: [idsC.file], language: 'en', domainTreeAction: 'keep' }
     });
     assert.equal(answer.status, 200, answer.text);
     assert.equal(await app.db.datasets.count({ where: { id: idsC.dataset } }), 0);

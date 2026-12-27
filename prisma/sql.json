@@ -144,5 +144,10 @@
     "version": "1.8.0",
     "description": "文件的网页来源",
     "sql": "ALTER TABLE UploadFiles ADD COLUMN sourceUrl TEXT NOT NULL DEFAULT '';"
+  },
+  {
+    "version": "1.8.0",
+    "description": "按问题查找数据集的索引",
+    "sql": "CREATE INDEX IF NOT EXISTS Datasets_projectId_questionId_idx ON Datasets(projectId, questionId);"
   }
 ]

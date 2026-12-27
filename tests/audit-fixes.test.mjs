@@ -1032,11 +1032,8 @@ test('deleting files says when the domain tree could not follow', async () => {
   ]) {
     ai.reply = reply;
     await add('one');
-    await add('two');
-    const many = await call('POST', 'batch-delete-files', { ...body, fileIds: ['one'] });
-    const single = await call('DELETE', 'files', body, { query: '?fileId=two&domainTreeAction=rebuild' });
-    assert.match(many.domainTreeError, reason);
-    assert.match(single.domainTreeError, reason);
+    const { domainTreeError } = await call('POST', 'batch-delete-files', { ...body, fileIds: ['one'] });
+    assert.match(domainTreeError, reason);
     assert.equal(await db.uploadFiles.count(), 0);
   }
   ai.reply = () => '[{"label":"1 New"}]';

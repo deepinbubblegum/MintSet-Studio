@@ -38,6 +38,8 @@ const { recoverPendingTasks } = await import('@/lib/services/tasks/recovery');
 const { createSession } = await import('@/lib/auth/session');
 const { getImages } = await import('@/lib/db/images');
 const { getProjectTocByName, splitProjectFile } = await import('@/lib/file/text-splitter');
+const { batchSaveTags } = await import('@/lib/db/tags');
+const { handleDomainTree } = await import('@/lib/util/domain-tree');
 const { DEFAULT_SETTINGS } = await import('@/constant/setting');
 const { POST: exportDatasets } = await import('@/app/api/projects/[projectId]/datasets/export/route');
 const { POST: importZip } = await import('@/app/api/projects/[projectId]/images/zip-import/route');
@@ -550,4 +552,21 @@ describe('a task without a result fails', () => {
     assert.equal(status, 2, detail);
     assert.match(detail, /500/);
   });
+});
+
+test('the question to revise a domain tree stays short enough, and keeps what changed', async () => {
+  ai.reply = () => '[{"label":"1 New"}]';
+  const toc = name => `${name}\n${'- A heading\n'.repeat(20000)}`;
+  await batchSaveTags(projectId, [{ label: '1 Old' }]);
+  const tree = { projectId, action: 'revise', model, language: 'en', allToc: toc('ALL') };
+  const changed = { newToc: toc('ADDED'), deleteToc: [toc('GONE'), toc('ALSO')] };
+  await runForUser(person, () => handleDomainTree({ ...tree, ...changed }));
+  const [{ body }] = ai.requests;
+  const prompt = body.messages.at(-1).content;
+  for (const name of ['ALL', 'ADDED', 'GONE', '1 Old']) assert.ok(prompt.includes(name), name);
+  assert.ok(prompt.length < 110000, `${prompt.length} letters`);
+});
+
+test('a question that is gone is told as such', async () => {
+  await assert.rejects(generateDatasetForQuestion(projectId, 'gone', { model, language: 'en' }), /问题不存在/);
 });

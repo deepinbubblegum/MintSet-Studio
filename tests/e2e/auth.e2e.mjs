@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -351,6 +352,24 @@ describe('an app with accounts', () => {
     assert.equal((await b.send('POST', `/api/projects/${project}/files`, { headers, body })).status, 200);
     const saved = fs.readFileSync(path.join(app.dataDir, 'local-db', project, 'files/large.md'));
     assert.ok(saved.equals(body));
+  });
+
+  test('of two slow uploads with the same name the second is refused, and nobody is told where files are', async () => {
+    const upload = async letter => {
+      const headers = { cookie: b.cookie, 'x-file-name': 'both.md', 'content-type': 'application/octet-stream' };
+      const req = http.request(`${app.baseUrl}/api/projects/${project}/files`, { method: 'POST', headers });
+      req.write(letter);
+      // Both are under way before either is complete
+      setTimeout(() => req.end(letter), 1000);
+      const [res] = await once(req, 'response');
+      return { letter, status: res.statusCode, text: Buffer.concat(await res.toArray()).toString() };
+    };
+    const answers = await Promise.all([upload('A'), upload('B')]);
+    assert.deepEqual(answers.map(({ status }) => status).sort(), [200, 409]);
+    const { letter, text } = answers.find(({ status }) => status === 200);
+    const saved = path.join(app.dataDir, 'local-db', project, 'files/both.md');
+    assert.equal(fs.readFileSync(saved, 'utf8'), letter + letter);
+    assert.deepEqual(Object.keys(JSON.parse(text)).sort(), ['fileId', 'fileName', 'message']);
   });
 
   test('logging in and out', async () => {

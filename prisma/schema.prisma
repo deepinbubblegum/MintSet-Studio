@@ -135,6 +135,7 @@ model Datasets {
   updateAt      DateTime @updatedAt
 
   @@index([projectId])
+  @@index([projectId, questionId])
   @@index([projectId, confirmed, createAt, id], name: "idx_export_confirmed")
   @@index([projectId, createAt], name: "idx_project_createAt")
 }

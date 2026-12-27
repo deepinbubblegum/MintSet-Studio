@@ -13,8 +13,7 @@ import { HttpError, withAuth } from '@/lib/auth/guard';
 import { projectFile } from '@/lib/util/project-file';
 
 /**
- * 批量删除文件
- * 复用单个文件删除的完整逻辑，包括领域树修订
+ * 删除一个或多个文件，包括领域树修订
  */
 export const POST = withAuth(
   { scope: 'project', ids: { body: { fileIds: 'uploadFiles' } } },

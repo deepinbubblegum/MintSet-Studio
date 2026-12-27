@@ -1817,6 +1817,16 @@ test('web: Crawl4AI reads the pages that show nothing without a browser, and no 
   assert.match(fs.readFileSync(path.join(project, 'files', 'Shell.md'), 'utf8'), /BLOCK script\. A link This/);
 });
 
+test('web: of an endless page that Crawl4AI reads only the start is kept', async () => {
+  const pages = { 'http://script.com/': '<title>Shell</title><div></div>' };
+  const crawl = () => ({ markdown: `BLOCK ${'word '.repeat(200000)}` });
+  await openWeb(pages, { searxng: finds(...Object.keys(pages)), crawl });
+  ai.reply = author();
+  await runAutopilot(forTopic({ maxPages: 1 }));
+  const { size } = fs.statSync(path.join(project, 'files', 'Shell.md'));
+  assert.ok(size > 400000 && size <= 500100, `${size} bytes`);
+});
+
 test('web: a Crawl4AI that fails is told, and the other pages are read', async () => {
   const pages = { 'http://script.com/': '<div></div>', 'http://a.com/': pageOf('a') };
   await openWeb(pages, { searxng: finds(...Object.keys(pages)), crawl: () => ({ status: 401 }) });
