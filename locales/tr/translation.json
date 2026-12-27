@@ -40,6 +40,7 @@
       "invalid_json": "Geçersiz JSON",
       "text_artifact": "Bozuk Karakter",
       "exact_duplicate": "Birebir Kopya",
+      "conflicting_answer": "Çelişen Yanıtlar",
       "missing_cot": "CoT Eksik",
       "low_score": "Düşük Puan",
       "unconfirmed": "Onaylanmamış"
@@ -50,6 +51,7 @@
       "invalid_json": "custom_format yanıtı geçerli JSON değil",
       "text_artifact": "Gizli karakterler veya bozuk Tayca işaretleri",
       "exact_duplicate": "Birebir aynı soru ve yanıt çifti",
+      "conflicting_answer": "Aynı soru, farklı yanıtlar",
       "missing_cot": "Akıl yürütme / CoT metni yok",
       "low_score": "Puan 3'ün altında",
       "unconfirmed": "Henüz onaylanmadı"

@@ -1676,3 +1676,51 @@ test('a migration that fails late stays failed', async t => {
   const { task } = await ask(GET, 'GET', `?taskId=${taskId}`);
   assert.deepEqual([task.status, task.error], ['failed', 'disk gone']);
 });
+
+test('the quality report filters, sorts and pages the datasets', async () => {
+  const { GET } = await import('@/app/api/projects/[projectId]/datasets/quality/route');
+  const add = (id, data) =>
+    db.datasets.create({
+      data: {
+        id,
+        projectId,
+        questionId: id,
+        question: `question ${id}`,
+        answer: `an answer that is long enough ${id}`,
+        chunkName: 'c1',
+        chunkContent: '',
+        model: 'm',
+        questionLabel: '',
+        cot: 'because',
+        confirmed: true,
+        ...data
+      }
+    });
+  await add('fine');
+  await add('no-cot', { cot: '' });
+  await add('empty', { answer: '' });
+  for (const id of ['t1', 't2']) {
+    await db.questions.create({ data: { id, projectId, chunkId: 'c1', question: 'q', label: '', templateId: 't' } });
+    await add(id, { question: 'same for every chunk' });
+  }
+  const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+  const ask = async query => {
+    const request = new Request(`http://localhost/x?${new URLSearchParams(query)}`, { headers });
+    const { items, pagination } = await (await GET(request, { params: { projectId } })).json();
+    return { ids: items.map(({ id }) => id), page: pagination.page, total: pagination.total };
+  };
+  assert.deepEqual((await ask({})).ids, ['empty', 'no-cot']);
+  assert.deepEqual((await ask({ issue: 'blocking' })).ids, ['empty']);
+  assert.deepEqual((await ask({ issue: 'missing_cot' })).ids, ['no-cot']);
+  assert.deepEqual((await ask({ issue: 'conflicting_answer' })).ids, []);
+  assert.deepEqual((await ask({ issue: 'ready' })).ids.sort(), ['fine', 'no-cot', 't1', 't2']);
+  // A page after the last one is the last one
+  const last = await ask({ issue: 'all', pageSize: 2, page: 9 });
+  assert.deepEqual([last.ids.length, last.page, last.total], [1, 3, 5]);
+
+  // The report is kept until the data changes
+  await db.datasets.update({ where: { id: 'fine' }, data: { answer: '' } });
+  assert.deepEqual((await ask({ issue: 'blocking' })).ids.sort(), ['empty', 'fine']);
+  await db.datasets.delete({ where: { id: 'empty' } });
+  assert.deepEqual((await ask({ issue: 'blocking' })).ids, ['fine']);
+});

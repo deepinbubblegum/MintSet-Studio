@@ -16,11 +16,12 @@ It builds directly on the existing `Datasets` model (no Prisma schema changes re
   - **Overall Health Score (0–100)** with clear, documented deterministic weighting.
   - **Issue Breakdown Cards** (clickable to filter the issue list):
     - `empty_answer`: blank or whitespace-only answer
-    - `short_answer`: answer shorter than a configurable threshold (default `< 20` characters after trimming)
+    - `short_answer`: `text` answer shorter than a configurable threshold (default `< 20` characters after trimming)
     - `missing_cot`: empty `cot` field (informational / warning, configurable in view)
     - `invalid_json`: `answerType === 'custom_format'` whose `answer` is not valid JSON
-    - `exact_duplicate`: identical normalized `(question, answer)` pair or identical normalized `question` with different non-empty answers flagged separately for review (no auto-delete!)
-    - `text_artifact`: suspicious text artifacts (zero-width characters like `\u200B`, `\uFEFF`, replacement char `\uFFFD`, or broken Thai combining sequences where a combining vowel/tone mark has no base consonant)
+    - `exact_duplicate`: identical normalized `(question, answer)` pair (no auto-delete!)
+    - `conflicting_answer`: identical normalized `question` with different non-empty answers; a warning, and not for questions made from a template, which ask the same about every chunk
+    - `text_artifact`: suspicious text artifacts (invisible characters like `\u200B`, `\uFEFF`, but not the joiners of emoji, Persian and Hindi, replacement char `\uFFFD`, or broken Thai combining sequences where a combining vowel/tone mark has no base consonant)
     - `unconfirmed`: `confirmed === false` (readiness metric, informational)
     - `low_score`: `score > 0 && score < 3` (based on existing 0–5 rating/AI evaluation score)
   - **Distribution Charts** (using existing `recharts` dependency):
@@ -74,13 +75,14 @@ It builds directly on the existing `Datasets` model (no Prisma schema changes re
      - `labelDistribution`: top labels sorted by count descending (with `other` rollup if > 12 labels)
      - `issuesByRow`: array of issue codes per dataset id (blocking vs warning vs info)
    - `normalizeForExactMatch(text)`: `NFC`, lowercase, collapse whitespace, trim standard punctuation while preserving operators/code symbols.
-   - `hasTextArtifact(text)`: checks `\u200B-\u200D`, `\uFEFF`, `\uFFFD`, and stray leading/orphaned Thai combining marks (`[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]`).
+   - `hasTextArtifact(text)`: checks `\u200B`, `\uFEFF`, `\uFFFD`, and stray leading/orphaned Thai combining marks (`[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]`).
    - Clear health score formula: start at `100`, deduct weighted penalties strictly bounded by ratio of affected rows (so score scales fairly for both 10 rows and 10,000 rows, clamped to `[0, 100]`):
      - Blocking issues (`empty_answer`, `invalid_json`): up to 40 pts
      - `exact_duplicate` (excess rows): up to 20 pts
      - `text_artifact`: up to 15 pts
      - `short_answer`: up to 15 pts
      - `low_score`: up to 10 pts
+     - The score is never higher than the percentage of rows that are ready
 
 2. **API Endpoint — `app/api/projects/[projectId]/datasets/quality/route.js`**
    - `GET` wrapped with `withAuth({ scope: 'project' })`.

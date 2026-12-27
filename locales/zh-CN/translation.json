@@ -40,6 +40,7 @@
       "invalid_json": "JSON 无效",
       "text_artifact": "异常字符",
       "exact_duplicate": "完全重复",
+      "conflicting_answer": "答案冲突",
       "missing_cot": "缺少 CoT",
       "low_score": "评分较低",
       "unconfirmed": "未确认"
@@ -50,6 +51,7 @@
       "invalid_json": "custom_format 答案不是有效的 JSON",
       "text_artifact": "包含隐藏字符或异常泰语组合符号",
       "exact_duplicate": "问题与答案完全相同",
+      "conflicting_answer": "问题相同但答案不同",
       "missing_cot": "缺少推理过程 / CoT",
       "low_score": "评分低于 3 分",
       "unconfirmed": "尚未标记为已确认"

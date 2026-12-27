@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +41,7 @@ const ISSUE_META = [
   { code: 'invalid_json', severity: 'error' },
   { code: 'text_artifact', severity: 'error' },
   { code: 'exact_duplicate', severity: 'warning' },
+  { code: 'conflicting_answer', severity: 'warning' },
   { code: 'short_answer', severity: 'warning' },
   { code: 'low_score', severity: 'warning' },
   { code: 'missing_cot', severity: 'info' },
@@ -64,31 +65,24 @@ export default function DatasetQualityPage() {
   const [issueFilter, setIssueFilter] = useState('any_issue');
   const [page, setPage] = useState(1);
 
-  const fetchQuality = useCallback(
-    async (targetIssue = issueFilter, targetPage = page) => {
-      setLoading(true);
-      try {
-        const res = await axios.get(`/api/projects/${projectId}/datasets/quality`, {
-          params: {
-            issue: targetIssue,
-            page: targetPage,
-            pageSize: 20
-          }
-        });
-        setData(res.data);
-      } catch (error) {
-        console.error('Failed to load dataset quality:', error);
-        toast.error(error.response?.data?.error || t('quality.loadError'));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [projectId, issueFilter, page, t]
-  );
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    fetchQuality(issueFilter, page);
-  }, [projectId, issueFilter, page]);
+    // An answer for a filter that is no longer chosen must not replace the list
+    let isCurrent = true;
+    setLoading(true);
+    axios
+      .get(`/api/projects/${projectId}/datasets/quality`, { params: { issue: issueFilter, page, pageSize: 20 } })
+      .then(res => isCurrent && setData(res.data))
+      .catch(error => {
+        console.error('Failed to load dataset quality:', error);
+        if (isCurrent) toast.error(error.response?.data?.error || t('quality.loadError'));
+      })
+      .finally(() => isCurrent && setLoading(false));
+    return () => {
+      isCurrent = false;
+    };
+  }, [projectId, issueFilter, page, reloadKey]);
 
   const handleSelectIssue = code => {
     setPage(1);
@@ -103,12 +97,7 @@ export default function DatasetQualityPage() {
     count: item.count
   }));
   const labelChartData = (data?.labelDistribution || []).map(item => ({
-    name:
-      item.label === 'unlabeled'
-        ? t('quality.unlabeled')
-        : item.label === 'other'
-          ? t('quality.otherLabels')
-          : item.label,
+    name: item.label === null ? t('quality.otherLabels') : item.label || t('quality.unlabeled'),
     count: item.count
   }));
 
@@ -148,7 +137,7 @@ export default function DatasetQualityPage() {
             variant="contained"
             startIcon={<RefreshIcon />}
             disabled={loading}
-            onClick={() => fetchQuality(issueFilter, page)}
+            onClick={() => setReloadKey(key => key + 1)}
           >
             {t('quality.refresh')}
           </Button>
@@ -159,7 +148,12 @@ export default function DatasetQualityPage() {
         <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 12 }}>
           <CircularProgress />
         </Box>
-      ) : !summary || summary.total === 0 ? (
+      ) : !summary ? (
+        <Paper sx={{ p: 8, textAlign: 'center', borderRadius: 3 }}>
+          <ErrorOutlineIcon color="error" sx={{ fontSize: 56, mb: 2 }} />
+          <Typography variant="h5">{t('quality.loadError')}</Typography>
+        </Paper>
+      ) : summary.total === 0 ? (
         <Paper sx={{ p: 8, textAlign: 'center', borderRadius: 3 }}>
           <HealthAndSafetyIcon sx={{ fontSize: 56, color: 'text.disabled', mb: 2 }} />
           <Typography variant="h5" gutterBottom>
@@ -187,7 +181,11 @@ export default function DatasetQualityPage() {
           >
             <Grid container spacing={3} alignItems="center">
               <Grid item xs={12} md={4}>
-                <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 1 }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ textTransform: 'uppercase', letterSpacing: 1 }}
+                >
                   {t('quality.healthScoreLabel')}
                 </Typography>
                 <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, my: 0.5 }}>
@@ -244,7 +242,7 @@ export default function DatasetQualityPage() {
               const count = summary.issueCounts[code] || 0;
               const active = issueFilter === code;
               return (
-                <Grid item xs={6} sm={4} md={3} key={code}>
+                <Grid item xs={6} sm={4} key={code}>
                   <Paper
                     component="button"
                     type="button"
@@ -311,19 +309,23 @@ export default function DatasetQualityPage() {
                 </Typography>
                 <Box sx={{ height: 260 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={labelChartData}>
+                    <BarChart data={labelChartData} layout="vertical">
                       <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
                       <XAxis
-                        dataKey="name"
-                        tick={{ fill: theme.palette.text.secondary, fontSize: 11 }}
-                        interval={0}
-                        angle={-15}
-                        textAnchor="end"
-                        height={50}
+                        type="number"
+                        allowDecimals={false}
+                        tick={{ fill: theme.palette.text.secondary, fontSize: 12 }}
                       />
-                      <YAxis allowDecimals={false} tick={{ fill: theme.palette.text.secondary, fontSize: 12 }} />
+                      <YAxis
+                        type="category"
+                        dataKey="name"
+                        width={170}
+                        interval={0}
+                        tick={{ fill: theme.palette.text.secondary, fontSize: 11 }}
+                        tickFormatter={name => (name.length > 26 ? `${name.slice(0, 25)}…` : name)}
+                      />
                       <RechartsTooltip />
-                      <Bar dataKey="count" fill={theme.palette.secondary.main} radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="count" fill={theme.palette.secondary.main} radius={[0, 6, 6, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </Box>
@@ -332,7 +334,10 @@ export default function DatasetQualityPage() {
           </Grid>
 
           {/* Filter Pills & Paginated Issue Table */}
-          <Paper elevation={0} sx={{ borderRadius: 2.5, border: `1px solid ${theme.palette.divider}`, overflow: 'hidden' }}>
+          <Paper
+            elevation={0}
+            sx={{ borderRadius: 2.5, border: `1px solid ${theme.palette.divider}`, overflow: 'hidden' }}
+          >
             <Box
               sx={{
                 p: 2,

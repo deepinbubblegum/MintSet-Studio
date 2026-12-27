@@ -40,6 +40,7 @@
       "invalid_json": "JSON ไม่ถูกต้อง",
       "text_artifact": "อักขระผิดปกติ",
       "exact_duplicate": "ซ้ำตรงตัว",
+      "conflicting_answer": "คำตอบขัดกัน",
       "missing_cot": "ไม่มี CoT",
       "low_score": "คะแนนต่ำ",
       "unconfirmed": "ยังไม่ยืนยัน"
@@ -50,6 +51,7 @@
       "invalid_json": "รูปแบบ custom_format ไม่ใช่ JSON ที่ถูกต้อง",
       "text_artifact": "พบอักขระซ่อนหรือสระ/วรรณยุกต์ไทยลอย",
       "exact_duplicate": "คู่คำถามและคำตอบซ้ำกันทั้งหมด",
+      "conflicting_answer": "คำถามเดียวกันแต่คำตอบต่างกัน",
       "missing_cot": "ยังไม่มีข้อความ reasoning / CoT",
       "low_score": "คะแนนต่ำกว่า 3",
       "unconfirmed": "ยังไม่ได้กดยืนยัน"

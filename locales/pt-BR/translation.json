@@ -40,6 +40,7 @@
       "invalid_json": "JSON Inválido",
       "text_artifact": "Artefato de Texto",
       "exact_duplicate": "Duplicata Exata",
+      "conflicting_answer": "Respostas Conflitantes",
       "missing_cot": "Sem CoT",
       "low_score": "Nota Baixa",
       "unconfirmed": "Não Confirmado"
@@ -50,6 +51,7 @@
       "invalid_json": "Resposta custom_format não é um JSON válido",
       "text_artifact": "Caracteres ocultos ou marcas tailandesas quebradas",
       "exact_duplicate": "Par idêntico de pergunta e resposta",
+      "conflicting_answer": "Mesma pergunta com respostas diferentes",
       "missing_cot": "Sem texto de raciocínio / CoT",
       "low_score": "Pontuação abaixo de 3",
       "unconfirmed": "Ainda não confirmado"

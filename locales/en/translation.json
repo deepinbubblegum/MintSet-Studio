@@ -40,6 +40,7 @@
       "invalid_json": "Invalid JSON",
       "text_artifact": "Text Artifact",
       "exact_duplicate": "Exact Duplicate",
+      "conflicting_answer": "Conflicting Answers",
       "missing_cot": "Missing CoT",
       "low_score": "Low Score",
       "unconfirmed": "Unconfirmed"
@@ -50,6 +51,7 @@
       "invalid_json": "Custom format answer is not valid JSON",
       "text_artifact": "Hidden characters or broken Thai marks",
       "exact_duplicate": "Identical question and answer pair",
+      "conflicting_answer": "Same question with different answers",
       "missing_cot": "No reasoning / chain-of-thought text",
       "low_score": "Score is below 3",
       "unconfirmed": "Not yet marked as confirmed"

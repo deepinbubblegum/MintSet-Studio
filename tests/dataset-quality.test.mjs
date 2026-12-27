@@ -21,6 +21,9 @@ test('hasTextArtifact detects zero-width, replacement chars, and orphaned Thai m
   assert.equal(hasTextArtifact('broken\uFFFDtext'), true);
   assert.equal(hasTextArtifact('\u0E48นำหน้า'), true); // orphaned tone mark at start
   assert.equal(hasTextArtifact('abc\u0E35def'), true); // Thai vowel after Latin letter
+  // Emoji, Persian and Hindi need their joiners, and a text may be about a mark
+  for (const text of ['👨\u200D👩\u200D👧', 'می\u200Cخواهم', 'क्\u200Dष', 'ไม้เอกคือ ◌่', 'สระ -ิ', 'น้ำ'])
+    assert.equal(hasTextArtifact(text), false, text);
 });
 
 test('isValidJsonText validates custom_format JSON answers', () => {
@@ -37,7 +40,7 @@ test('analyzeDatasets flags all issue categories accurately and keeps score in [
       question: 'What is C++?',
       answer: 'C++ is a compiled, general-purpose programming language with strong performance.',
       answerType: 'text',
-      cot: 'Explain C++ succinctly.',
+      hasCot: true,
       score: 5,
       confirmed: true,
       questionLabel: 'Programming'
@@ -47,7 +50,7 @@ test('analyzeDatasets flags all issue categories accurately and keeps score in [
       question: 'What is C#?',
       answer: 'C# is a modern object-oriented language developed by Microsoft on .NET.',
       answerType: 'text',
-      cot: '',
+      hasCot: false,
       score: 4,
       confirmed: true,
       questionLabel: 'Programming'
@@ -57,7 +60,7 @@ test('analyzeDatasets flags all issue categories accurately and keeps score in [
       question: 'Empty answer row',
       answer: '   ',
       answerType: 'text',
-      cot: '',
+      hasCot: false,
       score: 0,
       confirmed: false,
       questionLabel: 'General'
@@ -67,7 +70,7 @@ test('analyzeDatasets flags all issue categories accurately and keeps score in [
       question: 'Short row',
       answer: 'Too short',
       answerType: 'text',
-      cot: '',
+      hasCot: false,
       score: 2,
       confirmed: false,
       questionLabel: 'General'
@@ -77,7 +80,7 @@ test('analyzeDatasets flags all issue categories accurately and keeps score in [
       question: 'Bad JSON row',
       answer: '{not valid json',
       answerType: 'custom_format',
-      cot: '',
+      hasCot: false,
       score: 0,
       confirmed: false,
       questionLabel: 'Structured'
@@ -87,7 +90,7 @@ test('analyzeDatasets flags all issue categories accurately and keeps score in [
       question: 'Artifact\u200B row',
       answer: 'This answer is long enough to avoid the short answer warning cleanly.',
       answerType: 'text',
-      cot: '',
+      hasCot: false,
       score: 0,
       confirmed: true,
       questionLabel: 'General'
@@ -97,7 +100,7 @@ test('analyzeDatasets flags all issue categories accurately and keeps score in [
       question: 'what is c++',
       answer: 'C++ is a compiled, general-purpose programming language with strong performance.',
       answerType: 'text',
-      cot: '',
+      hasCot: false,
       score: 0,
       confirmed: false,
       questionLabel: 'Programming'
@@ -108,7 +111,7 @@ test('analyzeDatasets flags all issue categories accurately and keeps score in [
   assert.equal(report.summary.total, 7);
   assert.ok(report.summary.healthScore >= 0 && report.summary.healthScore <= 100);
   assert.equal(report.summary.issueCounts.empty_answer, 1);
-  assert.equal(report.summary.issueCounts.short_answer, 2); // d4 + d5
+  assert.equal(report.summary.issueCounts.short_answer, 1); // d4, not the JSON of d5
   assert.equal(report.summary.issueCounts.invalid_json, 1);
   assert.equal(report.summary.issueCounts.text_artifact, 1);
   assert.equal(report.summary.issueCounts.exact_duplicate, 1); // d7 duplicates d1, NOT d2
@@ -129,7 +132,7 @@ test('analyzeDatasets handles empty list and 10,000 rows quickly', () => {
     question: `คำถามภาษาไทยข้อที่ ${i} เกี่ยวกับการสร้างชุดข้อมูล`,
     answer: `คำตอบสำหรับคำถามข้อที่ ${i} ที่มีความยาวเพียงพอสำหรับการฝึกโมเดลภาษา`,
     answerType: 'text',
-    cot: i % 2 === 0 ? 'reasoning' : '',
+    hasCot: i % 2 === 0,
     score: (i % 5) + 1,
     confirmed: i % 3 !== 0,
     questionLabel: `Label-${i % 8}`
@@ -142,4 +145,65 @@ test('analyzeDatasets handles empty list and 10,000 rows quickly', () => {
   // 40% of rows have score 1 or 2 (low_score penalty = 0.4 * 10 = 4)
   assert.equal(report.summary.healthScore, 96);
   assert.ok(elapsed < 2000, `Expected <2000ms, got ${elapsed.toFixed(1)}ms`);
+});
+
+const row = (data, i) => ({
+  id: `d${i}`,
+  question: `question ${i}`,
+  answer: `an answer that is long enough ${i}`,
+  hasCot: true,
+  confirmed: true,
+  ...data
+});
+
+test('the health score is never better than the part that is ready', () => {
+  const score = rows => analyzeDatasets(rows.map(row)).summary.healthScore;
+  const empty = { answer: '' };
+  assert.equal(score(Array(10).fill(empty)), 0);
+  assert.equal(score([...Array(5).fill(empty), ...Array(5).fill({})]), 50);
+  assert.equal(score(Array(10).fill({})), 100);
+});
+
+test('a label or a JSON answer may be short', () => {
+  const answers = [
+    { answerType: 'label', answer: '["positive"]' },
+    { answerType: 'custom_format', answer: '{"a":1}' },
+    { answerType: null, answer: 'short' }
+  ];
+  const { annotated } = analyzeDatasets(answers.map(row));
+  assert.deepEqual(
+    annotated.map(({ issues }) => issues),
+    [[], [], ['short_answer']]
+  );
+});
+
+test('different answers to one question are a warning, except from a template', () => {
+  const question = 'What is it?';
+  const conflicts = rows => analyzeDatasets(rows.map(row)).summary;
+  const { issueCounts, readyCount } = conflicts([
+    { question },
+    { question: 'what is it' },
+    { question, answer: '' },
+    {}
+  ]);
+  assert.deepEqual([issueCounts.conflicting_answer, readyCount], [2, 3]);
+  assert.equal(
+    conflicts([
+      { question, isTemplate: true },
+      { question, isTemplate: true }
+    ]).issueCounts.conflicting_answer,
+    0
+  );
+});
+
+test('a label named "other" is not the rest, and half a star never counts as a whole one', () => {
+  const labels = ['other', 'other', '', ...Array.from({ length: 14 }, (_, i) => `T${i}`)];
+  const report = analyzeDatasets(labels.map((questionLabel, i) => row({ questionLabel, score: 2.5 }, i)));
+  const count = label => report.labelDistribution.filter(item => item.label === label).map(item => item.count);
+  assert.deepEqual([count('other'), count(''), count(null)], [[2], [1], [5]]);
+  assert.equal(report.labelDistribution.length, 12);
+  assert.deepEqual(
+    report.scoreDistribution.filter(item => item.count),
+    [{ label: '2', count: 17 }]
+  );
 });

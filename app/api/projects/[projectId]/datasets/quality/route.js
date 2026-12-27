@@ -3,6 +3,50 @@ import { db } from '@/lib/db/index';
 import { withAuth } from '@/lib/auth/guard';
 import { ALL_ISSUE_CODES, analyzeDatasets, clampInt } from '@/lib/util/dataset-quality';
 
+// shortcut: only the last report is kept, keep one per project when several big projects are viewed at the same time
+let last = {};
+
+/** Reading and checking a big project takes a second, so a filter or a page uses the same report until the data changes */
+async function getReport(projectId, minAnswerLength) {
+  const templated = await db.questions.findMany({
+    where: { projectId, templateId: { not: null } },
+    select: { id: true }
+  });
+  const state = await db.datasets.aggregate({ where: { projectId }, _count: true, _max: { updateAt: true } });
+  const key = JSON.stringify([projectId, minAnswerLength, state, templated.length]);
+  if (last.key === key) return last.report;
+
+  const datasets = await db.datasets.findMany({
+    where: { projectId },
+    orderBy: { createAt: 'asc' },
+    select: {
+      id: true,
+      questionId: true,
+      question: true,
+      answer: true,
+      answerType: true,
+      score: true,
+      confirmed: true,
+      questionLabel: true,
+      updateAt: true
+    }
+  });
+
+  // Only whether there is a CoT: the texts can be long
+  const withoutCot = await db.datasets.findMany({ where: { projectId, cot: '' }, select: { id: true } });
+  const withoutCotIds = new Set(withoutCot.map(({ id }) => id));
+  const templatedIds = new Set(templated.map(({ id }) => id));
+  const rows = datasets.map(row => ({
+    ...row,
+    hasCot: !withoutCotIds.has(row.id),
+    isTemplate: templatedIds.has(row.questionId)
+  }));
+
+  const report = analyzeDatasets(rows, { minAnswerLength });
+  last = { key, report };
+  return report;
+}
+
 // Analyze dataset quality and health deterministically without calling any LLM API
 export const GET = withAuth({ scope: 'project' }, async (request, context) => {
   try {
@@ -13,25 +57,7 @@ export const GET = withAuth({ scope: 'project' }, async (request, context) => {
     const pageSize = clampInt(searchParams.get('pageSize'), 20, 1, 100);
     const minAnswerLength = clampInt(searchParams.get('minAnswerLength'), 20, 1, 200);
 
-    const rows = await db.datasets.findMany({
-      where: { projectId },
-      orderBy: { createAt: 'asc' },
-      select: {
-        id: true,
-        question: true,
-        answer: true,
-        answerType: true,
-        cot: true,
-        score: true,
-        confirmed: true,
-        questionLabel: true,
-        tags: true,
-        createAt: true,
-        updateAt: true
-      }
-    });
-
-    const { summary, scoreDistribution, labelDistribution, annotated } = analyzeDatasets(rows, { minAnswerLength });
+    const { summary, scoreDistribution, labelDistribution, annotated } = await getReport(projectId, minAnswerLength);
 
     const filtered = annotated.filter(item => {
       if (issueFilter === 'all') return true;
