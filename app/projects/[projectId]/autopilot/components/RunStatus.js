@@ -11,6 +11,8 @@ import { parseObject } from '@/lib/util/parse-object';
 
 const RUNNING = 0;
 const FAILED = 2;
+/** What a run with files does before it judges */
+const MAKING = ['wait', 'split', 'tree', 'questions', 'answers'];
 
 export default function RunStatus({ projectId, task, onStopped }) {
   const { t } = useTranslation();
@@ -26,13 +28,32 @@ export default function RunStatus({ projectId, task, onStopped }) {
     lastError,
     judgedByWriter,
     picked,
-    standIns = 0
+    standIns = 0,
+    fileIds,
+    blocks,
+    questions,
+    duplicates,
+    answers,
+    unreadable = [],
+    tree,
+    notMade = 0,
+    makeError
   } = detail;
   const { modelName } = parseObject(task.modelInfo);
   const isRunning = task.status === RUNNING;
   const isExamFailed = exam?.planted > 0 && !hasPassedExam(exam);
-  const isExamining = isRunning && step !== 'review';
+  // The first step is only saved once the run has begun
+  const making = isRunning && fileIds && (!step || MAKING.includes(step)) ? step || 'wait' : null;
+  const isExamining = isRunning && !making && step !== 'review';
   const { completedCount, totalCount } = task;
+  const [done, all] =
+    making === 'questions'
+      ? [blocks?.done, blocks?.total]
+      : making === 'answers'
+        ? [answers, questions]
+        : making || isExamining
+          ? [0, 0]
+          : [completedCount, totalCount];
 
   const handleStop = async () => {
     if (!confirm(t('tasks.confirmAbort'))) return;
@@ -51,15 +72,17 @@ export default function RunStatus({ projectId, task, onStopped }) {
         <Typography variant="h6">
           {!isRunning
             ? t('autopilot.lastRun')
-            : step === 'pick'
-              ? t('autopilot.stepPick')
-              : isExamining
-                ? t('autopilot.stepExam')
-                : t('autopilot.stepReview')}
+            : making
+              ? t(`autopilot.making.${making}`)
+              : step === 'pick'
+                ? t('autopilot.stepPick')
+                : isExamining
+                  ? t('autopilot.stepExam')
+                  : t('autopilot.stepReview')}
         </Typography>
         {!isRunning && <TaskStatusChip status={task.status} />}
         <Typography color="text.secondary" sx={{ flexGrow: 1 }}>
-          {completedCount.toLocaleString()} / {totalCount.toLocaleString()} ·{' '}
+          {!making && `${completedCount.toLocaleString()} / ${totalCount.toLocaleString()} · `}
           {t('autopilot.usedCalls', { used: calls.toLocaleString() })}
         </Typography>
         {isRunning && (
@@ -71,12 +94,45 @@ export default function RunStatus({ projectId, task, onStopped }) {
       {isRunning && (
         <LinearProgress
           sx={{ mt: 2 }}
-          variant={isExamining || totalCount === 0 ? 'indeterminate' : 'determinate'}
-          value={totalCount ? (completedCount / totalCount) * 100 : 0}
+          variant={all ? 'determinate' : 'indeterminate'}
+          value={all ? (done / all) * 100 : 0}
         />
+      )}
+      {fileIds && (
+        <Box sx={{ mt: 2 }}>
+          {blocks && (
+            <Typography variant="body2">
+              {t('autopilot.made.blocks', { done: blocks.done.toLocaleString(), total: blocks.total.toLocaleString() })}
+            </Typography>
+          )}
+          {questions >= 0 && (
+            <Typography variant="body2">
+              {t('autopilot.made.questions', {
+                total: questions.toLocaleString(),
+                duplicates: (duplicates ?? 0).toLocaleString()
+              })}
+            </Typography>
+          )}
+          {answers >= 0 && (
+            <Typography variant="body2">
+              {t('autopilot.made.answers', { done: answers.toLocaleString(), total: questions.toLocaleString() })}
+            </Typography>
+          )}
+        </Box>
       )}
 
       <Stack spacing={1} sx={{ mt: 2 }}>
+        {unreadable.length > 0 && task.status !== FAILED && (
+          <Alert severity="warning">
+            {t('autopilot.unreadable', { files: unreadable.map(({ name }) => name).join(', ') })}
+          </Alert>
+        )}
+        {tree === 'failed' && <Alert severity="warning">{t('autopilot.treeFailed')}</Alert>}
+        {task.status !== FAILED && notMade > 0 && (
+          <Alert severity="warning">
+            {t('autopilot.notMade', { total: notMade.toLocaleString(), reason: makeError })}
+          </Alert>
+        )}
         {picked?.judges.length > 0 && (
           <Alert severity="info">
             {t('autopilot.picked', { judges: picked.judges.join(', '), writer: picked.writer || modelName })}

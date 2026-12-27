@@ -75,7 +75,6 @@
     "noModel": "Set up a model with its key first.",
     "modelSettings": "Model settings",
     "nothingToJudge": "Every dataset has a verdict or is confirmed.",
-    "emptyProject": "There are no datasets yet. Generate or import some first.",
     "stepExam": "Examining the judges with wrong answers…",
     "stepReview": "Judging",
     "usedCalls": "{{used}} AI requests used",
@@ -126,7 +125,38 @@
       "leftOut": "{{total}} that the AI rejected are left out",
       "selected": "The {{total}} selected datasets are exported, whatever their verdict. The choice below is only for the balanced export."
     },
-    "changedMeanwhile": "The dataset was changed meanwhile. Look at it again."
+    "changedMeanwhile": "The dataset was changed meanwhile. Look at it again.",
+    "source": "What to work on",
+    "sources": {
+      "new": "New files",
+      "rest": "Go on with the last files",
+      "datasets": "Datasets in the project"
+    },
+    "filesHelp": "The AI reads the files, writes questions and answers, and checks them. It adapts the domain tree of the project. Scanned pages without text cannot be read.",
+    "limitHelp": "If the limit is too small for everything, a part from every document is finished, and you can go on later.",
+    "uploading": "Uploading…",
+    "continue": "Go on",
+    "left": {
+      "files": "Files that are not split yet: {{total}}",
+      "blocks": "Text blocks without questions: {{total}}",
+      "questions": "Questions without an answer: {{total}}",
+      "datasets": "Answers that are not judged: {{total}}"
+    },
+    "making": {
+      "wait": "Waiting for other work in this project to end…",
+      "split": "Splitting the text…",
+      "tree": "Making the domain tree…",
+      "questions": "Writing questions…",
+      "answers": "Writing answers…"
+    },
+    "made": {
+      "blocks": "Text blocks used: {{done}} / {{total}}",
+      "questions": "Questions: {{total}} (duplicates removed: {{duplicates}})",
+      "answers": "Answers: {{done}} / {{total}}"
+    },
+    "unreadable": "These files were skipped, as no text could be read from them: {{files}}",
+    "treeFailed": "The AI gave no usable domain tree, so the questions have the labels that were there before.",
+    "notMade": "The AI failed on {{total}} text blocks or questions. They are left for the next run: {{reason}}"
   },
   "language": {
     "switcherTitle": "Change Language / 切换语言 / Dil Değiştir",

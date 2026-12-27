@@ -75,7 +75,6 @@
     "noModel": "Configura prima un modello con la sua chiave.",
     "modelSettings": "Impostazioni modello",
     "nothingToJudge": "Ogni dataset ha già un esito o è confermato.",
-    "emptyProject": "Non ci sono ancora dataset. Generane o importane prima.",
     "stepExam": "Esame dei giudici con risposte sbagliate…",
     "stepReview": "Valutazione in corso",
     "usedCalls": "{{used}} richieste all’IA usate",
@@ -126,7 +125,38 @@
       "leftOut": "Sono esclusi {{total}} scartati dall’IA",
       "selected": "I {{total}} dataset selezionati vengono esportati qualunque sia il loro esito. La scelta qui sotto vale solo per l’esportazione bilanciata."
     },
-    "changedMeanwhile": "Il dataset è stato modificato nel frattempo. Controllalo di nuovo."
+    "changedMeanwhile": "Il dataset è stato modificato nel frattempo. Controllalo di nuovo.",
+    "source": "Su cosa lavorare",
+    "sources": {
+      "new": "Nuovi file",
+      "rest": "Continua con gli ultimi file",
+      "datasets": "Dataset del progetto"
+    },
+    "filesHelp": "L'IA legge i file, scrive domande e risposte e le controlla. Adatta anche l'albero dei domini del progetto. Le pagine scansionate senza testo non si possono leggere.",
+    "limitHelp": "Se il limite non basta per tutto, viene completata una parte di ogni documento e potrai continuare più tardi.",
+    "uploading": "Caricamento…",
+    "continue": "Continua",
+    "left": {
+      "files": "File non ancora suddivisi: {{total}}",
+      "blocks": "Blocchi di testo senza domande: {{total}}",
+      "questions": "Domande senza risposta: {{total}}",
+      "datasets": "Risposte non valutate: {{total}}"
+    },
+    "making": {
+      "wait": "In attesa che finiscano gli altri lavori del progetto…",
+      "split": "Suddivisione del testo…",
+      "tree": "Creazione dell'albero dei domini…",
+      "questions": "Scrittura delle domande…",
+      "answers": "Scrittura delle risposte…"
+    },
+    "made": {
+      "blocks": "Blocchi di testo usati: {{done}} / {{total}}",
+      "questions": "Domande: {{total}} (duplicati rimossi: {{duplicates}})",
+      "answers": "Risposte: {{done}} / {{total}}"
+    },
+    "unreadable": "File saltati perché non è stato possibile leggerne il testo: {{files}}",
+    "treeFailed": "L'IA non ha fornito un albero dei domini utilizzabile, quindi le domande usano le etichette già presenti.",
+    "notMade": "L'IA non è riuscita con {{total}} blocchi di testo o domande. Restano per la prossima esecuzione: {{reason}}"
   },
   "language": {
     "english": "Inglese",

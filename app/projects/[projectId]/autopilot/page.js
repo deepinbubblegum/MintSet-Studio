@@ -85,12 +85,19 @@ export default function AutopilotPage() {
           <CircularProgress />
         </Box>
       )}
-      {data?.counts.total === 0 && <Alert severity="info">{t('autopilot.emptyProject')}</Alert>}
-      {data?.counts.total > 0 && (
+      {data && (
         <>
-          {!isRunning && <StartForm projectId={projectId} counts={data.counts} onStarted={reload} />}
+          {!isRunning && (
+            <StartForm
+              projectId={projectId}
+              counts={data.counts}
+              task={data.task}
+              filesLeft={data.filesLeft}
+              onStarted={reload}
+            />
+          )}
           {data.task && <RunStatus projectId={projectId} task={data.task} onStopped={reload} />}
-          <ResultList projectId={projectId} counts={data.counts} onChanged={reload} />
+          {data.counts.total > 0 && <ResultList projectId={projectId} counts={data.counts} onChanged={reload} />}
         </>
       )}
     </Container>

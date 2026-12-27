@@ -4,10 +4,10 @@
 
 งานที่ไม่มี `fileIds` ต้องทำงานเหมือนเดิมทุกอย่าง เทสต์เดิมต้องผ่านโดยไม่แก้ ทุกขั้นเขียนเทสต์ให้ล้มก่อน
 
-- [ ] **1. งบ:** `callsToFinish`, `MIN_FILE_CALLS`, `FILE_CALLS` ใน `lib/util/autopilot.js`
-- [ ] **2. สร้างจากไฟล์:** `makeDatasets`, `countLeft` ใน `lib/services/autopilot/from-files.js` และเรียกจาก `lib/services/tasks/autopilot.js` ก่อน `findWork` ซึ่งรับขอบเขตไฟล์
-- [ ] **3. API:** `POST autopilot` รับ `fileIds` หรือ `continueTaskId`, `GET` ให้ `filesLeft`, `startTask` กันงานซ้อน, แถวใน route-policy และ isolation
-- [ ] **4. หน้าเว็บ:** เลือกแหล่ง (ไฟล์ใหม่ / ทำต่อ / ชุดข้อมูลที่มี), ช่องลากไฟล์, สถานะทีละขั้น, 6 ภาษา, README
-- [ ] **5. ตรวจ:** unit, lint, build, e2e, เบราว์เซอร์กับ AI จำลอง
+- [x] **1. งบ:** `callsToFinish`, `MIN_FILE_CALLS`, `FILE_CALLS` ใน `lib/util/autopilot.js`
+- [x] **2. สร้างจากไฟล์:** `makeDatasets`, `countLeft` ใน `lib/services/autopilot/from-files.js` และเรียกจาก `lib/services/tasks/autopilot.js` ก่อน `findWork` ซึ่งรับขอบเขตไฟล์
+- [x] **3. API:** `POST autopilot` รับ `fileIds` หรือ `continueTaskId`, `GET` ให้ `filesLeft`, `startTask` กันงานซ้อน, แถวใน route-policy และ isolation
+- [x] **4. หน้าเว็บ:** เลือกแหล่ง (ไฟล์ใหม่ / ทำต่อ / ชุดข้อมูลที่มี), ช่องลากไฟล์, สถานะทีละขั้น, 6 ภาษา, README
+- [x] **5. ตรวจ:** unit, lint, build, e2e, เบราว์เซอร์กับ AI จำลอง
 
 เทสต์ที่ต้องมี: ไฟล์เดียวจนจบในโปรเจกต์ว่าง, ของเก่าไม่ถูกแตะ, หยุดและรีสตาร์ตในแต่ละขั้น, งบน้อยแต่มีข้อที่จบครบและทำต่อจนไม่เหลือ, ส่วนที่ว่างหรือซ้ำหมดถูกถามครั้งเดียว, PDF สแกน, สอบตกแล้วทำต่อด้วยผู้ตรวจอื่น, รอและ 409

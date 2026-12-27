@@ -75,7 +75,6 @@
     "noModel": "Configure primeiro um modelo com sua chave.",
     "modelSettings": "Configurações do modelo",
     "nothingToJudge": "Todos os conjuntos já têm um resultado ou estão confirmados.",
-    "emptyProject": "Ainda não há conjuntos de dados. Gere ou importe alguns primeiro.",
     "stepExam": "Testando os avaliadores com respostas erradas…",
     "stepReview": "Avaliando",
     "usedCalls": "{{used}} solicitações à IA usadas",
@@ -126,7 +125,38 @@
       "leftOut": "{{total}} rejeitados pela IA ficam de fora",
       "selected": "Os {{total}} conjuntos selecionados são exportados, seja qual for o resultado. A escolha abaixo vale só para a exportação balanceada."
     },
-    "changedMeanwhile": "O conjunto de dados foi alterado nesse meio-tempo. Veja-o novamente."
+    "changedMeanwhile": "O conjunto de dados foi alterado nesse meio-tempo. Veja-o novamente.",
+    "source": "Com o que trabalhar",
+    "sources": {
+      "new": "Novos arquivos",
+      "rest": "Continuar com os últimos arquivos",
+      "datasets": "Datasets do projeto"
+    },
+    "filesHelp": "A IA lê os arquivos, escreve perguntas e respostas e as verifica. Ela também adapta a árvore de domínios do projeto. Páginas digitalizadas sem texto não podem ser lidas.",
+    "limitHelp": "Se o limite não bastar para tudo, uma parte de cada documento é concluída e você pode continuar depois.",
+    "uploading": "Enviando…",
+    "continue": "Continuar",
+    "left": {
+      "files": "Arquivos ainda não divididos: {{total}}",
+      "blocks": "Blocos de texto sem perguntas: {{total}}",
+      "questions": "Perguntas sem resposta: {{total}}",
+      "datasets": "Respostas não avaliadas: {{total}}"
+    },
+    "making": {
+      "wait": "Aguardando o fim de outros trabalhos neste projeto…",
+      "split": "Dividindo o texto…",
+      "tree": "Criando a árvore de domínios…",
+      "questions": "Escrevendo perguntas…",
+      "answers": "Escrevendo respostas…"
+    },
+    "made": {
+      "blocks": "Blocos de texto usados: {{done}} / {{total}}",
+      "questions": "Perguntas: {{total}} (duplicadas removidas: {{duplicates}})",
+      "answers": "Respostas: {{done}} / {{total}}"
+    },
+    "unreadable": "Arquivos ignorados porque não foi possível ler texto neles: {{files}}",
+    "treeFailed": "A IA não forneceu uma árvore de domínios utilizável, então as perguntas usam os rótulos que já existiam.",
+    "notMade": "A IA falhou em {{total}} blocos de texto ou perguntas. Eles ficam para a próxima execução: {{reason}}"
   },
   "language": {
     "switcherTitle": "Mudar Idioma / Change Language / Dil Değiştir",

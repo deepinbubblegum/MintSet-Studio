@@ -17,6 +17,7 @@ import { alpha } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import React, { useRef, useState } from 'react';
 
+/** Without onUpload, the page has a button of its own that uploads the files */
 export default function UploadArea({
   theme,
   files,
@@ -181,25 +182,27 @@ export default function UploadArea({
             ))}
           </List>
 
-          <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
-            <Tooltip
-              title={
-                !selectedModel?.id ? t('textSplit.selectModelFirst', { defaultValue: '请先在右上角选择模型' }) : ''
-              }
-            >
-              <span>
-                <Button
-                  variant="contained"
-                  color="primary"
-                  onClick={onUpload}
-                  disabled={uploading || !selectedModel?.id}
-                  sx={{ minWidth: 120 }}
-                >
-                  {uploading ? <CircularProgress size={24} /> : t('textSplit.uploadAndProcess')}
-                </Button>
-              </span>
-            </Tooltip>
-          </Box>
+          {onUpload && (
+            <Box sx={{ mt: 3, display: 'flex', justifyContent: 'center' }}>
+              <Tooltip
+                title={
+                  !selectedModel?.id ? t('textSplit.selectModelFirst', { defaultValue: '请先在右上角选择模型' }) : ''
+                }
+              >
+                <span>
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    onClick={onUpload}
+                    disabled={uploading || !selectedModel?.id}
+                    sx={{ minWidth: 120 }}
+                  >
+                    {uploading ? <CircularProgress size={24} /> : t('textSplit.uploadAndProcess')}
+                  </Button>
+                </span>
+              </Tooltip>
+            </Box>
+          )}
         </Box>
       )}
     </Box>

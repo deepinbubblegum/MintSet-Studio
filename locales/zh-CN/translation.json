@@ -75,7 +75,6 @@
     "noModel": "请先配置模型及其密钥。",
     "modelSettings": "模型设置",
     "nothingToJudge": "所有数据都已有审核结论或已确认。",
-    "emptyProject": "暂无数据集，请先生成或导入。",
     "stepExam": "正在用错误答案考核审核模型…",
     "stepReview": "审核中",
     "usedCalls": "已调用 AI {{used}} 次",
@@ -126,7 +125,38 @@
       "leftOut": "不包含 AI 淘汰的 {{total}} 条",
       "selected": "将导出所选的 {{total}} 条数据，不论审核结论如何。下面的选项仅用于平衡导出。"
     },
-    "changedMeanwhile": "该数据在此期间已被修改，请重新查看。"
+    "changedMeanwhile": "该数据在此期间已被修改，请重新查看。",
+    "source": "处理对象",
+    "sources": {
+      "new": "新文件",
+      "rest": "继续处理上次的文件",
+      "datasets": "项目中的数据集"
+    },
+    "filesHelp": "AI 会阅读文件、撰写问题和答案并进行检查，同时调整项目的领域树。没有文字的扫描页无法读取。",
+    "limitHelp": "如果上限不足以完成全部内容，会先完成每个文档的一部分，之后可以继续。",
+    "uploading": "正在上传…",
+    "continue": "继续",
+    "left": {
+      "files": "尚未分割的文件：{{total}}",
+      "blocks": "还没有问题的文本块：{{total}}",
+      "questions": "还没有答案的问题：{{total}}",
+      "datasets": "尚未检查的答案：{{total}}"
+    },
+    "making": {
+      "wait": "正在等待此项目中的其他任务结束…",
+      "split": "正在分割文本…",
+      "tree": "正在生成领域树…",
+      "questions": "正在撰写问题…",
+      "answers": "正在撰写答案…"
+    },
+    "made": {
+      "blocks": "已使用的文本块：{{done}} / {{total}}",
+      "questions": "问题：{{total}}（已删除重复：{{duplicates}}）",
+      "answers": "答案：{{done}} / {{total}}"
+    },
+    "unreadable": "以下文件无法读取文字，已跳过：{{files}}",
+    "treeFailed": "AI 未能生成可用的领域树，因此问题使用原有的标签。",
+    "notMade": "AI 有 {{total}} 个文本块或问题处理失败，留待下次运行：{{reason}}"
   },
   "language": {
     "switcherTitle": "切换语言 / Change Language / Dil Değiştir",

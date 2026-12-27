@@ -75,7 +75,6 @@
     "noModel": "Önce anahtarıyla birlikte bir model ayarlayın.",
     "modelSettings": "Model ayarları",
     "nothingToJudge": "Her veri setinin bir kararı var ya da onaylanmış.",
-    "emptyProject": "Henüz veri seti yok. Önce oluşturun veya içe aktarın.",
     "stepExam": "Denetçiler yanlış cevaplarla sınanıyor…",
     "stepReview": "Denetleniyor",
     "usedCalls": "{{used}} yapay zekâ isteği kullanıldı",
@@ -126,7 +125,38 @@
       "leftOut": "Yapay zekânın elediği {{total}} veri seti dahil edilmez",
       "selected": "Seçilen {{total}} veri seti, kararı ne olursa olsun dışa aktarılır. Aşağıdaki seçim yalnızca dengeli dışa aktarma içindir."
     },
-    "changedMeanwhile": "Veri seti bu arada değiştirildi. Lütfen yeniden bakın."
+    "changedMeanwhile": "Veri seti bu arada değiştirildi. Lütfen yeniden bakın.",
+    "source": "Neyle çalışılacak",
+    "sources": {
+      "new": "Yeni dosyalar",
+      "rest": "Son dosyalarla devam et",
+      "datasets": "Projedeki veri setleri"
+    },
+    "filesHelp": "Yapay zekâ dosyaları okur, soru ve yanıtları yazar ve kontrol eder. Projenin alan ağacını da uyarlar. Metin içermeyen taranmış sayfalar okunamaz.",
+    "limitHelp": "Sınır her şeye yetmezse her belgenin bir kısmı tamamlanır ve daha sonra devam edebilirsiniz.",
+    "uploading": "Yükleniyor…",
+    "continue": "Devam et",
+    "left": {
+      "files": "Henüz bölünmemiş dosyalar: {{total}}",
+      "blocks": "Sorusu olmayan metin blokları: {{total}}",
+      "questions": "Yanıtı olmayan sorular: {{total}}",
+      "datasets": "Değerlendirilmemiş yanıtlar: {{total}}"
+    },
+    "making": {
+      "wait": "Bu projedeki diğer işlerin bitmesi bekleniyor…",
+      "split": "Metin bölünüyor…",
+      "tree": "Alan ağacı oluşturuluyor…",
+      "questions": "Sorular yazılıyor…",
+      "answers": "Yanıtlar yazılıyor…"
+    },
+    "made": {
+      "blocks": "Kullanılan metin blokları: {{done}} / {{total}}",
+      "questions": "Sorular: {{total}} (silinen tekrarlar: {{duplicates}})",
+      "answers": "Yanıtlar: {{done}} / {{total}}"
+    },
+    "unreadable": "Metni okunamadığı için atlanan dosyalar: {{files}}",
+    "treeFailed": "Yapay zekâ kullanılabilir bir alan ağacı vermedi; sorular önceki etiketleri kullanıyor.",
+    "notMade": "Yapay zekâ {{total}} metin bloğu veya soruda başarısız oldu. Sonraki çalıştırmaya bırakıldı: {{reason}}"
   },
   "language": {
     "switcherTitle": "Dil Değiştir / Change Language / 切换语言",

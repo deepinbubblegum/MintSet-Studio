@@ -16,15 +16,29 @@ import {
   MenuItem,
   Paper,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import UploadArea from '@/components/text-split/components/UploadArea';
+import { fileApi } from '@/lib/api';
+import { checkFiles, getContent } from '@/lib/file/file-process';
 import { modelConfigListAtom, selectedModelInfoAtom } from '@/lib/store';
-import { estimateCalls, isRouter, MAX_CALLS } from '@/lib/util/autopilot';
+import { estimateCalls, FILE_CALLS, isRouter, MAX_CALLS, MIN_FILE_CALLS } from '@/lib/util/autopilot';
 import { isModelReady } from '@/lib/util/model';
 
-export default function StartForm({ projectId, counts, onStarted }) {
+/** What a run works on: files that are chosen here, the files of the last run, or the datasets of the project */
+const [NEW, REST, DATASETS] = ['new', 'rest', 'datasets'];
+
+export default function StartForm({ projectId, counts, task, filesLeft, onStarted }) {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const [chosenSource, setChosenSource] = useState(null);
+  const [files, setFiles] = useState([]);
+  // Their ids once they are uploaded: a start that is refused must not upload them again
+  const [uploadedIds] = useState(() => new Map());
   const models = useAtomValue(modelConfigListAtom).filter(isModelReady);
   const selected = useAtomValue(selectedModelInfoAtom);
   // Only what the person chose. The rest follows the models, which load later than this form
@@ -46,19 +60,68 @@ export default function StartForm({ projectId, counts, onStarted }) {
   const idOf = role => (has(chosen[role]) ? chosen[role] : defaults[role]) ?? '';
   const judgeIds = isAutomatic ? [] : models.length > 1 ? [idOf('judge1'), idOf('judge2')] : [idOf('writer')];
 
+  const hasRest = Object.values(filesLeft ?? {}).some(count => count > 0);
+  const sources = [NEW, ...(hasRest ? [REST] : []), ...(counts.total > 0 ? [DATASETS] : [])];
+  const source = sources.includes(chosenSource)
+    ? chosenSource
+    : hasRest
+      ? REST
+      : counts.unreviewed > 0
+        ? DATASETS
+        : NEW;
+  const isForDatasets = source === DATASETS;
+
   const total = counts.unreviewed + (includeRejected ? counts.rejected : 0);
-  const { min, max, suggested, lowestLimit } = estimateCalls(total, judgeIds.length);
+  const estimate = estimateCalls(total, judgeIds.length);
+  const { min, max } = estimate;
+  const { suggested, lowestLimit } = isForDatasets ? estimate : { suggested: FILE_CALLS, lowestLimit: MIN_FILE_CALLS };
   const maxCalls = limitText === null ? suggested : Number(limitText);
   const isLimitOk = Number.isInteger(maxCalls) && maxCalls >= lowestLimit && maxCalls <= MAX_CALLS;
+
+  const chooseSource = (event, value) => {
+    // Null when the chosen one is clicked again
+    if (!value) return;
+    setChosenSource(value);
+    setLimitText(null);
+  };
+
+  const addFiles = event => {
+    const { valid, tooLarge, unsupported } = checkFiles(Array.from(event.target.files));
+    const namesOf = list => list.map(({ name }) => name).join(', ');
+    if (tooLarge.length > 0) toast.error(t('textSplit.filesTooLarge', { files: namesOf(tooLarge) }));
+    if (unsupported.length > 0) toast.error(t('textSplit.unsupportedFormat', { files: namesOf(unsupported) }));
+    setFiles(before => [...before, ...valid.filter(({ name }) => !before.some(file => file.name === name))]);
+    // So that a file which was removed can be chosen again
+    event.target.value = '';
+  };
+
+  /** @returns {Promise<boolean>} false when one failed, which was told then */
+  const uploadFiles = async () => {
+    let isComplete = true;
+    for (const file of files.filter(file => !uploadedIds.has(file))) {
+      try {
+        const { fileContent, fileName } = await getContent(file, t);
+        const { fileId } = await fileApi.uploadFile({ projectId, fileContent, fileName, t });
+        uploadedIds.set(file, fileId);
+      } catch (error) {
+        isComplete = false;
+        toast.error(`${file.name}: ${error.message}`, { duration: 8000 });
+      }
+    }
+    return isComplete;
+  };
 
   const handleStart = async () => {
     setIsStarting(true);
     try {
+      if (source === NEW && !(await uploadFiles())) return;
       const run = {
         writerId: isAutomatic ? router.id : idOf('writer'),
         judgeIds,
         maxCalls,
-        includeRejected,
+        ...(isForDatasets && { includeRejected }),
+        ...(source === NEW && { fileIds: files.map(file => uploadedIds.get(file)) }),
+        ...(source === REST && { continueTaskId: task.id }),
         language: i18n.language
       };
       await axios.post(`/api/projects/${projectId}/autopilot`, run);
@@ -88,6 +151,49 @@ export default function StartForm({ projectId, counts, onStarted }) {
 
   return (
     <Paper variant="outlined" sx={{ p: 3, mb: 3, borderRadius: 3 }}>
+      {sources.length > 1 && (
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          color="primary"
+          value={source}
+          onChange={chooseSource}
+          disabled={isStarting}
+          aria-label={t('autopilot.source')}
+          sx={{ mb: 2, flexWrap: 'wrap' }}
+        >
+          {sources.map(value => (
+            <ToggleButton key={value} value={value} sx={{ textTransform: 'none' }}>
+              {t(`autopilot.sources.${value}`)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      )}
+      {source === NEW && (
+        <Box sx={{ mb: 2 }}>
+          <UploadArea
+            theme={theme}
+            files={files}
+            uploading={isStarting}
+            uploadedFiles={{ total: 0 }}
+            onFileSelect={addFiles}
+            onRemoveFile={index => setFiles(files.filter((_, i) => i !== index))}
+            selectedModel={models[0]}
+          />
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {t('autopilot.filesHelp')}
+          </Typography>
+        </Box>
+      )}
+      {source === REST && (
+        <Box sx={{ mb: 2 }}>
+          {Object.entries(filesLeft)
+            .filter(([, count]) => count > 0)
+            .map(([name, count]) => (
+              <Typography key={name}>{t(`autopilot.left.${name}`, { total: count.toLocaleString() })}</Typography>
+            ))}
+        </Box>
+      )}
       {router && (
         <FormControlLabel
           sx={{ mb: isAutomatic ? 0 : 2 }}
@@ -132,23 +238,27 @@ export default function StartForm({ projectId, counts, onStarted }) {
         )
       )}
 
-      {counts.rejected > 0 && (
+      {isForDatasets && counts.rejected > 0 && (
         <FormControlLabel
           sx={{ mt: 1 }}
           control={<Checkbox checked={includeRejected} onChange={event => setIncludeRejected(event.target.checked)} />}
           label={t('autopilot.includeRejected', { total: counts.rejected.toLocaleString() })}
         />
       )}
-      {total === 0 ? (
+      {isForDatasets && total === 0 ? (
         <Typography color="text.secondary" sx={{ mt: 2 }}>
           {t('autopilot.nothingToJudge')}
         </Typography>
       ) : (
         <Box sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 2 }}>
           <Box sx={{ flexGrow: 1 }}>
-            <Typography variant="h6">{t('autopilot.toJudge', { total: total.toLocaleString() })}</Typography>
+            {isForDatasets && (
+              <Typography variant="h6">{t('autopilot.toJudge', { total: total.toLocaleString() })}</Typography>
+            )}
             <Typography variant="body2" color="text.secondary">
-              {t('autopilot.estimate', { min: min.toLocaleString(), max: max.toLocaleString() })}
+              {isForDatasets
+                ? t('autopilot.estimate', { min: min.toLocaleString(), max: max.toLocaleString() })
+                : t('autopilot.limitHelp')}
             </Typography>
           </Box>
           <TextField
@@ -167,10 +277,12 @@ export default function StartForm({ projectId, counts, onStarted }) {
           <Button
             variant="contained"
             startIcon={<PlayArrowIcon />}
-            disabled={isStarting || !isLimitOk}
+            disabled={isStarting || !isLimitOk || (source === NEW && files.length === 0)}
             onClick={handleStart}
           >
-            {t('autopilot.start')}
+            {isStarting && source === NEW
+              ? t('autopilot.uploading')
+              : t(source === REST ? 'autopilot.continue' : 'autopilot.start')}
           </Button>
         </Box>
       )}
