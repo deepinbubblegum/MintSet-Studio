@@ -121,8 +121,8 @@ export const POST = withAuth(
 
       console.log(`批量删除完成: 成功${deletedCount}个, 失败${failedCount}个`);
 
-      // 如果选择了保持领域树不变，直接返回删除结果
-      if (domainTreeAction === 'keep') {
+      // 如果选择了保持领域树不变，或没有删除任何文件，直接返回删除结果
+      if (domainTreeAction === 'keep' || deletedCount === 0) {
         return NextResponse.json({
           success: true,
           deletedCount,

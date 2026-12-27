@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +17,7 @@ const { getDatasetsIds } = await import('@/lib/db/datasets');
 const { getQuestionsByTag } = await import('@/lib/db/questions');
 const { getActiveGaPairsByFileId, getGaPairsByFileId, saveGaPairs } = await import('@/lib/db/ga-pairs');
 const { without } = await import('@/lib/util/gone-items');
-const { hasFileWithSameName, saveNewFile } = await import('@/lib/db/upload-files');
+const { hasFileWithSameName } = await import('@/lib/db/upload-files');
 const { getProjectPath } = await import('@/lib/db/base');
 const { formatDataBatch } = await import('@/lib/util/datasetFormat');
 const { extractChoices } = await import('@/lib/services/evaluation/choices');
@@ -95,25 +94,6 @@ test('a second file with the same name is detected, also across .pdf and .md', a
   assert.equal(await hasFileWithSameName(projectId, 'report.md'), true);
   assert.equal(await hasFileWithSameName(projectId, 'report2.md'), false);
   assert.equal(await hasFileWithSameName('other', 'Report.pdf'), false);
-});
-
-test('of files with the same name that are saved at once only one gets it, and none is written over', async t => {
-  const folder = path.join(await getProjectPath(projectId), 'files');
-  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
-  const names = ['same.md', 'same.pdf', 'SAME.md', 'same.md'];
-  const saved = await Promise.all(names.map(fileName => saveNewFile({ projectId, fileName, content: fileName })));
-  const [row, ...more] = saved.filter(Boolean);
-  assert.deepEqual(more, []);
-  assert.deepEqual(fs.readdirSync(folder), [row.fileName]);
-  assert.equal(fs.readFileSync(path.join(folder, row.fileName), 'utf8'), row.fileName);
-  assert.deepEqual([row.size, row.fileExt, row.path], [row.fileName.length, path.extname(row.fileName), folder]);
-  assert.equal(row.md5, createHash('md5').update(row.fileName).digest('hex'));
-
-  // The name is free again when the file cannot be written
-  fs.mkdirSync(path.join(folder, 'folder.md'));
-  await assert.rejects(saveNewFile({ projectId, fileName: 'folder.md', content: 'x' }));
-  assert.equal(await hasFileWithSameName(projectId, 'folder.md'), false);
-  assert.deepEqual(fs.readdirSync(folder).sort(), ['folder.md', row.fileName].sort());
 });
 
 test('a failed tag save keeps the old tag tree', async () => {
