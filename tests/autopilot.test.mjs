@@ -21,6 +21,8 @@ const { updateUnchangedDataset } = await import('@/lib/db/datasets');
 const { default: LLMClient } = await import('@/lib/llm/core/index');
 const { getDatasetReviewPrompt } = await import('@/lib/llm/prompts/datasetReview');
 const { getPlantedErrorPrompt } = await import('@/lib/llm/prompts/plantedError');
+const { judge, reviewDataset } = await import('@/lib/services/autopilot/review');
+const { getSourceText } = await import('@/lib/services/datasets/source');
 const { limitCalls, runTask } = await import('@/lib/services/task-context');
 
 const projectId = 'p';
@@ -151,4 +153,112 @@ test('the prompts hold the texts as they are, in every language', async () => {
     const planted = await getPlantedErrorPrompt(language, texts, projectId);
     for (const part of ['"answer"', '"change"']) assert.ok(planted.includes(part), `${language}: ${part}`);
   }
+});
+
+const OK = '{"questionOk":true,"correct":true,"supported":true,"complete":true,"reason":""}';
+const WRONG = OK.replace('"correct":true', '"correct":false').replace('""', '"the year is wrong"');
+const BAD_QUESTION = OK.replace('"questionOk":true', '"questionOk":false');
+const FIXED = '{"answer":"better","cot":"why"}';
+/** Lets each model give these answers, one after the other */
+const reply = answers => (ai.reply = ({ model }) => answers[model]?.shift() ?? `no answer left for ${model}`);
+const asked = () => ai.requests.map(({ body }) => body.model);
+const promptOf = request => JSON.stringify(request.body.messages);
+const inTask = async fn => runTask(await makeTask(), fn);
+const review = async (data, judges = [models.judge1, models.judge2]) => {
+  const dataset = await addDataset('d', data);
+  return inTask(() => reviewDataset({ dataset, writer: models.writer, judges, language: 'en', projectId }));
+};
+
+for (const [name, [answers, verdict, rounds, order]] of Object.entries({
+  'both agree': [{ judge1: [OK], judge2: [OK] }, 'passed', 0, ['judge1', 'judge2']],
+  'fixed once': [
+    { judge1: [WRONG, OK], judge2: [OK], writer: [FIXED] },
+    'passed',
+    1,
+    ['judge1', 'writer', 'judge1', 'judge2']
+  ],
+  'the second judge objects until the end': [
+    { judge1: [OK, OK, OK], judge2: [WRONG, WRONG, WRONG], writer: [FIXED, FIXED] },
+    'rejected',
+    2,
+    ['judge1', 'judge2', 'writer', 'judge1', 'judge2', 'writer', 'judge1', 'judge2']
+  ],
+  'a bad question is not fixed': [{ judge1: [BAD_QUESTION] }, 'rejected', 0, ['judge1']]
+}))
+  test(`one dataset: ${name}`, async () => {
+    reply(answers);
+    const result = await review();
+    assert.deepEqual([result.verdict, result.rounds, asked()], [verdict, rounds, order]);
+    if (verdict === 'passed') assert.equal(result.answer, rounds ? 'better' : 'answer d');
+  });
+
+test('the reason goes to the writer, and a thought is not made up', async () => {
+  reply({ judge1: [WRONG, OK], judge2: [OK], writer: [FIXED] });
+  assert.equal((await review()).cot, '');
+  assert.match(promptOf(ai.requests[1]), /the year is wrong/);
+  assert.match(promptOf(ai.requests[1]), /source of d/);
+});
+
+test('an answer that cannot be read is asked for once more, and never a verdict', async () => {
+  const text = OK.replace('true', '"true"');
+  reply({ judge1: [text, text, OK] });
+  await assert.rejects(review());
+  assert.deepEqual(asked(), ['judge1', 'judge1']);
+});
+
+test('an AI that fails is not a rejection', async () => {
+  ai.reply = () => ({ status: 401, text: '{"error":{"message":"no credit"}}' });
+  await assert.rejects(review());
+});
+
+for (const [name, answer] of Object.entries({ 'an empty answer': ' ', 'a broken letter': 'the \uFFFD year' }))
+  test(`${name} goes to the writer first`, async () => {
+    reply({ judge1: [OK], judge2: [OK], writer: [FIXED] });
+    assert.equal((await review({ answer })).verdict, 'passed');
+    assert.deepEqual(asked(), ['writer', 'judge1', 'judge2']);
+  });
+
+test('hidden letters are taken out without a writer', async () => {
+  reply({ judge1: [OK], judge2: [OK] });
+  const { question, answer, cot } = await review({ question: 'q\u200B', answer: '\uFEFFa', cot: 'c\u200Bc' });
+  assert.deepEqual([question, answer, cot, asked().length], ['q', 'a', 'cc', 2]);
+});
+
+test('a question with broken letters is rejected for free', async () => {
+  const { verdict, reason } = await review({ question: 'q\uFFFD' });
+  assert.deepEqual([verdict, reason, asked()], ['rejected', 'text_artifact', []]);
+});
+
+test('a label is judged but not rewritten, and broken JSON is not even judged', async () => {
+  reply({ judge1: [WRONG] });
+  assert.equal((await review({ answerType: 'label' })).verdict, 'rejected');
+  assert.deepEqual(asked(), ['judge1']);
+  await db.datasets.deleteMany();
+  const { verdict, reason } = await review({ answerType: 'custom_format', answer: '{"a":' });
+  assert.deepEqual([verdict, reason, asked().length], ['rejected', 'invalid_json', 1]);
+});
+
+test('without a source the judge is told so', async () => {
+  reply({ judge1: [OK] });
+  const { verdict } = await review({ chunkContent: '', questionId: 'gone' }, [models.judge1]);
+  assert.equal(verdict, 'passed');
+  assert.match(promptOf(ai.requests[0]), /<source>\\n\\n<\/source>/);
+});
+
+test('the source is the text of the row, then that of its question, and none for a distilled one', async () => {
+  const chunk = { projectId, fileId: 'f', fileName: 'f', summary: '', size: 1 };
+  await db.chunks.create({ data: { ...chunk, id: 'c', name: 'c1', content: 'text of the block' } });
+  await db.questions.create({ data: { id: 'q', projectId, chunkId: 'c', question: 'q', label: 'l' } });
+  const row = { chunkName: 'c1', chunkContent: '', questionId: 'q' };
+  assert.equal(await getSourceText(projectId, { ...row, chunkContent: 'own text' }), 'own text');
+  assert.equal(await getSourceText(projectId, row), 'text of the block');
+  assert.equal(await getSourceText(projectId, { ...row, chunkName: 'Distilled Content', chunkContent: 'x' }), '');
+});
+
+test('a judge that gives no reason names what is wrong', async () => {
+  reply({ judge1: [OK.replace('"complete":true', '"complete":false')] });
+  const dataset = await addDataset('d');
+  const options = { dataset, source: 's', judges: [models.judge1], language: 'en', projectId };
+  const { isPassed, reason } = await inTask(() => judge(options));
+  assert.deepEqual([isPassed, reason], [false, 'Not OK: complete']);
 });
