@@ -2,35 +2,62 @@ import { NextResponse } from 'next/server';
 import { withAuth } from '@/lib/auth/guard';
 import { getAutopilotCounts } from '@/lib/db/datasets';
 import { db } from '@/lib/db/index';
+import { countLeft } from '@/lib/services/autopilot/from-files';
 import { loadModel } from '@/lib/services/model-access';
 import { startTask } from '@/lib/services/tasks';
 import { modelNames, publicTask } from '@/lib/services/task-view';
-import { estimateCalls, isRouter, MAX_CALLS } from '@/lib/util/autopilot';
+import { estimateCalls, isRouter, MAX_CALLS, MIN_FILE_CALLS } from '@/lib/util/autopilot';
+import { parseObject } from '@/lib/util/parse-object';
 
-/** The last run of the autopilot, and how many datasets have which verdict */
+const IDS = { body: { fileIds: 'uploadFiles', continueTaskId: 'task' } };
+
+/** The last run of the autopilot, what it left of its files, and how many datasets have which verdict */
 export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
   const [task, counts] = await Promise.all([
     db.task.findFirst({ where: { projectId, taskType: 'autopilot' }, orderBy: { createAt: 'desc' } }),
     getAutopilotCounts(projectId)
   ]);
-  return NextResponse.json({ task: task && publicTask(task), counts });
+  const detail = parseObject(task?.detail);
+  const filesLeft = detail.fileIds && task.status !== 0 ? await countLeft(projectId, detail) : null;
+  return NextResponse.json({ task: task && publicTask(task), counts, filesLeft });
 });
 
-/** Starts a run, with models of the person who starts it */
-export const POST = withAuth({ scope: 'project' }, async (request, { projectId, user }) => {
-  const { writerId, judgeIds, maxCalls, includeRejected, language } = await request.json();
+/** The files of an earlier run that can be read, and what else the next one has to know */
+async function filesOf(projectId, taskId) {
+  const { detail } = await db.task.findUniqueOrThrow({ where: { id: taskId } });
+  const { fileIds = [], emptyBlocks = [], unreadable = [] } = parseObject(detail);
+  const files = await db.uploadFiles.findMany({
+    where: { projectId, id: { in: fileIds, notIn: unreadable.map(({ id }) => id) } },
+    select: { id: true }
+  });
+  return { fileIds: files.map(({ id }) => id), emptyBlocks };
+}
+
+/** Starts a run, with models of the person who starts it: for files, or for the datasets that are there */
+export const POST = withAuth({ scope: 'project', ids: IDS }, async (request, { projectId, user }) => {
+  const { writerId, judgeIds, maxCalls, includeRejected, language, fileIds, continueTaskId } = await request.json();
   const refuse = error => NextResponse.json({ error }, { status: 400 });
   // The same judge twice is allowed: it is asked twice
   if (!Array.isArray(judgeIds) || judgeIds.length > 2) return refuse('Choose one or two judges');
   if (!Number.isInteger(maxCalls) || maxCalls > MAX_CALLS) return refuse(`maxCalls must be at most ${MAX_CALLS}`);
 
-  const counts = await getAutopilotCounts(projectId);
-  const left = counts.unreviewed + (includeRejected ? counts.rejected : 0);
-  if (left === 0) return refuse('There are no datasets to judge');
-  // Each run would pay for the exam, and judge nothing
-  const { lowestLimit } = estimateCalls(left, judgeIds.length);
-  if (maxCalls < lowestLimit)
-    return refuse(`maxCalls must be at least ${lowestLimit}, as the judges are examined first`);
+  let files;
+  let left = 0;
+  if (continueTaskId || fileIds) {
+    files = continueTaskId ? await filesOf(projectId, continueTaskId) : { fileIds };
+    if (!Array.isArray(files.fileIds)) return refuse('fileIds must be a list');
+    const isNothingLeft = Object.values(await countLeft(projectId, files)).every(count => count === 0);
+    if (isNothingLeft) return refuse('There is nothing left to do with these files');
+    if (maxCalls < MIN_FILE_CALLS) return refuse(`maxCalls must be at least ${MIN_FILE_CALLS}`);
+  } else {
+    const counts = await getAutopilotCounts(projectId);
+    left = counts.unreviewed + (includeRejected ? counts.rejected : 0);
+    if (left === 0) return refuse('There are no datasets to judge');
+    // Each run would pay for the exam, and judge nothing
+    const { lowestLimit } = estimateCalls(left, judgeIds.length);
+    if (maxCalls < lowestLimit)
+      return refuse(`maxCalls must be at least ${lowestLimit}, as the judges are examined first`);
+  }
 
   const own = modelConfigId => loadModel({ projectId, userId: user.id, modelConfigId });
   const [writer, ...judges] = await Promise.all([writerId, ...judgeIds].map(own));
@@ -43,9 +70,13 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
     modelConfigId: writer.id,
     modelInfo: JSON.stringify(modelNames(writer)),
     language: String(language || 'zh-CN'),
-    detail: '',
+    detail: files ? JSON.stringify(files) : '',
     totalCount: left,
-    note: JSON.stringify({ judgeIds: judges.map(({ id }) => id), maxCalls, includeRejected: Boolean(includeRejected) })
+    note: JSON.stringify({
+      judgeIds: judges.map(({ id }) => id),
+      maxCalls,
+      includeRejected: Boolean(includeRejected && !files)
+    })
   });
   return NextResponse.json({ task: publicTask(task) }, { status: 201 });
 });

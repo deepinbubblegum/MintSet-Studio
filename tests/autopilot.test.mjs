@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, test } from 'node:test';
-import { startAi } from './e2e/harness.mjs';
+import { makePdf, startAi } from './e2e/harness.mjs';
 
 // A throwaway database and folder, never the real ones in prisma/ and local-db/
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'easy-dataset-autopilot-'));
@@ -22,12 +22,13 @@ const { updateUnchangedDataset } = await import('@/lib/db/datasets');
 const { default: LLMClient } = await import('@/lib/llm/core/index');
 const { getDatasetReviewPrompt } = await import('@/lib/llm/prompts/datasetReview');
 const { getPlantedErrorPrompt } = await import('@/lib/llm/prompts/plantedError');
+const { countLeft, spreadBlocks } = await import('@/lib/services/autopilot/from-files');
 const { candidatesOf } = await import('@/lib/services/autopilot/pick-models');
 const { examineJudges } = await import('@/lib/services/autopilot/exam');
 const { judge, reviewDataset } = await import('@/lib/services/autopilot/review');
 const { getSourceText } = await import('@/lib/services/datasets/source');
 const { formatDataBatch } = await import('@/lib/util/datasetFormat');
-const { estimateCalls, hasPassedExam, isRouter } = await import('@/lib/util/autopilot');
+const { callsToFinish, estimateCalls, hasPassedExam, isRouter } = await import('@/lib/util/autopilot');
 const { processTask } = await import('@/lib/services/tasks/index');
 const { recoverPendingTasks } = await import('@/lib/services/tasks/recovery');
 const { limitCalls, runTask } = await import('@/lib/services/task-context');
@@ -1046,4 +1047,340 @@ test('automatic: the estimate includes the choice', () => {
   const chosen = estimateCalls(1000, 2);
   const automatic = estimateCalls(1000, 0);
   assert.deepEqual([automatic.min, automatic.max - chosen.max, automatic.lowestLimit], [2000, 30, 181]);
+});
+
+/** A text file in the project, whose blocks have these names. Each block gives two questions, "x one?" and "x two?" */
+const addFile = async (id, blocks, { fileName = `${id}.md`, content } = {}) => {
+  fs.mkdirSync(path.join(project, 'files'), { recursive: true });
+  fs.writeFileSync(
+    path.join(project, 'files', fileName),
+    content ?? blocks.map(name => `BLOCK ${name}.`).join('\n---\n')
+  );
+  const file = { projectId, fileName, fileExt: path.extname(fileName), path: 'x', size: 1, md5: id };
+  await db.uploadFiles.create({ data: { ...file, id } });
+};
+/** One request at a time, and blocks that end at "---" */
+const configureFiles = (more = {}) => {
+  const config = { splitType: 'custom', customSeparator: '---', questionGenerationLength: 4, concurrencyLimit: 1 };
+  const text = JSON.stringify({ ...config, questionMaskRemovingProbability: 0, ...more });
+  fs.writeFileSync(path.join(project, 'task-config.json'), text);
+};
+const STEPS = {
+  tree: /Domain Classification Expert|Domain Tree Revision Expert/,
+  questions: /Text Question Generation Expert/,
+  labels: /Label Matching Expert/,
+  cot: /Reverse Engineering Expert/,
+  answer: /Fine-tuning Dataset Generation Expert/,
+  plant: /Writer of test items/
+};
+const stepOf = ({ messages }) => Object.keys(STEPS).find(name => STEPS[name].test(JSON.stringify(messages))) ?? 'judge';
+const steps = () => ai.requests.map(({ body }) => stepOf(body));
+const countOf = name => steps().filter(step => step === name).length;
+/** An AI that does every step well. Another answer can be given for some requests */
+const author =
+  (special = () => undefined) =>
+  body => {
+    const given = special(body, stepOf(body));
+    if (given !== undefined) return given;
+    const text = JSON.stringify(body.messages);
+    const block = text.match(/BLOCK ([\w-]+)/)?.[1];
+    return {
+      tree: '[{"label":"1 Topic"}]',
+      questions: JSON.stringify([`${block} one?`, `${block} two?`]),
+      labels: '[]',
+      cot: 'a thought',
+      answer: `answer from ${block}`,
+      plant: PLANTED,
+      judge: text.includes('PLANTED error') ? WRONG : OK
+    }[stepOf(body)];
+  };
+const forFiles = (fileIds, { detail, ...more } = {}) => ({ detail: { fileIds, ...detail }, ...more });
+const questionsOf = async where =>
+  (await db.questions.findMany({ where, orderBy: { question: 'asc' } })).map(({ question }) => question);
+
+test('files: the blocks of a small part are spread over all documents', () => {
+  const blocks = (fileId, count) =>
+    Array.from({ length: count }, (_, i) => ({ fileId, name: `${fileId}-part-${i + 1}` }));
+  const names = spreadBlocks([...blocks('long', 12), ...blocks('short', 1)]).map(({ name }) => name);
+  assert.equal(new Set(names).size, 13);
+  assert.deepEqual(names.slice(0, 2).sort(), ['long-part-1', 'short-part-1']);
+  const parts = names.slice(0, 5).filter(name => name.startsWith('long'));
+  // Both halves, also with "part-10" after "part-9"
+  assert.deepEqual(parts, ['long-part-1', 'long-part-9', 'long-part-5', 'long-part-3']);
+});
+
+test('files: what is there costs its answers and its judging', () => {
+  assert.equal(callsToFinish({ questions: 10, datasets: 4 }), 90);
+});
+
+test('files: one file goes from its text to judged datasets, and the rest of the project stays as it is', async () => {
+  configureFiles();
+  await addFile('old', ['old']);
+  await db.chunks.create({
+    data: {
+      id: 'old-c',
+      projectId,
+      fileId: 'old',
+      fileName: 'old.md',
+      name: 'old-part-1',
+      content: 'x',
+      summary: '',
+      size: 1
+    }
+  });
+  const waiting = { projectId, chunkId: 'old-c', label: 'l' };
+  await db.questions.create({ data: { ...waiting, id: 'waiting', question: 'a two?' } });
+  await addDataset('unreviewed');
+  await addFile('new', ['a', 'b']);
+  ai.reply = author();
+  const task = await runAutopilot(forFiles(['new']));
+  assert.equal(task.status, 1, task.note);
+  const { blocks, questions, answers, duplicates, passed, stoppedBy } = task.detail;
+  assert.deepEqual([blocks, questions, answers], [{ done: 2, total: 2 }, 4, 4]);
+  assert.deepEqual([duplicates, passed, stoppedBy], [0, 4, '']);
+  assert.deepEqual(['tree', 'questions', 'answer'].map(countOf), [1, 2, 4]);
+  assert.equal(task.detail.calls, ai.requests.length);
+  const made = await db.datasets.findMany({ where: { id: { not: 'unreviewed' } } });
+  assert.deepEqual(
+    made.map(({ aiReview, cot }) => [aiReview, cot]),
+    Array(4).fill(['passed', 'a thought'])
+  );
+  assert.equal((await get('unreviewed')).aiReview, '');
+  assert.deepEqual(await questionsOf({ answered: false }), ['a two?']);
+  assert.equal((await db.tags.findMany()).length, 1);
+  const left = await countLeft(projectId, task.detail);
+  assert.deepEqual(left, { files: 0, blocks: 0, questions: 0, datasets: 0 });
+});
+
+test('files: a run that ends anywhere goes on without doing anything twice', async () => {
+  configureFiles();
+  await addFile('f', ['a', 'b']);
+  ai.reply = author();
+  await runAutopilot(forFiles(['f']));
+  const total = ai.requests.length;
+  assert.equal(total, 21);
+  for (let nth = 1; nth <= total; nth++) {
+    await db.task.deleteMany();
+    await db.datasets.deleteMany();
+    await db.questions.deleteMany();
+    await db.chunks.deleteMany();
+    await db.tags.deleteMany();
+    ai.requests.length = 0;
+    const { id, note: settings } = await makeAutopilot(forFiles(['f']));
+    let release;
+    ai.reply = body => {
+      if (ai.requests.length === nth - 1) release = ai.hold();
+      return author()(body);
+    };
+    if (nth === 1) release = ai.hold();
+    const running = processTask(id);
+    await ai.waitFor(nth);
+    // As after a crash: the task still counts as running, and this process knows nothing of it
+    await call('PATCH', 'tasks/[taskId]', { status: 3 }, { params: { taskId: id } });
+    release();
+    await running;
+    assert.equal((await getTask(id)).status, 3);
+    ai.reply = author();
+    await db.task.update({ where: { id }, data: { status: 0, note: settings } });
+    await processTask(id);
+    const { status, note, detail } = await getTask(id);
+    assert.equal(status, 1, `${nth}: ${note}`);
+    assert.equal(detail.passed, 4, `${nth}`);
+    // The one that was cut off, and the one before it when both belong together
+    assert.ok(ai.requests.length <= total + 2, `${nth}: ${ai.requests.length}`);
+    assert.equal(await db.chunks.count(), 2);
+    assert.equal(await db.datasets.count(), 4);
+  }
+});
+
+test('files: an answer that was saved just before a crash is not made again', async () => {
+  configureFiles();
+  await addFile('f', ['a']);
+  ai.reply = author();
+  await runAutopilot(forFiles(['f']));
+  await db.questions.updateMany({ data: { answered: false } });
+  const before = countOf('answer');
+  await runAutopilot(forFiles(['f']));
+  assert.deepEqual([countOf('answer'), await db.datasets.count()], [before, 2]);
+  assert.deepEqual(await questionsOf({ answered: false }), []);
+});
+
+test('files: a small limit finishes a part of every document, and going on ends with nothing left', async () => {
+  configureFiles();
+  const blocks = name => Array.from({ length: 12 }, (_, i) => `${name}${i}`);
+  await addFile('f', blocks('a'));
+  await addFile('g', blocks('b'));
+  ai.reply = author();
+  // The exam is reserved with 150
+  let task = await runAutopilot(forFiles(['f', 'g'], { maxCalls: 230 }));
+  assert.deepEqual([task.status, task.detail.stoppedBy], [1, 'limit'], task.note);
+  assert.ok(ai.requests.length <= 230);
+  assert.ok(task.detail.passed > 0);
+  assert.match(task.note, /limit of 230/);
+  const chunks = await db.chunks.findMany({ where: { Questions: { some: {} } } });
+  assert.deepEqual([...new Set(chunks.map(({ fileId }) => fileId))].sort(), ['f', 'g']);
+  // What was begun is finished
+  const left = await countLeft(projectId, task.detail);
+  assert.deepEqual([left.files, left.questions, left.datasets], [0, 0, 0]);
+  assert.equal(left.blocks, 24 - chunks.length);
+
+  const { fileIds, emptyBlocks } = task.detail;
+  task = await runAutopilot(forFiles(fileIds, { detail: { emptyBlocks }, maxCalls: 5000 }));
+  assert.equal(task.detail.stoppedBy, '');
+  assert.deepEqual(await countLeft(projectId, task.detail), { files: 0, blocks: 0, questions: 0, datasets: 0 });
+  assert.equal(countOf('questions'), 24);
+  assert.equal(await db.datasets.count({ where: { aiReview: 'passed' } }), 48);
+});
+
+test('files: a block that costs more than the limit is still begun when nothing else waits', async () => {
+  configureFiles();
+  await addFile('f', ['a'], { content: `BLOCK a. ${'x'.repeat(2000)}` });
+  ai.reply = author();
+  const { detail } = await runAutopilot(forFiles(['f'], { maxCalls: 300 }));
+  assert.deepEqual([detail.passed, detail.stoppedBy], [2, '']);
+});
+
+test('files: a question that is there already goes, and its block is not asked again', async () => {
+  configureFiles();
+  await addFile('old', ['old']);
+  await db.chunks.create({
+    data: {
+      id: 'old-c',
+      projectId,
+      fileId: 'old',
+      fileName: 'old.md',
+      name: 'old-part-1',
+      content: 'x',
+      summary: '',
+      size: 1
+    }
+  });
+  for (const question of ['a one?', 'a two?'])
+    await db.questions.create({ data: { projectId, chunkId: 'old-c', label: 'l', question, answered: true } });
+  await addFile('f', ['a', 'none', 'b']);
+  ai.reply = author((body, step) =>
+    step === 'questions' && JSON.stringify(body).includes('BLOCK none') ? '[]' : undefined
+  );
+  const { detail } = await runAutopilot(forFiles(['f']));
+  assert.deepEqual([detail.duplicates, detail.questions, detail.answers, detail.passed], [2, 2, 2, 2]);
+  assert.equal(detail.emptyBlocks.length, 2);
+  assert.equal((await countLeft(projectId, detail)).blocks, 0);
+  const before = countOf('questions');
+  await runAutopilot(forFiles(['f'], { detail: { emptyBlocks: detail.emptyBlocks } }));
+  assert.equal(countOf('questions'), before);
+});
+
+test('files: one that cannot be read is named, and the others go on', async () => {
+  configureFiles();
+  await addFile('scan', [], { fileName: 'scan.pdf', content: makePdf() });
+  await addFile('broken', [], { fileName: 'broken.pdf', content: 'no pdf' });
+  await addFile('blank', [], { content: ' \n---\n ' });
+  await addFile('f', ['a']);
+  ai.reply = author();
+  const { status, detail } = await runAutopilot(forFiles(['scan', 'broken', 'blank', 'f']));
+  assert.deepEqual([status, detail.passed], [1, 2]);
+  assert.deepEqual(detail.unreadable.map(({ name }) => name).sort(), ['blank.md', 'broken.pdf', 'scan.pdf']);
+  assert.equal((await countLeft(projectId, detail)).files, 0);
+  assert.equal(await db.chunks.count(), 1);
+
+  const before = ai.requests.length;
+  const failed = await runAutopilot(forFiles(['scan', 'blank']));
+  assert.equal(failed.status, 2);
+  assert.match(failed.note, /blank\.md, scan\.pdf/);
+  assert.equal(ai.requests.length, before);
+});
+
+test('files: without a usable domain tree the run goes on, and tells it', async () => {
+  configureFiles();
+  await addFile('f', ['a']);
+  ai.reply = author((body, step) => (step === 'tree' ? 'no list' : undefined));
+  const { status, detail } = await runAutopilot(forFiles(['f']));
+  assert.deepEqual([status, detail.passed, detail.tree], [1, 2, 'failed']);
+});
+
+test('files: a block that fails is left for the next run, and a run that makes nothing fails', async () => {
+  configureFiles();
+  await addFile('f', ['a', 'b']);
+  const refused = { status: 400, text: '{"error":{"message":"filtered"}}' };
+  ai.reply = author((body, step) =>
+    step === 'questions' && JSON.stringify(body).includes('BLOCK a') ? refused : undefined
+  );
+  const { status, detail } = await runAutopilot(forFiles(['f']));
+  assert.deepEqual([status, detail.passed, detail.notMade], [1, 2, 1]);
+  assert.match(detail.makeError, /filtered/);
+  assert.equal((await countLeft(projectId, detail)).blocks, 1);
+
+  await addFile('g', ['c']);
+  ai.reply = () => refused;
+  const failed = await runAutopilot(forFiles(['g']));
+  assert.equal(failed.status, 2);
+  assert.match(failed.note, /filtered/);
+});
+
+test('files: judges that fail the exam leave the answers for other judges', async () => {
+  configureFiles();
+  await addFile('f', ['a', 'b', 'c', 'd', 'e']);
+  ai.reply = author((body, step) => (step === 'judge' ? OK : undefined));
+  const { status, detail } = await runAutopilot(forFiles(['f'], { detail: { exam: null } }));
+  assert.equal(status, 2);
+  const left = await countLeft(projectId, detail);
+  assert.deepEqual(left, { files: 0, blocks: 0, questions: 0, datasets: 10 });
+  ai.reply = author();
+  const { detail: next } = await runAutopilot(forFiles(['f'], { detail: { exam: null } }));
+  assert.deepEqual([next.passed, countOf('answer')], [10, 10]);
+});
+
+test('files: other work on the questions ends first, and none begins meanwhile', async () => {
+  configureFiles();
+  await addFile('f', ['a']);
+  const other = await makeTask({ taskType: 'answer-generation' });
+  ai.reply = author();
+  const { id } = await makeAutopilot(forFiles(['f']));
+  const running = processTask(id);
+  await sleep(300);
+  assert.deepEqual([(await getTask(id)).detail.step, ai.requests.length, await db.chunks.count()], ['wait', 0, 0]);
+  for (const taskType of ['question-generation', 'answer-generation'])
+    await call('POST', 'tasks', { taskType, modelConfigId: 'writer', language: 'en' }, { status: 409 });
+  await db.task.update({ where: { id: other.id }, data: { status: 1 } });
+  await running;
+  assert.equal((await getTask(id)).detail.passed, 2);
+});
+
+test('a run without files leaves other work alone', async () => {
+  await makeAutopilot();
+  ai.reply = author();
+  const { data } = await call('POST', 'tasks', { taskType: 'question-generation', modelConfigId: 'writer' });
+  await ended(data.id);
+});
+
+test('files: the API starts a run, tells what is left, and goes on with it', async () => {
+  configureFiles();
+  await addFile('f', ['a', 'b']);
+  await addFile('scan', [], { fileName: 'scan.pdf', content: makePdf() });
+  await db.projects.create({ data: { id: 'p2', name: 'p2', description: '', ownerId: 'u' } });
+  await db.uploadFiles.create({
+    data: { id: 'far', projectId: 'p2', fileName: 'x.md', fileExt: '.md', path: 'x', size: 1, md5: 'x' }
+  });
+  const files = { ...START, fileIds: ['f', 'scan'] };
+  await call('POST', 'autopilot', { ...files, fileIds: ['f', 'far'] }, { status: 404 });
+  await call('POST', 'autopilot', { ...files, fileIds: [] }, { status: 400 });
+  await call('POST', 'autopilot', { ...files, fileIds: 'f' }, { status: 400 });
+  await call('POST', 'autopilot', { ...files, maxCalls: 499 }, { status: 400 });
+  assert.equal(await db.task.count(), 0);
+
+  ai.reply = author((body, step) =>
+    step === 'questions' && JSON.stringify(body).includes('BLOCK a') ? { status: 400, text: '{}' } : undefined
+  );
+  const { task } = await call('POST', 'autopilot', files, { status: 201 });
+  await ended(task.id);
+  const shown = await call('GET', 'autopilot');
+  assert.deepEqual(shown.filesLeft, { files: 0, blocks: 1, questions: 0, datasets: 0 });
+
+  ai.reply = author();
+  const next = await call('POST', 'autopilot', { ...START, continueTaskId: task.id }, { status: 201 });
+  const { detail } = await ended(next.task.id);
+  assert.deepEqual([detail.fileIds, detail.passed], [['f'], 2]);
+  assert.deepEqual((await call('GET', 'autopilot')).filesLeft, { files: 0, blocks: 0, questions: 0, datasets: 0 });
+  await call('POST', 'autopilot', { ...START, continueTaskId: next.task.id }, { status: 400 });
+  await call('POST', 'autopilot', { ...START, continueTaskId: 'gone' }, { status: 404 });
 });
