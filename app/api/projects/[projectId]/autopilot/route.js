@@ -7,8 +7,17 @@ import { countLeft } from '@/lib/services/autopilot/from-files';
 import { loadModel } from '@/lib/services/model-access';
 import { startTask } from '@/lib/services/tasks';
 import { modelNames, publicTask } from '@/lib/services/task-view';
-import { estimateCalls, isRouter, MAX_CALLS, MIN_FILE_CALLS } from '@/lib/util/autopilot';
+import {
+  estimateCalls,
+  isRouter,
+  lowestSearchLimit,
+  MAX_CALLS,
+  MAX_PAGES,
+  MAX_TOPIC,
+  MIN_FILE_CALLS
+} from '@/lib/util/autopilot';
 import { parseObject } from '@/lib/util/parse-object';
+import { parseSites } from '@/lib/util/web-sites';
 
 /** The last run of the autopilot, what it left of its files, and how many datasets have which verdict */
 export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
@@ -17,14 +26,21 @@ export const GET = withAuth({ scope: 'project' }, async (request, { projectId })
     db.task.findFirst({ where, orderBy: { createAt: 'desc' } }),
     // Judging the datasets of the project in between must not hide what is left of the files.
     // Only the last one: the others do not know which blocks are done since then
-    db.task.findFirst({ where: { ...where, detail: { contains: '"fileIds":' } }, orderBy: { createAt: 'desc' } }),
+    db.task.findFirst({ where: { ...where, detail: { contains: '"fileIds":["' } }, orderBy: { createAt: 'desc' } }),
     getAutopilotCounts(projectId)
   ]);
   const filesLeft =
     filesTask && task.status !== TASK.STATUS.PROCESSING
       ? await countLeft(projectId, parseObject(filesTask.detail))
       : null;
-  return NextResponse.json({ task: task && publicTask(task), counts, filesTaskId: filesTask?.id, filesLeft });
+  const hasSearxng = Boolean(process.env.SEARXNG_URL);
+  return NextResponse.json({
+    task: task && publicTask(task),
+    counts,
+    filesTaskId: filesTask?.id,
+    filesLeft,
+    hasSearxng
+  });
 });
 
 /** The files of an earlier run that can be read, and what else the next one has to know */
@@ -38,11 +54,23 @@ async function filesOf(projectId, taskId) {
   return { fileIds: files.map(({ id }) => id), emptyBlocks };
 }
 
-/** Starts a run, with models of the person who starts it: for files, or for the datasets that are there */
+/** What a person asks to be found, or an error */
+function readSearch({ topic, maxPages, sites = '' }) {
+  if (typeof topic !== 'string' || !topic.trim() || topic.length > MAX_TOPIC) return { error: 'Enter a topic' };
+  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > MAX_PAGES)
+    return { error: `maxPages must be from 1 to ${MAX_PAGES}` };
+  const list = typeof sites === 'string' && sites.length <= 1000 ? parseSites(sites) : null;
+  if (!list) return { error: 'The sites must be names such as go.th' };
+  if (list.length > 0 && !process.env.SEARXNG_URL) return { error: 'Searching chosen sites needs SearXNG' };
+  return { fileIds: [], web: { topic: topic.trim(), maxPages, sites: list } };
+}
+
+/** Starts a run, with models of the person who starts it: for a topic, for files, or for the datasets that are there */
 export const POST = withAuth(
   { scope: 'project', ids: { body: { fileIds: 'uploadFiles', continueTaskId: 'task' } } },
   async (request, { projectId, user }) => {
-    const { writerId, judgeIds, maxCalls, includeRejected, language, fileIds, continueTaskId } = await request.json();
+    const { writerId, judgeIds, maxCalls, includeRejected, language, fileIds, continueTaskId, topic, maxPages, sites } =
+      await request.json();
     const refuse = error => NextResponse.json({ error }, { status: 400 });
     // The same judge twice is allowed: it is asked twice
     if (!Array.isArray(judgeIds) || judgeIds.length > 2) return refuse('Choose one or two judges');
@@ -50,7 +78,12 @@ export const POST = withAuth(
 
     let files;
     let left = 0;
-    if (continueTaskId || fileIds) {
+    if (topic !== undefined) {
+      files = readSearch({ topic, maxPages, sites });
+      if (files.error) return refuse(files.error);
+      const lowestLimit = lowestSearchLimit(maxPages);
+      if (maxCalls < lowestLimit) return refuse(`maxCalls must be at least ${lowestLimit}`);
+    } else if (continueTaskId || fileIds) {
       files = continueTaskId ? await filesOf(projectId, continueTaskId) : { fileIds };
       if (!Array.isArray(files.fileIds)) return refuse('fileIds must be a list');
       const isNothingLeft = Object.values(await countLeft(projectId, files)).every(count => count === 0);

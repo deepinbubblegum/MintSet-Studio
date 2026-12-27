@@ -129,8 +129,24 @@
     "source": "What to work on",
     "sources": {
       "new": "New files",
+      "web": "Let the AI find sources",
       "rest": "Go on with the last files",
       "datasets": "Datasets in the project"
+    },
+    "web": {
+      "topic": "Topic",
+      "topicExample": "Such as: growing durian in eastern Thailand",
+      "topicHelp": "The searches leave this computer, so do not write anything secret here.",
+      "maxPages": "Web pages at most",
+      "sites": "Only these sites (optional)",
+      "sitesError": "Write names of sites, such as go.th",
+      "onlyWikipedia": "SearXNG is not set up, so only Wikipedia is searched. The README tells how to search the whole web for free.",
+      "help": "The AI searches, keeps the pages that fit the topic as documents with their links, and makes datasets from them. Answers are checked against these pages only, so a wrong page gives wrong answers. Check whether you may use the texts.",
+      "found": "Pages about “{{topic}}”: {{total}} / {{max}}",
+      "skipped": "Skipped pages: {{unreadable}} unreadable, {{offTopic}} off topic, {{failed}} that the AI could not check",
+      "usedWikipedia": "These pages are from Wikipedia.",
+      "searchError": "A search failed: {{reason}}",
+      "crawlError": "Crawl4AI could not read a page: {{reason}}"
     },
     "filesHelp": "The AI reads the files, writes questions and answers, and checks them. It adapts the domain tree of the project. Scanned pages without text cannot be read.",
     "limitHelp": "If the limit is too small for everything, a part from every document is finished, and you can go on later.",
@@ -143,6 +159,8 @@
       "datasets": "Answers that are not judged: {{total}}"
     },
     "making": {
+      "search": "Searching for sources…",
+      "read": "Reading web pages…",
       "wait": "Waiting for other work in this project to end…",
       "split": "Splitting the text…",
       "tree": "Making the domain tree…",
@@ -533,6 +551,7 @@
     "noDescription": "No description"
   },
   "textSplit": {
+    "openSource": "Open the web page",
     "dragToUpload": "Drag files to upload",
     "fileList": "File List",
     "autoGenerateQuestions": "Auto Generate",

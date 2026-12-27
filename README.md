@@ -23,7 +23,7 @@
 - **Document Processing & Splitting**: PDF, Markdown, DOCX, EPUB, and TXT with structure-aware, recursive, fixed-length, and custom delimiter splitting.
 - **Dataset Generation**: Single-turn QA, multi-turn dialogues, image QA (folder/PDF/ZIP), data distillation from topics, and GA (Genre–Audience) pairs.
 - **Domain Tag Trees & Custom Prompts**: Auto-generated hierarchical tag trees and project-level prompt customization with language-aware output.
-- **Autopilot**: Drop files in, and one run splits them, writes questions and answers, and checks them, or start it on the datasets you have. Two judge models check every answer against its source, a writer model corrects what they object to, and what stays wrong is rejected. The judges first have to notice answers that were made wrong on purpose, and a limit on AI requests keeps the cost known. Exports can take only what is ready.
+- **Autopilot**: Drop files in, or give it a topic and let it find web pages itself, and one run splits them, writes questions and answers, and checks them, or start it on the datasets you have. Two judge models check every answer against its source, a writer model corrects what they object to, and what stays wrong is rejected. The judges first have to notice answers that were made wrong on purpose, and a limit on AI requests keeps the cost known. Exports can take only what is ready.
 - **Evaluation & Blind Testing**: Generate evaluation datasets (true/false, single/multiple choice, short answer, open-ended), run automated LLM-as-a-judge evaluations, and compare models via human blind tests.
 - **Monitoring & Playground**: Token usage logging, API latency tracking, and side-by-side model comparison.
 - **Export & Integration**: Alpaca, ShareGPT, and Multilingual-Thinking formats (JSON/JSONL), DPO pairs from the answers that the autopilot corrected, balanced tag export, LLaMA Factory config generation, and Hugging Face Hub upload.
@@ -76,6 +76,34 @@ docker logs mintset-studio
 
 Data is persisted in the mounted `./prisma` and `./local-db` directories.
 
+### Finding sources on the web (optional)
+
+The autopilot can find its sources itself. Without any setup it searches Wikipedia. Two free programs in Docker let it do more:
+
+- **SearXNG** searches the whole web (about 100 MB to download).
+- **Crawl4AI** reads pages that show nothing without a browser (about 2.3 GB to download, and up to 4 GB of memory). Leave out its two lines and `--profile crawl` when you do not need it.
+
+Write their addresses into `.env.local`, which Git ignores, start them, and restart the app:
+
+```ini
+# .env.local
+SEARXNG_URL=http://localhost:8888
+CRAWL4AI_URL=http://localhost:11235
+CRAWL4AI_API_TOKEN=a long random text
+```
+
+```bash
+docker compose --env-file .env.local --profile search --profile crawl up -d searxng crawl4ai
+```
+
+When MintSet Studio runs in Docker too, use `http://searxng:8080` and `http://crawl4ai:11235` as the addresses, and start everything together:
+
+```bash
+docker compose --env-file .env.local --profile search --profile crawl up -d --build
+```
+
+Both can only be reached from this computer. Keep Crawl4AI up to date, as it opens pages of strangers. Check whether you may use the texts that are found.
+
 ---
 
 ## Environment Variables
@@ -87,6 +115,8 @@ Data is persisted in the mounted `./prisma` and `./local-db` directories.
 | `ADMIN_USERNAME` | Optional. Creates the initial admin account automatically on first start (when used with `ADMIN_PASSWORD`). |
 | `ADMIN_PASSWORD` | Optional. Password for the initial admin account (8–128 characters). Ignored once any account exists. |
 | `TRUST_PROXY` | Set to `1` (no other value works) when running behind a reverse proxy, so client IP and protocol headers are respected. |
+| `SEARXNG_URL` | Optional. Address of a SearXNG that answers in JSON, for the autopilot. |
+| `CRAWL4AI_URL`, `CRAWL4AI_API_TOKEN` | Optional. Address and token of a Crawl4AI server, for pages that need a browser. |
 | `COOKIE_SECURE` | `true` or `false`: overrides the `Secure` attribute on session cookies. By default it is set when the request came over HTTPS. |
 
 ---

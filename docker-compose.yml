@@ -10,7 +10,35 @@ services:
       - ADMIN_PASSWORD
       - TRUST_PROXY
       - COOKIE_SECURE
+      - SEARXNG_URL
+      - CRAWL4AI_URL
+      - CRAWL4AI_API_TOKEN
     volumes:
       - ./local-db:/app/local-db
       - ./prisma:/app/prisma
+    restart: unless-stopped
+
+  # Optional: lets the autopilot search the web. See "Finding sources on the web" in README.md
+  searxng:
+    image: searxng/searxng:latest
+    profiles: [search]
+    ports:
+      - '127.0.0.1:8888:8080'
+    environment:
+      # It does not start without one, and only signs links in its own pages
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-reachable-from-this-computer-only}
+    volumes:
+      - ./docker/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    restart: unless-stopped
+
+  # Optional: reads pages that need a browser. It does not start without a token
+  crawl4ai:
+    image: unclecode/crawl4ai:0.9.7
+    profiles: [crawl]
+    ports:
+      - '127.0.0.1:11235:11235'
+    environment:
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+    shm_size: 1gb
+    mem_limit: 4g
     restart: unless-stopped

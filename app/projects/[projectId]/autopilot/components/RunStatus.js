@@ -12,7 +12,7 @@ import { parseObject } from '@/lib/util/parse-object';
 const RUNNING = 0;
 const FAILED = 2;
 /** What a run with files does before it judges */
-const MAKING = ['wait', 'split', 'tree', 'questions', 'answers'];
+const MAKING = ['search', 'read', 'wait', 'split', 'tree', 'questions', 'answers'];
 
 export default function RunStatus({ projectId, task, onStopped }) {
   const { t } = useTranslation();
@@ -30,6 +30,7 @@ export default function RunStatus({ projectId, task, onStopped }) {
     picked,
     standIns = 0,
     fileIds,
+    web,
     blocks,
     questions,
     duplicates,
@@ -43,17 +44,19 @@ export default function RunStatus({ projectId, task, onStopped }) {
   const isRunning = task.status === RUNNING;
   const isExamFailed = exam?.planted > 0 && !hasPassedExam(exam);
   // The first step is only saved once the run has begun
-  const making = isRunning && fileIds && (!step || MAKING.includes(step)) ? step || 'wait' : null;
+  const making = isRunning && fileIds && (!step || MAKING.includes(step)) ? step || (web ? 'search' : 'wait') : null;
   const isExamining = isRunning && !making && step !== 'review';
   const { completedCount, totalCount } = task;
   const [done, all] =
-    making === 'questions'
-      ? [blocks?.done, blocks?.total]
-      : making === 'answers'
-        ? [answers, questions]
-        : making || isExamining
-          ? [0, 0]
-          : [completedCount, totalCount];
+    making === 'read'
+      ? [fileIds.length, web.maxPages]
+      : making === 'questions'
+        ? [blocks?.done, blocks?.total]
+        : making === 'answers'
+          ? [answers, questions]
+          : making || isExamining
+            ? [0, 0]
+            : [completedCount, totalCount];
 
   const handleStop = async () => {
     if (!confirm(t('tasks.confirmAbort'))) return;
@@ -100,6 +103,20 @@ export default function RunStatus({ projectId, task, onStopped }) {
       )}
       {fileIds && (
         <Box sx={{ mt: 2 }}>
+          {web && (
+            <Typography variant="body2">
+              {t('autopilot.web.found', { topic: web.topic, total: fileIds.length, max: web.maxPages })}
+            </Typography>
+          )}
+          {web && web.unreadable + web.offTopic + web.failed > 0 && (
+            <Typography variant="body2">
+              {t('autopilot.web.skipped', {
+                unreadable: web.unreadable,
+                offTopic: web.offTopic,
+                failed: web.failed
+              })}
+            </Typography>
+          )}
           {blocks && (
             <Typography variant="body2">
               {t('autopilot.made.blocks', { done: blocks.done.toLocaleString(), total: blocks.total.toLocaleString() })}
@@ -122,6 +139,13 @@ export default function RunStatus({ projectId, task, onStopped }) {
       )}
 
       <Stack spacing={1} sx={{ mt: 2 }}>
+        {web?.source === 'wikipedia' && <Alert severity="info">{t('autopilot.web.usedWikipedia')}</Alert>}
+        {web?.searchError && task.status !== FAILED && (
+          <Alert severity="warning">{t('autopilot.web.searchError', { reason: web.searchError })}</Alert>
+        )}
+        {web?.crawlError && (
+          <Alert severity="warning">{t('autopilot.web.crawlError', { reason: web.crawlError })}</Alert>
+        )}
         {unreadable.length > 0 && task.status !== FAILED && (
           <Alert severity="warning">
             {t('autopilot.unreadable', { files: unreadable.map(({ name }) => name).join(', ') })}

@@ -129,8 +129,24 @@
     "source": "Com o que trabalhar",
     "sources": {
       "new": "Novos arquivos",
+      "web": "Deixar a IA buscar fontes",
       "rest": "Continuar com os últimos arquivos",
       "datasets": "Datasets do projeto"
+    },
+    "web": {
+      "topic": "Tema",
+      "topicExample": "Por exemplo: o cultivo de durião no leste da Tailândia",
+      "topicHelp": "As buscas saem deste computador, então não escreva nada sigiloso aqui.",
+      "maxPages": "Máximo de páginas da web",
+      "sites": "Somente estes sites (opcional)",
+      "sitesError": "Escreva nomes de sites, como go.th",
+      "onlyWikipedia": "O SearXNG não está configurado, por isso só a Wikipédia é pesquisada. O README explica como pesquisar toda a web de graça.",
+      "help": "A IA pesquisa na web, salva como documentos, com seus links, as páginas que combinam com o tema e cria datasets a partir delas. As respostas são conferidas apenas com essas páginas: uma página errada gera respostas erradas. Verifique se você pode usar os textos.",
+      "found": "Páginas sobre “{{topic}}”: {{total}} / {{max}}",
+      "skipped": "Páginas ignoradas: {{unreadable}} ilegíveis, {{offTopic}} fora do tema, {{failed}} que a IA não conseguiu verificar",
+      "usedWikipedia": "Estas páginas são da Wikipédia.",
+      "searchError": "Uma busca falhou: {{reason}}",
+      "crawlError": "O Crawl4AI não conseguiu ler uma página: {{reason}}"
     },
     "filesHelp": "A IA lê os arquivos, escreve perguntas e respostas e as verifica. Ela também adapta a árvore de domínios do projeto. Páginas digitalizadas sem texto não podem ser lidas.",
     "limitHelp": "Se o limite não bastar para tudo, uma parte de cada documento é concluída e você pode continuar depois.",
@@ -143,6 +159,8 @@
       "datasets": "Respostas não avaliadas: {{total}}"
     },
     "making": {
+      "search": "Buscando fontes…",
+      "read": "Lendo páginas da web…",
       "wait": "Aguardando o fim de outros trabalhos neste projeto…",
       "split": "Dividindo o texto…",
       "tree": "Criando a árvore de domínios…",
@@ -533,6 +551,7 @@
     "allProjects": "Todos os projetos"
   },
   "textSplit": {
+    "openSource": "Abrir a página da web",
     "dragToUpload": "Arraste arquivos para cá para fazer upload",
     "fileList": "Lista de Arquivos",
     "autoGenerateQuestions": "Extrair Perguntas Automaticamente",

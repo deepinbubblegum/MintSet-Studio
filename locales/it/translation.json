@@ -129,8 +129,24 @@
     "source": "Su cosa lavorare",
     "sources": {
       "new": "Nuovi file",
+      "web": "Fai cercare le fonti all'IA",
       "rest": "Continua con gli ultimi file",
       "datasets": "Dataset del progetto"
+    },
+    "web": {
+      "topic": "Argomento",
+      "topicExample": "Ad esempio: la coltivazione del durian nella Thailandia orientale",
+      "topicHelp": "Le ricerche escono da questo computer: non scrivere nulla di riservato.",
+      "maxPages": "Numero massimo di pagine web",
+      "sites": "Solo questi siti (facoltativo)",
+      "sitesError": "Scrivi nomi di siti, ad esempio go.th",
+      "onlyWikipedia": "SearXNG non è configurato, quindi si cerca solo su Wikipedia. Il README spiega come cercare gratis in tutto il web.",
+      "help": "L'IA cerca nel web, salva come documenti con il loro link le pagine adatte all'argomento e ne ricava i dataset. Le risposte sono confrontate solo con queste pagine: se una pagina è sbagliata, lo sono anche le risposte. Verifica di poter usare i testi.",
+      "found": "Pagine su “{{topic}}”: {{total}} / {{max}}",
+      "skipped": "Pagine saltate: {{unreadable}} illeggibili, {{offTopic}} fuori tema, {{failed}} che l'IA non ha potuto controllare",
+      "usedWikipedia": "Queste pagine provengono da Wikipedia.",
+      "searchError": "Una ricerca non è riuscita: {{reason}}",
+      "crawlError": "Crawl4AI non ha potuto leggere una pagina: {{reason}}"
     },
     "filesHelp": "L'IA legge i file, scrive domande e risposte e le controlla. Adatta anche l'albero dei domini del progetto. Le pagine scansionate senza testo non si possono leggere.",
     "limitHelp": "Se il limite non basta per tutto, viene completata una parte di ogni documento e potrai continuare più tardi.",
@@ -143,6 +159,8 @@
       "datasets": "Risposte non valutate: {{total}}"
     },
     "making": {
+      "search": "Ricerca delle fonti…",
+      "read": "Lettura delle pagine web…",
       "wait": "In attesa che finiscano gli altri lavori del progetto…",
       "split": "Suddivisione del testo…",
       "tree": "Creazione dell'albero dei domini…",
@@ -548,6 +566,7 @@
     "noDescription": "Nessuna descrizione"
   },
   "textSplit": {
+    "openSource": "Apri la pagina web",
     "dragToUpload": "Trascina i file da caricare",
     "fileList": "Elenco file",
     "autoGenerateQuestions": "Creazione automatica",

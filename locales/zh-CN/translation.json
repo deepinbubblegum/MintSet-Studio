@@ -129,8 +129,24 @@
     "source": "处理对象",
     "sources": {
       "new": "新文件",
+      "web": "让 AI 查找资料",
       "rest": "继续处理上次的文件",
       "datasets": "项目中的数据集"
+    },
+    "web": {
+      "topic": "主题",
+      "topicExample": "例如：泰国东部的榴莲种植",
+      "topicHelp": "搜索词会发送到外部，请勿填写机密内容。",
+      "maxPages": "网页数量上限",
+      "sites": "仅限这些网站（可选）",
+      "sitesError": "请填写网站名称，例如 go.th",
+      "onlyWikipedia": "尚未设置 SearXNG，因此只搜索维基百科。README 中说明了如何免费搜索整个网络。",
+      "help": "AI 会搜索网络，将符合主题的网页连同链接保存为文档，并据此生成数据集。答案只对照这些网页检查，网页有误则答案也会有误。请确认您有权使用这些内容。",
+      "found": "关于“{{topic}}”的网页：{{total}} / {{max}}",
+      "skipped": "跳过的网页：无法读取 {{unreadable}}，与主题无关 {{offTopic}}，AI 未能检查 {{failed}}",
+      "usedWikipedia": "这些网页来自维基百科。",
+      "searchError": "部分搜索失败：{{reason}}",
+      "crawlError": "Crawl4AI 无法读取某个网页：{{reason}}"
     },
     "filesHelp": "AI 会阅读文件、撰写问题和答案并进行检查，同时调整项目的领域树。没有文字的扫描页无法读取。",
     "limitHelp": "如果上限不足以完成全部内容，会先完成每个文档的一部分，之后可以继续。",
@@ -143,6 +159,8 @@
       "datasets": "尚未检查的答案：{{total}}"
     },
     "making": {
+      "search": "正在搜索资料…",
+      "read": "正在阅读网页…",
       "wait": "正在等待此项目中的其他任务结束…",
       "split": "正在分割文本…",
       "tree": "正在生成领域树…",
@@ -533,6 +551,7 @@
     "noDescription": "暂无描述"
   },
   "textSplit": {
+    "openSource": "打开来源网页",
     "dragToUpload": "拖拽文件到此处上传",
     "fileList": "文件列表",
     "autoGenerateQuestions": "自动提取问题",

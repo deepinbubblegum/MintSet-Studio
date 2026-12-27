@@ -129,8 +129,24 @@
     "source": "Neyle çalışılacak",
     "sources": {
       "new": "Yeni dosyalar",
+      "web": "Kaynakları yapay zekâ bulsun",
       "rest": "Son dosyalarla devam et",
       "datasets": "Projedeki veri setleri"
+    },
+    "web": {
+      "topic": "Konu",
+      "topicExample": "Örneğin: Tayland'ın doğusunda durian yetiştiriciliği",
+      "topicHelp": "Aramalar bu bilgisayardan dışarı gönderilir, buraya gizli bir şey yazmayın.",
+      "maxPages": "En fazla web sayfası",
+      "sites": "Yalnızca bu siteler (isteğe bağlı)",
+      "sitesError": "go.th gibi site adları yazın",
+      "onlyWikipedia": "SearXNG ayarlanmadığı için yalnızca Wikipedia aranır. Tüm web'in ücretsiz nasıl aranacağı README'de anlatılır.",
+      "help": "Yapay zekâ web'de arar, konuya uyan sayfaları bağlantılarıyla belge olarak saklar ve bunlardan veri seti üretir. Yanıtlar yalnızca bu sayfalarla karşılaştırılır, yanlış sayfa yanlış yanıt verir. Metinleri kullanma hakkınız olup olmadığını kontrol edin.",
+      "found": "“{{topic}}” hakkında sayfalar: {{total}} / {{max}}",
+      "skipped": "Atlanan sayfalar: {{unreadable}} okunamadı, {{offTopic}} konu dışı, {{failed}} yapay zekâ tarafından kontrol edilemedi",
+      "usedWikipedia": "Bu sayfalar Wikipedia'dan alındı.",
+      "searchError": "Bir arama başarısız oldu: {{reason}}",
+      "crawlError": "Crawl4AI bir sayfayı okuyamadı: {{reason}}"
     },
     "filesHelp": "Yapay zekâ dosyaları okur, soru ve yanıtları yazar ve kontrol eder. Projenin alan ağacını da uyarlar. Metin içermeyen taranmış sayfalar okunamaz.",
     "limitHelp": "Sınır her şeye yetmezse her belgenin bir kısmı tamamlanır ve daha sonra devam edebilirsiniz.",
@@ -143,6 +159,8 @@
       "datasets": "Değerlendirilmemiş yanıtlar: {{total}}"
     },
     "making": {
+      "search": "Kaynaklar aranıyor…",
+      "read": "Web sayfaları okunuyor…",
       "wait": "Bu projedeki diğer işlerin bitmesi bekleniyor…",
       "split": "Metin bölünüyor…",
       "tree": "Alan ağacı oluşturuluyor…",
@@ -533,6 +551,7 @@
     "noDescription": "Açıklama yok"
   },
   "textSplit": {
+    "openSource": "Web sayfasını aç",
     "dragToUpload": "Yüklemek için dosyaları sürükleyin",
     "fileList": "Dosya Listesi",
     "autoGenerateQuestions": "Otomatik Oluştur",

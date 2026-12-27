@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
-import { after, beforeEach, test } from 'node:test';
+import { after, afterEach, beforeEach, mock, test } from 'node:test';
 import { makePdf, startAi } from './e2e/harness.mjs';
 
 // A throwaway database and folder, never the real ones in prisma/ and local-db/
@@ -1072,7 +1074,9 @@ const STEPS = {
   labels: /Label Matching Expert/,
   cot: /Reverse Engineering Expert/,
   answer: /Fine-tuning Dataset Generation Expert/,
-  plant: /Writer of test items/
+  plant: /Writer of test items/,
+  queries: /Web Research Planner/,
+  page: /Web Page Checker/
 };
 const stepOf = ({ messages }) => Object.keys(STEPS).find(name => STEPS[name].test(JSON.stringify(messages))) ?? 'judge';
 const steps = () => ai.requests.map(({ body }) => stepOf(body));
@@ -1092,6 +1096,8 @@ const author =
       cot: 'a thought',
       answer: `answer from ${block}`,
       plant: PLANTED,
+      queries: '{"queries":[{"text":"durian","language":"en"}]}',
+      page: JSON.stringify({ relevant: !text.includes('OFF TOPIC') }),
       judge: text.includes('PLANTED error') ? WRONG : OK
     }[stepOf(body)];
   };
@@ -1422,4 +1428,398 @@ test('files: the API starts a run, tells what is left, and goes on with it', asy
   assert.deepEqual((await call('GET', 'autopilot')).filesLeft, { files: 0, blocks: 0, questions: 0, datasets: 0 });
   await call('POST', 'autopilot', { ...START, continueTaskId: next.task.id }, { status: 400 });
   await call('POST', 'autopilot', { ...START, continueTaskId: 'gone' }, { status: 404 });
+});
+
+/** The web, as { 'http://host/path': html or a function }. Names that are not in it do not exist */
+let web;
+let visited;
+let webServer;
+afterEach(() => {
+  mock.restoreAll();
+  for (const name of ['SEARXNG_URL', 'CRAWL4AI_URL', 'CRAWL4AI_API_TOKEN']) delete process.env[name];
+  webServer?.close();
+  webServer?.closeAllConnections();
+  webServer = undefined;
+});
+const LONG = 'This sentence makes the page long enough. '.repeat(15);
+const pageOf = (name, more = '') => `<title>${name}</title><main><p>BLOCK ${name}. ${more}${LONG}</p></main>`;
+const wikiPage = name => ({
+  title: name,
+  extract: `BLOCK ${name}. ${LONG}\n\n== More ==\nText.\n\n== References ==\n`
+});
+/**
+ * Puts a web in place of the real one, and a SearXNG that finds what it holds
+ * @param {object} pages
+ * @param {object} [options]
+ * @param {(url: URL) => object} [options.searxng] its answer, or { status }. Without it, SearXNG is not set up
+ * @param {(body: object, headers: object) => object} [options.crawl] what Crawl4AI answers, or { status }
+ * @param {object} [options.wiki] the pages of Wikipedia by their titles
+ */
+const openWeb = async (pages, { searxng, crawl, wiki = {} } = {}) => {
+  web = pages;
+  visited = [];
+  const wikipedia = url => {
+    const { srsearch, titles } = Object.fromEntries(url.searchParams);
+    if (srsearch) return { query: { search: Object.keys(wiki).map(title => ({ title })) } };
+    return { query: { pages: [wiki[titles] ?? { title: titles, missing: true }] } };
+  };
+  webServer = http.createServer(async (req, res) => {
+    const send = (status, type, body) => res.writeHead(status, { 'content-type': type }).end(body);
+    if (req.url === '/md') {
+      visited.push('crawl4ai');
+      const answer = await crawl(JSON.parse((await req.toArray()).join('')), req.headers);
+      return send(answer.status ?? 200, 'application/json', JSON.stringify(answer));
+    }
+    if (!req.headers['x-real-url']) {
+      visited.push('searxng');
+      const answer = await searxng(new URL(req.url, 'http://searxng'));
+      return send(answer.status ?? 200, 'application/json', JSON.stringify(answer));
+    }
+    const url = new URL(req.headers['x-real-url']);
+    if (url.pathname !== '/robots.txt') visited.push(url.href);
+    if (url.hostname === 'en.wikipedia.org') return send(200, 'application/json', JSON.stringify(wikipedia(url)));
+    const page = web[url.href];
+    if (page === undefined) return send(404, 'text/html', 'no');
+    if (page.to) return res.writeHead(302, { location: page.to }).end();
+    send(
+      200,
+      url.pathname === '/robots.txt' ? 'text/plain' : 'text/html',
+      typeof page === 'function' ? await page() : page
+    );
+  });
+  await new Promise(resolve => webServer.listen(0, '127.0.0.1', resolve));
+  const { port } = webServer.address();
+  const { request } = http;
+  const toServer = (url, options) =>
+    request({
+      hostname: '127.0.0.1',
+      port,
+      path: '/',
+      agent: false,
+      signal: options.signal,
+      headers: { ...options.headers, 'x-real-url': url.href }
+    });
+  // What the AI and SearXNG are asked goes through fetch, which this does not touch
+  mock.method(http, 'request', toServer);
+  mock.method(https, 'request', toServer);
+  delete process.env.SEARXNG_URL;
+  if (searxng) process.env.SEARXNG_URL = `http://127.0.0.1:${port}/`;
+  if (crawl)
+    Object.assign(process.env, { CRAWL4AI_URL: `http://127.0.0.1:${port}`, CRAWL4AI_API_TOKEN: 'crawl-secret' });
+  configureFiles();
+};
+const finds =
+  (...urls) =>
+  () => ({ results: urls.map(url => ({ url, title: url })) });
+const forTopic = (more = {}) => ({
+  maxCalls: 5000,
+  detail: { fileIds: [], web: { topic: 'growing durian', maxPages: 2, sites: [], ...more } }
+});
+const filesOf = async () => {
+  const rows = await db.uploadFiles.findMany({ orderBy: { fileName: 'asc' } });
+  return rows.map(({ fileName, sourceUrl }) => [fileName, sourceUrl]);
+};
+
+test('web: a topic becomes documents with their addresses, and judged datasets', async () => {
+  const pages = { 'http://a.com/x': pageOf('a'), 'https://b.com/': pageOf('b'), 'http://c.com/': pageOf('c') };
+  let asked;
+  const searxng = url => {
+    asked = Object.fromEntries(url.searchParams);
+    return finds('http://a.com/x#part', 'http://a.com/x?utm_source=s', 'https://b.com', 'http://c.com/')();
+  };
+  await openWeb(pages, { searxng });
+  ai.reply = author();
+  const { status, note, detail } = await runAutopilot(forTopic());
+  assert.equal(status, 1, note);
+  assert.deepEqual([asked.q, asked.format, asked.language], ['durian', 'json', 'en']);
+  assert.deepEqual(await filesOf(), [
+    ['a.md', 'http://a.com/x'],
+    ['b.md', 'https://b.com/']
+  ]);
+  // No more than was asked for
+  assert.ok(!visited.includes('http://c.com/'));
+  assert.deepEqual([detail.passed, detail.web.source, detail.web.isDone], [4, 'searxng', true]);
+  assert.equal(detail.calls, ai.requests.length);
+  assert.match(fs.readFileSync(path.join(project, 'files', 'a.md'), 'utf8'), /^# a\n\nBLOCK a\./);
+  assert.ok(!(await db.datasets.findMany()).some(({ chunkContent }) => chunkContent.includes('http')));
+});
+
+test('web: pages that are no use are skipped and counted', async () => {
+  const pages = {
+    'http://off.com/': pageOf('off', 'OFF TOPIC '),
+    'http://short.com/': '<p>short</p>',
+    'http://no.com/robots.txt': 'User-agent: *\nDisallow: /',
+    'http://no.com/x': pageOf('no'),
+    'http://a.com/': pageOf('a'),
+    'http://moved.com/': { to: 'http://a.com/' },
+    'http://copy.com/': pageOf('a')
+  };
+  const searxng = finds(
+    ...['http://off.com/', 'http://short.com/', 'http://gone.com/', 'http://no.com/x', 'http://a.com/'],
+    ...['http://moved.com/', 'http://copy.com/', 'http://10.0.0.1:8080/admin', 'javascript:alert(1)']
+  );
+  await openWeb(pages, { searxng });
+  ai.reply = author();
+  const { status, detail } = await runAutopilot(forTopic({ maxPages: 5 }));
+  assert.equal(status, 1);
+  const { offTopic, unreadable, failed } = detail.web;
+  // Gone, too short, not for programs, and one in the own network
+  assert.deepEqual([offTopic, unreadable, failed], [1, 4, 0]);
+  assert.deepEqual(await filesOf(), [['a.md', 'http://a.com/']]);
+  assert.ok(!visited.includes('http://no.com/x'));
+  assert.equal(countOf('page'), 2);
+});
+
+test('web: Wikipedia helps when SearXNG does not', async () => {
+  const wiki = { Durian: wikiPage('Durian') };
+  for (const [name, searxng, expected] of [
+    ['not set up', undefined, ''],
+    ['without JSON', () => ({ status: 403 }), /json/i],
+    ['blocked', () => ({ results: [], unresponsive_engines: [['google', 'Suspended: CAPTCHA']] }), /google/],
+    ['nothing found', () => ({ results: [] }), ''],
+    ['nothing usable', finds('http://gone.com/'), '']
+  ]) {
+    for (const table of ['datasets', 'questions', 'chunks', 'uploadFiles']) await db[table].deleteMany();
+    await openWeb({}, { searxng, wiki });
+    ai.reply = author();
+    const { status, note, detail } = await runAutopilot(forTopic());
+    assert.equal(status, 1, `${name}: ${note}`);
+    assert.equal(detail.web.source, 'wikipedia', name);
+    if (expected) assert.match(detail.web.searchError, expected, name);
+    else assert.equal(detail.web.searchError, '', name);
+    assert.deepEqual(await filesOf(), [['Durian.md', 'https://en.wikipedia.org/wiki/Durian']]);
+    mock.restoreAll();
+    webServer.close();
+  }
+  const text = fs.readFileSync(path.join(project, 'files', 'Durian.md'), 'utf8');
+  assert.match(text, /\n## More\nText\.$/);
+});
+
+test('web: only the chosen sites, and no Wikipedia when it is not one of them', async () => {
+  let asked;
+  const searxng = url => {
+    asked = url.searchParams.get('q');
+    return finds('http://a.com/', 'http://www.doa.go.th/')();
+  };
+  await openWeb({ 'http://a.com/': pageOf('a'), 'http://www.doa.go.th/': pageOf('doa') }, { searxng });
+  ai.reply = author();
+  await runAutopilot(forTopic({ sites: ['go.th', 'ac.th'] }));
+  assert.equal(asked, 'durian (site:go.th OR site:ac.th)');
+  assert.deepEqual(await filesOf(), [['doa.md', 'http://www.doa.go.th/']]);
+
+  const failed = await runAutopilot(forTopic({ sites: ['other.org'] }));
+  assert.equal(failed.status, 2);
+  assert.match(failed.note, /No new page/);
+  assert.ok(!visited.some(url => url.includes('wikipedia')));
+});
+
+test('web: the same topic again finds other pages, also with the same title', async () => {
+  const pages = { 'http://a.com/': pageOf('a'), 'http://b.com/': pageOf('a', 'Another text. ') };
+  await openWeb(pages, { searxng: finds('http://a.com/', 'http://b.com/') });
+  ai.reply = author();
+  await runAutopilot(forTopic({ maxPages: 1 }));
+  await runAutopilot(forTopic({ maxPages: 1 }));
+  assert.deepEqual(await filesOf(), [
+    ['a (2).md', 'http://b.com/'],
+    ['a.md', 'http://a.com/']
+  ]);
+  const { status, note } = await runAutopilot(forTopic({ maxPages: 1 }));
+  assert.equal(status, 2);
+  assert.match(note, /No new page/);
+});
+
+test('web: any title gives a file name that every system accepts', async () => {
+  const title = 'ทุเรียน/หมอนทอง: "ดี?" '.repeat(20);
+  await openWeb(
+    { 'http://a.com/': pageOf('x').replace('<title>x', `<title>${title}`) },
+    { searxng: finds('http://a.com/') }
+  );
+  ai.reply = author();
+  assert.equal((await runAutopilot(forTopic())).status, 1);
+  const [[name]] = await filesOf();
+  assert.ok(Buffer.byteLength(name) < 240 && !/[\\/:*?"<>|]/.test(name), name);
+  assert.ok(fs.existsSync(path.join(project, 'files', name)));
+});
+
+test('web: a run that ends anywhere goes on without doing anything twice', async () => {
+  const pages = {
+    'http://off.com/': pageOf('off', 'OFF TOPIC '),
+    'http://a.com/': pageOf('a'),
+    'http://b.com/': pageOf('b')
+  };
+  await openWeb(pages, { searxng: finds(...Object.keys(pages)) });
+  const reset = async () => {
+    for (const table of ['task', 'datasets', 'questions', 'chunks', 'tags', 'uploadFiles'])
+      await db[table].deleteMany();
+    ai.requests.length = 0;
+    visited.length = 0;
+  };
+  for (let nth = 1; nth <= 5; nth++) {
+    await reset();
+    const { id, note: settings } = await makeAutopilot(forTopic());
+    let release;
+    ai.reply = body => {
+      if (ai.requests.length === nth - 1) release = ai.hold();
+      return author()(body);
+    };
+    if (nth === 1) release = ai.hold();
+    const running = processTask(id);
+    await ai.waitFor(nth);
+    await call('PATCH', 'tasks/[taskId]', { status: 3 }, { params: { taskId: id } });
+    release();
+    await running;
+    ai.reply = author();
+    await db.task.update({ where: { id }, data: { status: 0, note: settings } });
+    await processTask(id);
+    const { status, note, detail } = await getTask(id);
+    assert.equal(status, 1, `${nth}: ${note}`);
+    assert.deepEqual([detail.passed, detail.web.offTopic, detail.web.unreadable], [4, 1, 0], `${nth}`);
+    assert.equal((await filesOf()).length, 2);
+    assert.ok(countOf('queries') + countOf('page') <= 5, `${nth}`);
+  }
+});
+
+test('web: a stop during a page ends the run, and does not count the page', async () => {
+  let id;
+  const slow = async () => {
+    await call('PATCH', 'tasks/[taskId]', { status: 3 }, { params: { taskId: id } });
+    await sleep(100);
+    return pageOf('a');
+  };
+  await openWeb({ 'http://a.com/': slow }, { searxng: finds('http://a.com/') });
+  ai.reply = author();
+  ({ id } = await makeAutopilot(forTopic()));
+  await processTask(id);
+  const { status, detail } = await getTask(id);
+  assert.deepEqual([status, detail.web.unreadable, detail.web.next], [3, 0, 0]);
+});
+
+test('web: an AI that does not answer ends the run, and one bad answer does not', async () => {
+  const urls = Array.from({ length: 12 }, (_, i) => `http://p${i}.com/`);
+  const pages = Object.fromEntries(urls.map((url, i) => [url, pageOf(`p${i}`)]));
+  await openWeb(pages, { searxng: finds(...urls) });
+  const refused = { status: 400, text: '{"error":{"message":"filtered"}}' };
+  ai.reply = author((body, step) => (step === 'page' ? refused : undefined));
+  const failed = await runAutopilot(forTopic({ maxPages: 10 }));
+  assert.equal(failed.status, 2);
+  assert.match(failed.note, /filtered/);
+  assert.equal(countOf('page'), 10);
+
+  ai.reply = author((body, step) =>
+    step === 'page' && JSON.stringify(body).includes('BLOCK p0.') ? refused : undefined
+  );
+  const { status, detail } = await runAutopilot(forTopic());
+  assert.deepEqual([status, detail.web.failed, (await filesOf()).length], [1, 1, 2]);
+});
+
+test('web: the API starts a search, and refuses one that cannot work', async () => {
+  await openWeb({ 'http://a.com/': pageOf('a') }, { searxng: finds('http://a.com/') });
+  ai.reply = author();
+  assert.equal((await call('GET', 'autopilot')).hasSearxng, true);
+  const search = { ...START, maxCalls: 1000, topic: ' durian ', maxPages: 1, sites: 'a.com, *.go.th' };
+  for (const wrong of [
+    { topic: ' ' },
+    { topic: 5 },
+    { topic: 'x'.repeat(301) },
+    { maxPages: 0 },
+    { maxPages: 51 },
+    { maxPages: '5' },
+    { sites: 'not a site' },
+    { sites: 5 },
+    { maxCalls: 400 }
+  ])
+    await call('POST', 'autopilot', { ...search, ...wrong }, { status: 400 });
+  const { task } = await call('POST', 'autopilot', search, { status: 201 });
+  const { status, note, detail } = await ended(task.id);
+  assert.equal(status, 1, note);
+  const { topic, maxPages, sites } = JSON.parse(typeof detail === 'string' ? detail : JSON.stringify(detail)).web;
+  assert.deepEqual([topic, maxPages, sites], ['durian', 1, ['a.com', 'go.th']]);
+
+  // Without SearXNG the sites have nothing to work on
+  delete process.env.SEARXNG_URL;
+  assert.equal((await call('GET', 'autopilot')).hasSearxng, false);
+  await call('POST', 'autopilot', { ...search, sites: 'go.th' }, { status: 400 });
+});
+
+test('web: a search without a result does not hide the files of an earlier run', async () => {
+  await openWeb({});
+  await addFile('f', ['a']);
+  const earlier = await makeAutopilot(forFiles(['f']), { status: 3 });
+  ai.reply = author();
+  assert.equal((await runAutopilot(forTopic())).status, 2);
+  const { filesTaskId, filesLeft } = await call('GET', 'autopilot');
+  assert.deepEqual([filesTaskId, filesLeft.files], [earlier.id, 1]);
+});
+
+test('web: the rules of a robots.txt', async () => {
+  const { mayRead } = await import('@/lib/services/autopilot/web-search');
+  const rules = `# comment
+User-agent: SomeBot
+Disallow: /
+
+User-agent: *
+User-agent: Other
+Disallow: /private
+Allow: /private/open
+Disallow: /*.php$
+Disallow:
+`;
+  for (const [address, expected] of Object.entries({
+    '/': true,
+    '/private': false,
+    '/private/x': false,
+    '/private/open/x': true,
+    '/a/b.php': false,
+    '/a/b.php?x=1': true
+  }))
+    assert.equal(mayRead(rules, address), expected, address);
+  assert.equal(mayRead('User-agent: DatasetAutopilot\nDisallow: /\nUser-agent: *\nAllow: /', '/x'), false);
+  assert.equal(mayRead('<html>not found</html>', '/x'), true);
+  // Takes no time, whatever it says
+  assert.equal(mayRead(`User-agent: *\nDisallow: ${'*a'.repeat(5000)}b`, `/${'a'.repeat(5000)}`), true);
+});
+
+test('web: the prompts hold the texts as they are, in every language', async () => {
+  const { getSearchQueriesPrompt } = await import('@/lib/llm/prompts/searchQueries');
+  const { getPageCheckPrompt } = await import('@/lib/llm/prompts/pageCheck');
+  for (const language of ['zh-CN', 'en', 'tr', 'th']) {
+    const queries = await getSearchQueriesPrompt(language, { topic: 'T $& {{x}}' }, projectId);
+    for (const part of ['T $& {{x}}', '"queries"', '"language"']) assert.ok(queries.includes(part), language);
+    const check = await getPageCheckPrompt(language, { topic: 'T', title: 'TITLE', text: 'S $&' }, projectId);
+    for (const part of ['TITLE', 'S $&', '"relevant"']) assert.ok(check.includes(part), language);
+  }
+});
+
+test('web: Crawl4AI reads the pages that show nothing without a browser, and no others', async () => {
+  const pages = {
+    'http://script.com/': '<title>Shell</title><div id="app"></div>',
+    'http://a.com/': pageOf('a'),
+    'http://no.com/robots.txt': 'User-agent: *\nDisallow: /',
+    'http://no.com/': '<p>short</p>'
+  };
+  const asked = [];
+  const crawl = ({ url }, { authorization }) => {
+    asked.push([url, authorization]);
+    return { markdown: `BLOCK script. A [link](http://x.com/y) ![pic](http://x.com/z.png)${LONG}` };
+  };
+  const searxng = finds(...['http://script.com/', 'http://a.com/', 'http://no.com/', 'http://gone.com/']);
+  await openWeb(pages, { searxng, crawl });
+  ai.reply = author();
+  const { status, detail } = await runAutopilot(forTopic({ maxPages: 4 }));
+  assert.deepEqual([status, detail.web.unreadable, detail.web.crawlError], [1, 2, '']);
+  assert.deepEqual(asked, [['http://script.com/', 'Bearer crawl-secret']]);
+  assert.deepEqual(await filesOf(), [
+    ['Shell.md', 'http://script.com/'],
+    ['a.md', 'http://a.com/']
+  ]);
+  assert.match(fs.readFileSync(path.join(project, 'files', 'Shell.md'), 'utf8'), /BLOCK script\. A link This/);
+});
+
+test('web: a Crawl4AI that fails is told, and the other pages are read', async () => {
+  const pages = { 'http://script.com/': '<div></div>', 'http://a.com/': pageOf('a') };
+  await openWeb(pages, { searxng: finds(...Object.keys(pages)), crawl: () => ({ status: 401 }) });
+  ai.reply = author();
+  const { status, detail } = await runAutopilot(forTopic());
+  assert.deepEqual([status, detail.web.unreadable, detail.web.crawlError], [1, 1, 'Crawl4AI answered 401']);
+  assert.ok(!JSON.stringify(detail).includes('crawl-secret'));
 });

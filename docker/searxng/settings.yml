@@ -1,0 +1,9 @@
+# For the autopilot of MintSet Studio, which asks for JSON. Everything else is as SearXNG has it
+use_default_settings: true
+search:
+  formats:
+    - html
+    - json
+server:
+  # Only this computer can reach it, and the limiter would refuse programs
+  limiter: false

@@ -49,6 +49,7 @@ model UploadFiles {
   path      String
   size      Int
   md5       String
+  sourceUrl String    @default("") // where the autopilot found it on the web
   createAt  DateTime  @default(now())
   updateAt  DateTime  @updatedAt
   GaPairs   GaPairs[]

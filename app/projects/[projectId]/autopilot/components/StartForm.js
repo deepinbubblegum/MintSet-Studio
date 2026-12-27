@@ -26,19 +26,33 @@ import UploadArea from '@/components/text-split/components/UploadArea';
 import { fileApi } from '@/lib/api';
 import { checkFiles, getContent } from '@/lib/file/file-process';
 import { modelConfigListAtom, selectedModelInfoAtom } from '@/lib/store';
-import { estimateCalls, FILE_CALLS, isRouter, MAX_CALLS, MIN_FILE_CALLS } from '@/lib/util/autopilot';
+import {
+  DEFAULT_PAGES,
+  estimateCalls,
+  FILE_CALLS,
+  isRouter,
+  lowestSearchLimit,
+  MAX_CALLS,
+  MAX_PAGES,
+  MAX_TOPIC,
+  MIN_FILE_CALLS
+} from '@/lib/util/autopilot';
 import { isModelReady } from '@/lib/util/model';
+import { parseSites } from '@/lib/util/web-sites';
 
-/** What a run works on: files that are chosen here, the files of the last run, or the datasets of the project */
-const [NEW, REST, DATASETS] = ['new', 'rest', 'datasets'];
+/** What a run works on: files that are chosen here, pages that it finds itself, the files of the last run, or the datasets of the project */
+const [NEW, WEB, REST, DATASETS] = ['new', 'web', 'rest', 'datasets'];
 
-export default function StartForm({ projectId, counts, filesTaskId, filesLeft, onStarted }) {
+export default function StartForm({ projectId, counts, filesTaskId, filesLeft, hasSearxng, onStarted }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const [chosenSource, setChosenSource] = useState(null);
   const [files, setFiles] = useState([]);
   // Their ids once they are uploaded: a start that is refused must not upload them again
   const [uploadedIds] = useState(() => new Map());
+  const [topic, setTopic] = useState('');
+  const [pagesText, setPagesText] = useState(String(DEFAULT_PAGES));
+  const [sites, setSites] = useState('');
   const models = useAtomValue(modelConfigListAtom).filter(isModelReady);
   const selected = useAtomValue(selectedModelInfoAtom);
   // Only what the person chose. The rest follows the models, which load later than this form
@@ -61,7 +75,7 @@ export default function StartForm({ projectId, counts, filesTaskId, filesLeft, o
   const judgeIds = isAutomatic ? [] : models.length > 1 ? [idOf('judge1'), idOf('judge2')] : [idOf('writer')];
 
   const hasRest = Object.values(filesLeft ?? {}).some(count => count > 0);
-  const sources = [NEW, ...(hasRest ? [REST] : []), ...(counts.total > 0 ? [DATASETS] : [])];
+  const sources = [NEW, WEB, ...(hasRest ? [REST] : []), ...(counts.total > 0 ? [DATASETS] : [])];
   const source = sources.includes(chosenSource)
     ? chosenSource
     : hasRest
@@ -74,7 +88,12 @@ export default function StartForm({ projectId, counts, filesTaskId, filesLeft, o
   const total = counts.unreviewed + (includeRejected ? counts.rejected : 0);
   const estimate = estimateCalls(total, judgeIds.length);
   const { min, max } = estimate;
-  const { suggested, lowestLimit } = isForDatasets ? estimate : { suggested: FILE_CALLS, lowestLimit: MIN_FILE_CALLS };
+  const maxPages = Number(pagesText);
+  const isPagesOk = Number.isInteger(maxPages) && maxPages >= 1 && maxPages <= MAX_PAGES;
+  const areSitesOk = parseSites(sites) !== null;
+  const isReady = { [NEW]: files.length > 0, [WEB]: Boolean(topic.trim()) && isPagesOk && areSitesOk }[source] ?? true;
+  const lowestForFiles = source === WEB && isPagesOk ? lowestSearchLimit(maxPages) : MIN_FILE_CALLS;
+  const { suggested, lowestLimit } = isForDatasets ? estimate : { suggested: FILE_CALLS, lowestLimit: lowestForFiles };
   const maxCalls = limitText === null ? suggested : Number(limitText);
   const isLimitOk = Number.isInteger(maxCalls) && maxCalls >= lowestLimit && maxCalls <= MAX_CALLS;
 
@@ -121,6 +140,7 @@ export default function StartForm({ projectId, counts, filesTaskId, filesLeft, o
         maxCalls,
         ...(isForDatasets && { includeRejected }),
         ...(source === NEW && { fileIds: files.map(file => uploadedIds.get(file)) }),
+        ...(source === WEB && { topic, maxPages, sites: hasSearxng ? sites : '' }),
         ...(source === REST && { continueTaskId: filesTaskId }),
         language: i18n.language
       };
@@ -151,24 +171,22 @@ export default function StartForm({ projectId, counts, filesTaskId, filesLeft, o
 
   return (
     <Paper variant="outlined" sx={{ p: 3, mb: 3, borderRadius: 3 }}>
-      {sources.length > 1 && (
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          color="primary"
-          value={source}
-          onChange={chooseSource}
-          disabled={isStarting}
-          aria-label={t('autopilot.source')}
-          sx={{ mb: 2, flexWrap: 'wrap' }}
-        >
-          {sources.map(value => (
-            <ToggleButton key={value} value={value} sx={{ textTransform: 'none' }}>
-              {t(`autopilot.sources.${value}`)}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
-      )}
+      <ToggleButtonGroup
+        exclusive
+        size="small"
+        color="primary"
+        value={source}
+        onChange={chooseSource}
+        disabled={isStarting}
+        aria-label={t('autopilot.source')}
+        sx={{ mb: 2, flexWrap: 'wrap' }}
+      >
+        {sources.map(value => (
+          <ToggleButton key={value} value={value} sx={{ textTransform: 'none' }}>
+            {t(`autopilot.sources.${value}`)}
+          </ToggleButton>
+        ))}
+      </ToggleButtonGroup>
       {source === NEW && (
         <Box sx={{ mb: 2 }}>
           <UploadArea
@@ -182,6 +200,58 @@ export default function StartForm({ projectId, counts, filesTaskId, filesLeft, o
           />
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             {t('autopilot.filesHelp')}
+          </Typography>
+        </Box>
+      )}
+      {source === WEB && (
+        <Box sx={{ mb: 2 }}>
+          <Grid container spacing={2}>
+            <Grid item xs={12}>
+              <TextField
+                fullWidth
+                size="small"
+                label={t('autopilot.web.topic')}
+                placeholder={t('autopilot.web.topicExample')}
+                value={topic}
+                onChange={event => setTopic(event.target.value)}
+                inputProps={{ maxLength: MAX_TOPIC }}
+                helperText={t('autopilot.web.topicHelp')}
+              />
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField
+                fullWidth
+                size="small"
+                type="number"
+                label={t('autopilot.web.maxPages')}
+                value={pagesText}
+                onChange={event => setPagesText(event.target.value)}
+                error={!isPagesOk}
+                helperText={!isPagesOk && t('autopilot.maxCallsError', { min: 1, max: MAX_PAGES })}
+              />
+            </Grid>
+            {hasSearxng && (
+              <Grid item xs={12} sm={8}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label={t('autopilot.web.sites')}
+                  placeholder="go.th, ac.th"
+                  value={sites}
+                  onChange={event => setSites(event.target.value)}
+                  error={!areSitesOk}
+                  helperText={!areSitesOk && t('autopilot.web.sitesError')}
+                />
+              </Grid>
+            )}
+          </Grid>
+          {!hasSearxng && (
+            <Alert severity="info" sx={{ mt: 2 }}>
+              {t('autopilot.web.onlyWikipedia')}
+            </Alert>
+          )}
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {t('autopilot.web.help')}
           </Typography>
         </Box>
       )}
@@ -277,7 +347,7 @@ export default function StartForm({ projectId, counts, filesTaskId, filesLeft, o
           <Button
             variant="contained"
             startIcon={<PlayArrowIcon />}
-            disabled={isStarting || !isLimitOk || (source === NEW && files.length === 0)}
+            disabled={isStarting || !isLimitOk || !isReady}
             onClick={handleStart}
           >
             {isStarting && source === NEW

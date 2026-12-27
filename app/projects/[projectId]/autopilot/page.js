@@ -93,6 +93,7 @@ export default function AutopilotPage() {
               counts={data.counts}
               filesTaskId={data.filesTaskId}
               filesLeft={data.filesLeft}
+              hasSearxng={data.hasSearxng}
               onStarted={reload}
             />
           )}

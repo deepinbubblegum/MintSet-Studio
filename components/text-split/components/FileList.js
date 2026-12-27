@@ -34,7 +34,8 @@ import {
   CheckBox as SelectAllIcon,
   CheckBoxOutlineBlank as DeselectAllIcon,
   Search as SearchIcon,
-  Clear as ClearIcon
+  Clear as ClearIcon,
+  OpenInNew as OpenInNewIcon
 } from '@mui/icons-material';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -805,6 +806,20 @@ export default function FileList({
                         }
                       />
                     </Tooltip>
+                    {file.sourceUrl && (
+                      <Tooltip title={file.sourceUrl}>
+                        <IconButton
+                          component="a"
+                          href={file.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          size="small"
+                          aria-label={t('textSplit.openSource')}
+                          sx={{ ml: 1, flexShrink: 0 }}>
+                          <OpenInNewIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                   </Box>
 
                   {/* 操作按钮区域 */}
