@@ -1839,3 +1839,13 @@ test('web: Wikipedia is asked again when it is busy, but not forever', async () 
   assert.equal(failed.status, 2);
   assert.match(failed.note, /429/);
 });
+
+test('web: Wikipedia still gets its turn after many pages that do not fit', async () => {
+  const urls = Array.from({ length: 6 }, (_, i) => `http://off${i}.com/`);
+  const pages = Object.fromEntries(urls.map((url, i) => [url, pageOf(`off${i}`, 'OFF TOPIC ')]));
+  await openWeb(pages, { searxng: finds(...urls), wiki: { Durian: wikiPage('Durian') } });
+  ai.reply = author();
+  const { status, note, detail } = await runAutopilot(forTopic());
+  assert.equal(status, 1, note);
+  assert.deepEqual([detail.web.source, detail.web.offTopic], ['wikipedia', 4]);
+});
