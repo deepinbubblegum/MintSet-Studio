@@ -31,6 +31,7 @@ const { processTask } = await import('@/lib/services/tasks/index');
 const { recoverPendingTasks } = await import('@/lib/services/tasks/recovery');
 const { limitCalls, runTask } = await import('@/lib/services/task-context');
 
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms)).then(() => ({}));
 const projectId = 'p';
 const project = path.join(dir, 'local-db', projectId);
 let ai;
@@ -925,6 +926,38 @@ test('automatic: when a chosen model fails, the server chooses for it, and the v
   assert.equal(asked().filter(model => model === 'falls').length, 3);
   // A restart, or the models that were chosen already, need no list
   assert.ok(asked().every(Boolean));
+});
+
+test('a chosen model that rested is asked again', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  let isDown = true;
+  await serve({ auto: good, busy: body => (isDown ? undefined : good(body)) });
+  const standIn = { ...models.writer, modelId: 'auto', modelName: 'auto' };
+  const busy = { ...standIn, modelId: 'busy', modelName: 'busy', standIn };
+  const dataset = await addDataset('d');
+  await inTask(async () => {
+    const names = async () => {
+      const options = { dataset, writer: busy, judges: [busy], language: 'en', projectId };
+      return (await reviewDataset(options)).names[0];
+    };
+    // A burst of refusals, as when a provider limits the rate
+    assert.deepEqual(await Promise.all([names(), names(), names()]), ['auto', 'auto', 'auto']);
+    isDown = false;
+    assert.equal(await names(), 'auto');
+    t.mock.timers.tick(61_000);
+    assert.equal(await names(), 'busy');
+  });
+});
+
+test('a chosen model that never answers does not hold up the run', async () => {
+  await serve({ auto: good, hangs: () => new Promise(() => {}) });
+  const standIn = { ...models.writer, modelId: 'auto', modelName: 'auto' };
+  const hangs = { ...standIn, modelId: 'hangs', modelName: 'hangs', standIn, timeout: 200 };
+  const dataset = await addDataset('d');
+  const options = { dataset, writer: hangs, judges: [hangs], language: 'en', projectId };
+  const { verdict, names } = await inTask(() => Promise.race([reviewDataset(options), sleep(3000)]));
+  assert.deepEqual([verdict, names], ['passed', ['auto']]);
+  await ai.closed(1);
 });
 
 test('automatic: the limit also ends the choice, and nothing is judged', async () => {
