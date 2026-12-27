@@ -153,7 +153,9 @@ export default function RunStatus({ projectId, task, onStopped }) {
         )}
         {exam?.isSkipped && <Alert severity="info">{t('autopilot.examSkipped')}</Alert>}
         {judgedByWriter && !picked && <Alert severity="info">{t('autopilot.judgedByWriter')}</Alert>}
-        {stoppedBy === 'limit' && <Alert severity="warning">{t('autopilot.stoppedByLimit')}</Alert>}
+        {stoppedBy === 'limit' && (
+          <Alert severity="warning">{t(fileIds ? 'autopilot.stoppedByLimitFiles' : 'autopilot.stoppedByLimit')}</Alert>
+        )}
         {task.status === FAILED && !isExamFailed && (
           <Alert severity="error">
             {t('autopilot.runFailed', { reason: task.note.replace(/^Processing failed: /, '') })}

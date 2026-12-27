@@ -156,7 +156,8 @@
     },
     "unreadable": "Arquivos ignorados porque não foi possível ler texto neles: {{files}}",
     "treeFailed": "A IA não forneceu uma árvore de domínios utilizável, então as perguntas usam os rótulos que já existiam.",
-    "notMade": "A IA falhou em {{total}} blocos de texto ou perguntas. Eles ficam para a próxima execução: {{reason}}"
+    "notMade": "A IA falhou em {{total}} blocos de texto ou perguntas. Eles ficam para a próxima execução: {{reason}}",
+    "stoppedByLimitFiles": "Parou no limite de solicitações à IA. O que foi iniciado foi concluído na medida do possível; continue para fazer o resto."
   },
   "language": {
     "switcherTitle": "Mudar Idioma / Change Language / Dil Değiştir",
@@ -558,7 +559,7 @@
     "title": "Processamento de Arquivos",
     "uploadNewDocument": "Enviar Novo Arquivo",
     "selectFile": "Selecionar Arquivo (suporta múltiplos)",
-    "supportedFormats": "Formatos suportados: .pdf .md, .txt, .docx (recomenda-se enviar arquivos do mesmo domínio)",
+    "supportedFormats": "Formatos suportados: .pdf, .md, .txt, .docx, .epub (recomenda-se enviar arquivos do mesmo domínio)",
     "uploadAndProcess": "Enviar e Processar Arquivo",
     "selectedFiles": "Arquivos Selecionados ({{count}})",
     "mutilFileMessage": "A árvore de domínio será reconstruída após enviar novo arquivo",

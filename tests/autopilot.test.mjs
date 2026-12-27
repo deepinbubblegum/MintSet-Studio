@@ -15,6 +15,7 @@ process.chdir(dir);
 process.env.INITED = 'true';
 process.env.INTERNAL_AUTH_SECRET = 'test';
 
+const { DEFAULT_SETTINGS } = await import('@/constant/setting');
 const { db } = await import('@/lib/db/index');
 const { deleteModelConfigById } = await import('@/lib/db/model-config');
 const { createSession } = await import('@/lib/auth/session');
@@ -1287,6 +1288,9 @@ test('files: one that cannot be read is named, and the others go on', async () =
   const failed = await runAutopilot(forFiles(['scan', 'blank']));
   assert.equal(failed.status, 2);
   assert.match(failed.note, /blank\.md, scan\.pdf/);
+  assert.equal(failed.detail.unreadable.length, 2);
+  assert.equal((await countLeft(projectId, failed.detail)).files, 0);
+  await call('POST', 'autopilot', { ...START, continueTaskId: failed.id }, { status: 400 });
   assert.equal(ai.requests.length, before);
 });
 
@@ -1315,6 +1319,34 @@ test('files: a block that fails is left for the next run, and a run that makes n
   const failed = await runAutopilot(forFiles(['g']));
   assert.equal(failed.status, 2);
   assert.match(failed.note, /filtered/);
+});
+
+test('files: a PDF with a text goes through with the settings of a new project', async () => {
+  fs.writeFileSync(path.join(project, 'task-config.json'), JSON.stringify(DEFAULT_SETTINGS));
+  await addFile('f', [], { fileName: 'f.pdf', content: makePdf(1, 'BLOCK a. The library opens at nine.') });
+  ai.reply = author();
+  const { status, note, detail } = await runAutopilot(forFiles(['f']));
+  assert.deepEqual([status, detail.passed, detail.unreadable], [1, 2, []], note);
+  assert.match((await db.chunks.findFirst()).content, /The library opens at nine/);
+});
+
+test('files: a block that somebody else asks about meanwhile is not asked again', async () => {
+  configureFiles();
+  await addFile('f', ['a', 'b']);
+  ai.reply = author();
+  const { id } = await makeAutopilot(forFiles(['f']));
+  let isAdded = false;
+  ai.reply = async body => {
+    if (stepOf(body) === 'questions' && !isAdded) {
+      isAdded = true;
+      const chunk = await db.chunks.findFirst({ where: { content: { contains: 'BLOCK b' } } });
+      await db.questions.create({ data: { projectId, chunkId: chunk.id, label: 'l', question: 'by a person?' } });
+    }
+    return author()(body);
+  };
+  await processTask(id);
+  const { detail } = await getTask(id);
+  assert.deepEqual([countOf('questions'), detail.blocks, detail.passed], [1, { done: 2, total: 2 }, 3]);
 });
 
 test('files: judges that fail the exam leave the answers for other judges', async () => {
@@ -1375,6 +1407,13 @@ test('files: the API starts a run, tells what is left, and goes on with it', asy
   await ended(task.id);
   const shown = await call('GET', 'autopilot');
   assert.deepEqual(shown.filesLeft, { files: 0, blocks: 1, questions: 0, datasets: 0 });
+  // Judging other datasets in between does not take the files away
+  await addDataset('other');
+  ai.reply = () => OK;
+  const between = await call('POST', 'autopilot', START, { status: 201 });
+  await ended(between.task.id);
+  const after = await call('GET', 'autopilot');
+  assert.deepEqual([after.task.id, after.filesTaskId, after.filesLeft], [between.task.id, task.id, shown.filesLeft]);
 
   ai.reply = author();
   const next = await call('POST', 'autopilot', { ...START, continueTaskId: task.id }, { status: 201 });

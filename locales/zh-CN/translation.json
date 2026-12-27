@@ -156,7 +156,8 @@
     },
     "unreadable": "以下文件无法读取文字，已跳过：{{files}}",
     "treeFailed": "AI 未能生成可用的领域树，因此问题使用原有的标签。",
-    "notMade": "AI 有 {{total}} 个文本块或问题处理失败，留待下次运行：{{reason}}"
+    "notMade": "AI 有 {{total}} 个文本块或问题处理失败，留待下次运行：{{reason}}",
+    "stoppedByLimitFiles": "已达到 AI 请求上限而停止。已开始的部分已尽量完成，点击“继续”可处理其余部分。"
   },
   "language": {
     "switcherTitle": "切换语言 / Change Language / Dil Değiştir",
@@ -558,7 +559,7 @@
     "title": "文件处理",
     "uploadNewDocument": "上传新文件",
     "selectFile": "选择文件（支持多个）",
-    "supportedFormats": "支持的格式: .pdf .md, .txt, .docx（建议上传同一领域的文件）",
+    "supportedFormats": "支持的格式: .pdf, .md, .txt, .docx, .epub（建议上传同一领域的文件）",
     "uploadAndProcess": "上传并处理文件",
     "selectedFiles": "已选择文件（{{count}}）",
     "mutilFileMessage": "上传新文件后会重新构建领域树",

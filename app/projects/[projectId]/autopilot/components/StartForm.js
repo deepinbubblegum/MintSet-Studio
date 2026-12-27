@@ -32,7 +32,7 @@ import { isModelReady } from '@/lib/util/model';
 /** What a run works on: files that are chosen here, the files of the last run, or the datasets of the project */
 const [NEW, REST, DATASETS] = ['new', 'rest', 'datasets'];
 
-export default function StartForm({ projectId, counts, task, filesLeft, onStarted }) {
+export default function StartForm({ projectId, counts, filesTaskId, filesLeft, onStarted }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const [chosenSource, setChosenSource] = useState(null);
@@ -121,7 +121,7 @@ export default function StartForm({ projectId, counts, task, filesLeft, onStarte
         maxCalls,
         ...(isForDatasets && { includeRejected }),
         ...(source === NEW && { fileIds: files.map(file => uploadedIds.get(file)) }),
-        ...(source === REST && { continueTaskId: task.id }),
+        ...(source === REST && { continueTaskId: filesTaskId }),
         language: i18n.language
       };
       await axios.post(`/api/projects/${projectId}/autopilot`, run);

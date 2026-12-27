@@ -91,7 +91,7 @@ export default function AutopilotPage() {
             <StartForm
               projectId={projectId}
               counts={data.counts}
-              task={data.task}
+              filesTaskId={data.filesTaskId}
               filesLeft={data.filesLeft}
               onStarted={reload}
             />

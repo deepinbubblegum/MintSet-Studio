@@ -156,7 +156,8 @@
     },
     "unreadable": "Metni okunamadığı için atlanan dosyalar: {{files}}",
     "treeFailed": "Yapay zekâ kullanılabilir bir alan ağacı vermedi; sorular önceki etiketleri kullanıyor.",
-    "notMade": "Yapay zekâ {{total}} metin bloğu veya soruda başarısız oldu. Sonraki çalıştırmaya bırakıldı: {{reason}}"
+    "notMade": "Yapay zekâ {{total}} metin bloğu veya soruda başarısız oldu. Sonraki çalıştırmaya bırakıldı: {{reason}}",
+    "stoppedByLimitFiles": "Yapay zekâ istek sınırında durduruldu. Başlanan kısım olabildiğince tamamlandı; kalanı için devam edin."
   },
   "language": {
     "switcherTitle": "Dil Değiştir / Change Language / 切换语言",
@@ -558,7 +559,7 @@
     "title": "Metinler",
     "uploadNewDocument": "Yeni Belge Yükle",
     "selectFile": "Dosya Seç",
-    "supportedFormats": "Desteklenen formatlar: .pdf .md, .txt, .docx",
+    "supportedFormats": "Desteklenen formatlar: .pdf, .md, .txt, .docx, .epub",
     "uploadAndProcess": "Yükle ve İşle",
     "selectedFiles": "Seçilen Dosyalar ({{count}})",
     "mutilFileMessage": "Yeni dosya yüklendikten sonra alan ağacı yeniden oluşturulacak",

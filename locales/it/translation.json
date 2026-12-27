@@ -156,7 +156,8 @@
     },
     "unreadable": "File saltati perché non è stato possibile leggerne il testo: {{files}}",
     "treeFailed": "L'IA non ha fornito un albero dei domini utilizzabile, quindi le domande usano le etichette già presenti.",
-    "notMade": "L'IA non è riuscita con {{total}} blocchi di testo o domande. Restano per la prossima esecuzione: {{reason}}"
+    "notMade": "L'IA non è riuscita con {{total}} blocchi di testo o domande. Restano per la prossima esecuzione: {{reason}}",
+    "stoppedByLimitFiles": "Fermato al limite di richieste all'IA. Ciò che era iniziato è stato completato per quanto possibile; continua per fare il resto."
   },
   "language": {
     "english": "Inglese",
@@ -566,7 +567,7 @@
     "title": "testi",
     "uploadNewDocument": "Carica nuovo documento",
     "selectFile": "Seleziona File",
-    "supportedFormats": "Formati supportati: .pdf .md, .txt, .docx",
+    "supportedFormats": "Formati supportati: .pdf, .md, .txt, .docx, .epub",
     "uploadAndProcess": "Carica ed elabora",
     "selectedFiles": "File selezionati (PLACEholder0})",
     "mutilFileMessage": "L'albero del dominio verrà ricreato dopo il caricamento del nuovo file",

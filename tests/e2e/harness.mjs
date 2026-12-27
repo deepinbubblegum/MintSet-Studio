@@ -44,13 +44,23 @@ function createDatabase(dir) {
   run([require.resolve('prisma/build/index.js'), 'db', 'push', '--skip-generate'], { env: cleanEnv(dir) });
 }
 
-/** A PDF with empty pages */
-export function makePdf(pages = 1) {
+/** A PDF with empty pages, or with these words on the last one */
+export function makePdf(pages = 1, words = '') {
   const objects = [
     '<</Type/Catalog/Pages 2 0 R>>',
     `<</Type/Pages/Kids[${Array.from({ length: pages }, (_, i) => `${i + 3} 0 R`).join(' ')}]/Count ${pages}>>`,
     ...Array(pages).fill('<</Type/Page/Parent 2 0 R/MediaBox[0 0 90 90]>>')
   ];
+  if (words) {
+    const draw = `BT /F1 2 Tf 9 50 Td (${words}) Tj ET`;
+    const last = objects.length;
+    objects[last - 1] = objects[last - 1].replace(
+      /..$/,
+      `/Contents ${last + 1} 0 R/Resources<</Font<</F1 ${last + 2} 0 R>>>>>>`
+    );
+    objects.push(`<</Length ${draw.length}>>stream\n${draw}\nendstream`);
+    objects.push('<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>');
+  }
   let text = '%PDF-1.4\n';
   const offsets = objects.map((object, i) => {
     const at = text.length;

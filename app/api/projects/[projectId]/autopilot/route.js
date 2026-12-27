@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { TASK } from '@/constant';
 import { withAuth } from '@/lib/auth/guard';
 import { getAutopilotCounts } from '@/lib/db/datasets';
 import { db } from '@/lib/db/index';
@@ -11,13 +12,19 @@ import { parseObject } from '@/lib/util/parse-object';
 
 /** The last run of the autopilot, what it left of its files, and how many datasets have which verdict */
 export const GET = withAuth({ scope: 'project' }, async (request, { projectId }) => {
-  const [task, counts] = await Promise.all([
-    db.task.findFirst({ where: { projectId, taskType: 'autopilot' }, orderBy: { createAt: 'desc' } }),
+  const where = { projectId, taskType: 'autopilot' };
+  const [task, filesTask, counts] = await Promise.all([
+    db.task.findFirst({ where, orderBy: { createAt: 'desc' } }),
+    // Judging the datasets of the project in between must not hide what is left of the files.
+    // Only the last one: the others do not know which blocks are done since then
+    db.task.findFirst({ where: { ...where, detail: { contains: '"fileIds":' } }, orderBy: { createAt: 'desc' } }),
     getAutopilotCounts(projectId)
   ]);
-  const detail = parseObject(task?.detail);
-  const filesLeft = detail.fileIds && task.status !== 0 ? await countLeft(projectId, detail) : null;
-  return NextResponse.json({ task: task && publicTask(task), counts, filesLeft });
+  const filesLeft =
+    filesTask && task.status !== TASK.STATUS.PROCESSING
+      ? await countLeft(projectId, parseObject(filesTask.detail))
+      : null;
+  return NextResponse.json({ task: task && publicTask(task), counts, filesTaskId: filesTask?.id, filesLeft });
 });
 
 /** The files of an earlier run that can be read, and what else the next one has to know */

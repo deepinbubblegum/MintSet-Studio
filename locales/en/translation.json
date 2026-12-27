@@ -156,7 +156,8 @@
     },
     "unreadable": "These files were skipped, as no text could be read from them: {{files}}",
     "treeFailed": "The AI gave no usable domain tree, so the questions have the labels that were there before.",
-    "notMade": "The AI failed on {{total}} text blocks or questions. They are left for the next run: {{reason}}"
+    "notMade": "The AI failed on {{total}} text blocks or questions. They are left for the next run: {{reason}}",
+    "stoppedByLimitFiles": "Stopped at the limit of AI requests. What was begun is finished as far as possible; go on to do the rest."
   },
   "language": {
     "switcherTitle": "Change Language / 切换语言 / Dil Değiştir",
@@ -558,7 +559,7 @@
     "title": "Texts",
     "uploadNewDocument": "Upload New Document",
     "selectFile": "Select File",
-    "supportedFormats": "Supported formats: .pdf .md, .txt, .docx",
+    "supportedFormats": "Supported formats: .pdf, .md, .txt, .docx, .epub",
     "uploadAndProcess": "Upload and Process",
     "selectedFiles": "Selected Files ({{count}})",
     "mutilFileMessage": "After uploading a new file, the domain tree will be rebuilt",
