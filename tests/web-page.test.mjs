@@ -172,12 +172,13 @@ test('only the main text of a page stays', () => {
     <header>Site name</header><nav><a href="/">Home</a></nav>
     <main><h1>Durian</h1><p>It is a <a href="/fruit">fruit</a> 1. of_the tree.</p><img src="x.png" alt="picture">
     <ul><li><a href="/a">Read this too</a></li><li><a href="/b">And this</a></li></ul>
-    <ul><li>First fact</li></ul>
+    <ul><li>First fact</li><li><img src="y.png"></li></ul>
     <table><tr><th>Name</th><th>Weight</th></tr><tr><td>Monthong</td><td>3 kg</td></tr></table>${'<p>More text.</p>'.repeat(60)}</main>
     <div role="contentinfo">Contact us</div><footer>Copyright</footer></body></html>`);
   assert.equal(title, 'Durian & co');
   assert.match(text, /^# Durian\n\nIt is a fruit 1\. of_the tree\./);
-  assert.match(text, /First fact/);
+  assert.match(text, /-\s+First fact/);
+  assert.ok(!/^ *-\s*$/m.test(text), 'an empty item');
   assert.match(text, /\| Monthong \| 3 kg \|/);
   for (const noise of ['Site name', 'Home', 'track', 'picture', 'Read this too', 'Contact us', 'Copyright', '/fruit'])
     assert.ok(!text.includes(noise), noise);

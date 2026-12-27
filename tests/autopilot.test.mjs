@@ -1453,9 +1453,10 @@ const wikiPage = name => ({
  * @param {object} [options]
  * @param {(url: URL) => object} [options.searxng] its answer, or { status }. Without it, SearXNG is not set up
  * @param {(body: object, headers: object) => object} [options.crawl] what Crawl4AI answers, or { status }
+ * @param {number} [options.busy] how often Wikipedia first asks to come back later
  * @param {object} [options.wiki] the pages of Wikipedia by their titles
  */
-const openWeb = async (pages, { searxng, crawl, wiki = {} } = {}) => {
+const openWeb = async (pages, { searxng, crawl, wiki = {}, busy = 0 } = {}) => {
   web = pages;
   visited = [];
   const wikipedia = url => {
@@ -1477,6 +1478,7 @@ const openWeb = async (pages, { searxng, crawl, wiki = {} } = {}) => {
     }
     const url = new URL(req.headers['x-real-url']);
     if (url.pathname !== '/robots.txt') visited.push(url.href);
+    if (url.hostname === 'en.wikipedia.org' && busy-- > 0) return res.writeHead(429, { 'retry-after': '0' }).end();
     if (url.hostname === 'en.wikipedia.org') return send(200, 'application/json', JSON.stringify(wikipedia(url)));
     const page = web[url.href];
     if (page === undefined) return send(404, 'text/html', 'no');
@@ -1822,4 +1824,18 @@ test('web: a Crawl4AI that fails is told, and the other pages are read', async (
   const { status, detail } = await runAutopilot(forTopic());
   assert.deepEqual([status, detail.web.unreadable, detail.web.crawlError], [1, 1, 'Crawl4AI answered 401']);
   assert.ok(!JSON.stringify(detail).includes('crawl-secret'));
+});
+
+test('web: Wikipedia is asked again when it is busy, but not forever', async () => {
+  const wiki = { Durian: wikiPage('Durian') };
+  await openWeb({}, { wiki, busy: 3 });
+  ai.reply = author();
+  const { status, note } = await runAutopilot(forTopic());
+  assert.equal(status, 1, note);
+  mock.restoreAll();
+  webServer.close();
+  await openWeb({}, { wiki, busy: 1000 });
+  const failed = await runAutopilot(forTopic());
+  assert.equal(failed.status, 2);
+  assert.match(failed.note, /429/);
 });
