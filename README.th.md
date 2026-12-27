@@ -85,8 +85,8 @@ docker logs mintset-studio
 | `DATABASE_URL` | ที่อยู่ฐานข้อมูล SQLite (ค่าเริ่มต้น `file:./db.sqlite` ภายในโฟลเดอร์ `prisma/`) |
 | `ADMIN_USERNAME` | (ไม่บังคับ) สร้างบัญชีผู้ดูแลคนแรกอัตโนมัติเมื่อเริ่มระบบครั้งแรก (ใช้คู่กับ `ADMIN_PASSWORD`) |
 | `ADMIN_PASSWORD` | (ไม่บังคับ) รหัสผ่านผู้ดูแลคนแรก (8–128 ตัวอักษร) จะถูกข้ามหากมีบัญชีอยู่แล้ว |
-| `TRUST_PROXY` | ตั้งค่าเมื่อวางแอปไว้หลัง Reverse Proxy เพื่อให้อ่าน IP และ protocol จริงของ client ได้ |
-| `COOKIE_SECURE` | กำหนดค่า `Secure` ของ session cookie เอง |
+| `TRUST_PROXY` | ตั้งเป็น `1` (ค่าอื่นไม่มีผล) เมื่อวางแอปไว้หลัง Reverse Proxy เพื่อให้อ่าน IP และ protocol จริงของ client ได้ |
+| `COOKIE_SECURE` | `true` หรือ `false`: กำหนดค่า `Secure` ของ session cookie เอง ถ้าไม่ตั้ง จะเปิดเมื่อเข้าผ่าน HTTPS |
 
 ---
 

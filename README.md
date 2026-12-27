@@ -85,8 +85,8 @@ Data is persisted in the mounted `./prisma` and `./local-db` directories.
 | `DATABASE_URL` | SQLite database URL (default: `file:./db.sqlite` resolved inside `prisma/`). |
 | `ADMIN_USERNAME` | Optional. Creates the initial admin account automatically on first start (when used with `ADMIN_PASSWORD`). |
 | `ADMIN_PASSWORD` | Optional. Password for the initial admin account (8–128 characters). Ignored once any account exists. |
-| `TRUST_PROXY` | Set when running behind a reverse proxy so client IP and protocol headers are respected. |
-| `COOKIE_SECURE` | Override the `Secure` attribute on session cookies. |
+| `TRUST_PROXY` | Set to `1` (no other value works) when running behind a reverse proxy, so client IP and protocol headers are respected. |
+| `COOKIE_SECURE` | `true` or `false`: overrides the `Secure` attribute on session cookies. By default it is set when the request came over HTTPS. |
 
 ---
 

@@ -906,18 +906,6 @@
     "maxTagsReached": "Maksimum {{maxTags}} etikete ulaşıldı",
     "availableTagsHint": "Mevcut etiketlerden seçin veya yeni etiket girin"
   },
-  "update": {
-    "newVersion": "Yeni Sürüm",
-    "newVersionAvailable": "Yeni Sürüm Mevcut",
-    "currentVersion": "Mevcut Sürüm",
-    "latestVersion": "En Son Sürüm",
-    "downloadNow": "Şimdi İndir",
-    "downloading": "İndiriliyor",
-    "installNow": "Şimdi Yükle",
-    "viewRelease": "Sürüm Notlarını Görüntüle",
-    "checking": "Güncellemeler kontrol ediliyor...",
-    "updateError": "Güncelleme Hatası"
-  },
   "datasetSquare": {
     "title": "Veri Seti Meydanı",
     "subtitle": "Model eğitimi ve araştırmanızı desteklemek için çeşitli genel veri seti kaynaklarını keşfedin",

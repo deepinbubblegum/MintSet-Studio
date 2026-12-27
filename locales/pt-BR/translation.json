@@ -906,18 +906,6 @@
     "complete": "Concluir",
     "skipped": "Ignorados: {{count}}"
   },
-  "update": {
-    "newVersion": "Nova Versão",
-    "newVersionAvailable": "Nova versão disponível",
-    "currentVersion": "Versão Atual",
-    "latestVersion": "Última Versão",
-    "downloadNow": "Baixar Agora",
-    "downloading": "Baixando:",
-    "installNow": "Instalar Agora",
-    "viewRelease": "Baixar Última Versão",
-    "checking": "Verificando atualizações...",
-    "updateError": "Erro na atualização"
-  },
   "datasetSquare": {
     "title": "Praça de Conjuntos de Dados",
     "subtitle": "Descubra e explore vários recursos de conjuntos de dados públicos para auxiliar no treinamento e pesquisa do seu modelo",

@@ -427,7 +427,7 @@ export default function ModelSettings({ projectId }) {
         ...initialForm,
         temperature: model.temperature !== undefined ? model.temperature : DEFAULT_MODEL_SETTINGS.temperature,
         maxTokens: model.maxTokens !== undefined ? model.maxTokens : DEFAULT_MODEL_SETTINGS.maxTokens,
-        topP: model.topP !== undefined && model.topP !== 0 ? model.topP : DEFAULT_MODEL_SETTINGS.topP
+        topP: model.topP ?? DEFAULT_MODEL_SETTINGS.topP
       });
       getProviderModels(model.providerId);
     } else {

@@ -66,33 +66,56 @@ test('OpenAI SSE stream captures token usage and calls onComplete once', async t
 });
 
 test('OpenAI-compatible server rejecting stream_options retries once without it', async t => {
-  const seenPayloads = [];
+  let status;
+  let seenPayloads;
   t.mock.method(globalThis, 'fetch', async (_url, init) => {
     const body = JSON.parse(init.body);
     seenPayloads.push(body);
     if (body.stream_options) {
-      return new Response('Unknown parameter: stream_options', { status: 400 });
+      return new Response('Unknown parameter: stream_options', { status });
     }
     return sseResponse(['data: {"choices":[{"delta":{"content":"OK"}}]}', 'data: [DONE]']);
   });
 
-  const completions = [];
-  const client = new TestOpenAIClient({
-    id: 'm2',
-    provider: 'custom',
-    endpoint: 'https://custom.example.com/v1',
-    apiKey: 'secret-key-456',
-    model: 'local-model'
-  });
+  for (status of [400, 422]) {
+    seenPayloads = [];
+    const completions = [];
+    const client = new TestOpenAIClient({
+      id: 'm2',
+      provider: 'custom',
+      endpoint: 'https://custom.example.com/v1',
+      apiKey: 'secret-key-456',
+      model: 'local-model'
+    });
 
+    const response = await client.chatStreamAPI([{ role: 'user', content: 'Hi' }], {
+      onComplete: result => completions.push(result)
+    });
+
+    assert.equal(await response.text(), 'OK');
+    assert.equal(seenPayloads.length, 2);
+    assert.equal(seenPayloads[1].stream_options, undefined);
+    assert.deepEqual(completions, [{ status: 'SUCCESS', inputTokens: 0, outputTokens: 0, errorMessage: null }]);
+  }
+});
+
+test('a stream that its reader leaves is logged with what came until then', async t => {
+  t.mock.method(globalThis, 'fetch', async () => {
+    const lines = 'data: {"choices":[{"delta":{"content":"Hel"}}],"usage":{"prompt_tokens":5,"completion_tokens":1}}\n';
+    // Never ends
+    return new Response(
+      new ReadableStream({ start: controller => controller.enqueue(new TextEncoder().encode(lines)) })
+    );
+  });
+  const completions = [];
+  const client = new TestOpenAIClient({ id: 'm', provider: 'openai', endpoint: 'https://a.example', model: 'm' });
   const response = await client.chatStreamAPI([{ role: 'user', content: 'Hi' }], {
     onComplete: result => completions.push(result)
   });
-
-  assert.equal(await response.text(), 'OK');
-  assert.equal(seenPayloads.length, 2);
-  assert.equal(seenPayloads[1].stream_options, undefined);
-  assert.deepEqual(completions, [{ status: 'SUCCESS', inputTokens: 0, outputTokens: 0, errorMessage: null }]);
+  const reader = response.body.getReader();
+  await reader.read();
+  await reader.cancel();
+  assert.deepEqual(completions, [{ status: 'SUCCESS', inputTokens: 5, outputTokens: 1, errorMessage: null }]);
 });
 
 test('Ollama NDJSON stream captures prompt_eval_count and eval_count on done line', async t => {
@@ -123,9 +146,7 @@ test('Ollama NDJSON stream captures prompt_eval_count and eval_count on done lin
 
 test('stream failure reports FAILED with redacted error message', async t => {
   const apiKey = 'sk-super-secret-token-xyz';
-  t.mock.method(globalThis, 'fetch', async () =>
-    sseResponse([`data: {"error":{"message":"Invalid key ${apiKey}"}}`])
-  );
+  t.mock.method(globalThis, 'fetch', async () => sseResponse([`data: {"error":{"message":"Invalid key ${apiKey}"}}`]));
 
   const completions = [];
   const client = new TestOpenAIClient({

@@ -78,9 +78,17 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
     setOutputMode(event.target.value);
   };
 
+  const isBusy = Object.values(loading).some(Boolean);
+  // Only a model that sees images can answer without a text
+  const isVision = id => availableModels.find(model => model.id === id)?.type === 'vision';
+  const canSend =
+    selectedModels.length > 0 &&
+    !isBusy &&
+    Boolean(userInput.trim() || (uploadedImage && selectedModels.every(isVision)));
+
   // 发送消息给所有选中的模型
   const handleSendMessage = async () => {
-    if (!userInput.trim() || Object.values(loading).some(value => value) || selectedModels.length === 0) return;
+    if (!canSend) return;
 
     // 获取用户输入
     const input = userInput.trim();
@@ -298,13 +306,14 @@ export default function useModelPlayground(projectId, defaultModelId = null) {
       clearedConversations[modelId] = [];
     });
     setConversations(clearedConversations);
-    setLoading({});
   };
 
   return {
     availableModels,
     selectedModels,
     loading,
+    isBusy,
+    canSend,
     userInput,
     conversations,
     error,

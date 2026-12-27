@@ -13,6 +13,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # test:e2e builds and starts the real app, which npm test does not
+        command: [npm test, npm run test:e2e]
 
     steps:
       - name: Checkout code
@@ -28,4 +32,4 @@ jobs:
         run: npm ci
 
       - name: Run tests
-        run: npm test
+        run: ${{ matrix.command }}

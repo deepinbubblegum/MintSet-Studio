@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -46,47 +46,63 @@ export function useMonitoringData() {
   });
 
   const [searchTerm, setSearchTerm] = useState('');
+  // What is searched for: the term, once the typing pauses
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchTerm === search) return;
+      setSearch(searchTerm);
+      setPagination(prev => ({ ...prev, page: 1 })); // 重置到第一页
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchTerm, search]);
 
   // 获取汇总数据
-  const fetchSummary = useCallback(async () => {
-    try {
-      const response = await axios.get('/api/monitoring/summary', {
-        params: filters
-      });
-      setSummaryData(response.data);
-    } catch (error) {
-      console.error('Failed to fetch monitoring summary:', error);
-      toast.error(t('monitoring.errors.fetchSummaryFailed'));
-    }
+  useEffect(() => {
+    let isCurrent = true;
+    axios
+      .get('/api/monitoring/summary', { params: filters })
+      .then(({ data }) => isCurrent && setSummaryData(data))
+      .catch(error => {
+        console.error('Failed to fetch monitoring summary:', error);
+        if (isCurrent) toast.error(t('monitoring.errors.fetchSummaryFailed'));
+      })
+      // Only the first time: the page without its table would also lose what is being typed there
+      .finally(() => isCurrent && setLoading(false));
+    return () => {
+      isCurrent = false;
+    };
   }, [filters, t]);
 
-  // 获取日志列表
-  const fetchLogs = useCallback(async () => {
-    try {
-      const response = await axios.get('/api/monitoring/logs', {
-        params: {
-          ...filters,
-          page: pagination.page,
-          pageSize: pagination.pageSize,
-          search: searchTerm
-        }
-      });
-      setLogsData(response.data);
-    } catch (error) {
-      console.error('Failed to fetch monitoring logs:', error);
-      toast.error(t('monitoring.errors.fetchLogsFailed'));
-    }
-  }, [filters, pagination, searchTerm, t]);
+  const getLogs = async page =>
+    (await axios.get('/api/monitoring/logs', { params: { ...filters, search, ...page } })).data;
 
-  // 初始加载
+  // 获取日志列表
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      await Promise.all([fetchSummary(), fetchLogs()]);
-      setLoading(false);
+    let isCurrent = true;
+    getLogs(pagination)
+      .then(data => isCurrent && setLogsData(data))
+      .catch(error => {
+        console.error('Failed to fetch monitoring logs:', error);
+        if (isCurrent) toast.error(t('monitoring.errors.fetchLogsFailed'));
+      });
+    return () => {
+      isCurrent = false;
     };
-    fetchData();
-  }, [fetchSummary, fetchLogs]);
+  }, [filters, pagination, search, t]);
+
+  /** Every log that the filters and the search leave, not only the page that is shown */
+  const fetchAllLogs = async () => {
+    // New calls move the pages along, so that a row can come twice
+    const rows = new Map();
+    for (let page = 1, totalPages = 1; page <= totalPages; page++) {
+      const data = await getLogs({ page, pageSize: 1000 });
+      data.details.forEach(row => rows.set(row.id, row));
+      totalPages = data.totalPages;
+    }
+    return [...rows.values()];
+  };
 
   const handleFilterChange = (key, value) => {
     setFilters(prev => ({ ...prev, [key]: value }));
@@ -101,17 +117,6 @@ export function useMonitoringData() {
     setPagination({ page: 1, pageSize: newPageSize });
   };
 
-  const handleSearchChange = term => {
-    setSearchTerm(term);
-    setPagination(prev => ({ ...prev, page: 1 })); // 重置到第一页
-  };
-
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    await Promise.all([fetchSummary(), fetchLogs()]);
-    setLoading(false);
-  }, [fetchSummary, fetchLogs]);
-
   return {
     loading,
     summaryData,
@@ -122,7 +127,7 @@ export function useMonitoringData() {
     handleFilterChange,
     handlePageChange,
     handlePageSizeChange,
-    handleSearchChange,
-    refresh
+    handleSearchChange: setSearchTerm,
+    fetchAllLogs
   };
 }

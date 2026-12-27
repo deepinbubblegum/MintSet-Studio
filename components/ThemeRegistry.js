@@ -17,7 +17,7 @@ import '@fontsource/jetbrains-mono/500.css';
 // 创建主题配置
 const getTheme = mode => {
   // Primary Mint-Teal palette
-  const mainMint = '#0D9488';
+  const mainMint = '#0F766E'; // White text on it is readable (5.5:1)
   const darkGray = '#1F2937';
 
   // Data visualization palette
@@ -43,8 +43,8 @@ const getTheme = mode => {
     palette: {
       mode,
       primary: {
-        main: mainMint,
-        dark: '#0F766E',
+        main: mode === 'dark' ? '#0D9488' : mainMint, // Also the colour of text, on a dark page then
+        dark: '#115E59',
         light: '#14B8A6',
         contrastText: '#FFFFFF'
       },
@@ -195,7 +195,7 @@ const getTheme = mode => {
           containedPrimary: {
             background: mainMint,
             '&:hover': {
-              backgroundColor: '#0F766E'
+              background: '#115E59'
             }
           },
           containedSecondary: {

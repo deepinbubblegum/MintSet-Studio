@@ -98,6 +98,8 @@ export default function FileUploader({
     try {
       setLoading(true);
       const data = await fileApi.getFiles({ projectId, page, size, fileName, t });
+      // The files of the last page may all have been deleted
+      if (page > 1 && data.data.length === 0) return setCurrentPage(1);
       setUploadedFiles(data);
 
       // A search that finds nothing does not make the project empty
@@ -270,10 +272,6 @@ export default function FileUploader({
         onFileDeleted(fileToDelete, filesLength);
       }
 
-      if (uploadedFiles.data && uploadedFiles.data.length <= 1 && currentPage > 1) {
-        setCurrentPage(1);
-      }
-
       toast.success(t('textSplit.deleteSuccess', { fileName: fileToDelete.fileName }));
       if (result.domainTreeError)
         toast.warning(t('textSplit.domainTreeNotUpdated', { error: result.domainTreeError }), { duration: 8000 });
@@ -294,7 +292,8 @@ export default function FileUploader({
         mb: 3,
         border: `1px solid ${theme.palette.divider}`,
         borderRadius: 2
-      }}>
+      }}
+    >
       {taskFileProcessing ? (
         <FileLoadingProgress fileTask={fileTask} />
       ) : (

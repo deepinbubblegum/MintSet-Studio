@@ -24,6 +24,8 @@ export default function ModelPlayground() {
   const {
     selectedModels,
     loading,
+    isBusy,
+    canSend,
     userInput,
     conversations,
     error,
@@ -64,6 +66,7 @@ export default function ModelPlayground() {
           handleModelSelection={handleModelSelection}
           handleClearConversations={handleClearConversations}
           conversations={conversations}
+          isBusy={isBusy}
           outputMode={outputMode}
           handleOutputModeChange={handleOutputModeChange}
         />
@@ -79,7 +82,8 @@ export default function ModelPlayground() {
           userInput={userInput}
           handleInputChange={handleInputChange}
           handleSendMessage={handleSendMessage}
-          loading={loading}
+          isBusy={isBusy}
+          canSend={canSend}
           selectedModels={selectedModels}
           uploadedImage={uploadedImage}
           handleImageUpload={handleImageUpload}

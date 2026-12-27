@@ -14,6 +14,7 @@ const PlaygroundHeader = ({
   handleModelSelection,
   handleClearConversations,
   conversations,
+  isBusy,
   outputMode,
   handleOutputModeChange
 }) => {
@@ -21,7 +22,9 @@ const PlaygroundHeader = ({
   const styles = playgroundStyles(theme);
   const { t } = useTranslation();
 
-  const isClearDisabled = selectedModels.length === 0 || Object.values(conversations).every(conv => conv.length === 0);
+  // An answer that is still coming would end up in the next conversation
+  const isClearDisabled =
+    isBusy || selectedModels.length === 0 || Object.values(conversations).every(conv => conv.length === 0);
 
   return (
     <>

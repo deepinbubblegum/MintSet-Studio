@@ -9,7 +9,7 @@ import os from 'os';
 import { getUserTokens } from '@/lib/services/model-access';
 import { redactError } from '@/lib/util/redact';
 import { withAuth } from '@/lib/auth/guard';
-import { uploadFiles, createRepo, datasetInfo } from '@huggingface/hub';
+import { uploadFiles, createRepo, datasetInfo, fileExists } from '@huggingface/hub';
 
 // 上传数据集到 HuggingFace
 export const POST = withAuth({ scope: 'project' }, async (request, { projectId, user }) => {
@@ -129,11 +129,14 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
         }
       }
 
+      // The page of the dataset may have been edited on Hugging Face
+      const hasReadme = existing && (await fileExists({ repo, path: 'README.md', accessToken: token }));
+
       // 2. 上传数据集文件
       await uploadFile(token, datasetName, datasetFilePath, `dataset.${fileFormat}`);
 
       // 3. 上传 README.md
-      await uploadFile(token, datasetName, readmePath, 'README.md');
+      if (!hasReadme) await uploadFile(token, datasetName, readmePath, 'README.md');
     } catch (error) {
       const { message } = redactError(error, token);
       console.error('Upload to HuggingFace Failed:', message);

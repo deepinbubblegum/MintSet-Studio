@@ -874,18 +874,6 @@
     "maxTagsReached": "È stato raggiunto il numero massimo di tag {{maxTags}}",
     "availableTagsHint": "Seleziona dalle etichette esistenti o inserisci una nuova etichetta"
   },
-  "update": {
-    "newVersion": "Nuova versione",
-    "newVersionAvailable": "Nuova versione disponibile",
-    "currentVersion": "Versione attuale",
-    "latestVersion": "Ultima versione",
-    "downloadNow": "Scarica ora",
-    "downloading": "Download in corso",
-    "installNow": "Installa ora",
-    "viewRelease": "Visualizza le note sulla versione",
-    "checking": "Controllo aggiornamenti...",
-    "updateError": "Errore di aggiornamento"
-  },
   "datasetSquare": {
     "title": "Piazza dei Dataset",
     "subtitle": "Esplora una varietà di risorse di Dataset pubblici per supportare la formazione e la ricerca del tuo modello",

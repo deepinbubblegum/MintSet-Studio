@@ -906,18 +906,6 @@
     "maxTagsReached": "Maximum {{maxTags}} tags reached",
     "availableTagsHint": "Select from existing tags or enter new ones"
   },
-  "update": {
-    "newVersion": "New Version",
-    "newVersionAvailable": "New Version Available",
-    "currentVersion": "Current Version",
-    "latestVersion": "Latest Version",
-    "downloadNow": "Download Now",
-    "downloading": "Downloading",
-    "installNow": "Install Now",
-    "viewRelease": "View Release Notes",
-    "checking": "Checking for updates...",
-    "updateError": "Update Error"
-  },
   "datasetSquare": {
     "title": "Dataset Square",
     "subtitle": "Discover and explore various public dataset resources to support your model training and research",

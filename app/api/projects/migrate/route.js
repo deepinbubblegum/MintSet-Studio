@@ -114,25 +114,8 @@ async function executeMigration(taskId, userId) {
     task.total = 0;
     task.startTime = Date.now();
 
-    // Persist task state once per second so clients can poll progress
-    const statusUpdateInterval = setInterval(() => {
-      // Only update while still running
-      if (task.status === 'running') {
-        migrationTasks.set(taskId, { ...task });
-        console.log(
-          `Migration task status updated: ${taskId}, progress: ${task.progress}%, completed: ${task.completed}/${task.total}`
-        );
-      } else {
-        // Stop updating when task ends
-        clearInterval(statusUpdateInterval);
-      }
-    }, 1000);
-
     // Run migration and let main(task) mutate progress fields
     const count = await main(task, userId);
-
-    // Clear status update timer
-    clearInterval(statusUpdateInterval);
 
     // Mark as completed
     task.status = 'completed';
@@ -140,9 +123,6 @@ async function executeMigration(taskId, userId) {
     task.completed = count;
     if (task.total === 0) task.total = count;
     task.endTime = Date.now();
-
-    // Persist final task state
-    migrationTasks.set(taskId, { ...task });
 
     // Clean up task state after 30 minutes
     setTimeout(
@@ -163,9 +143,6 @@ async function executeMigration(taskId, userId) {
       task.status = 'failed';
       task.error = error.message;
       task.endTime = Date.now();
-
-      // Persist task state
-      migrationTasks.set(taskId, task);
     }
   }
 }

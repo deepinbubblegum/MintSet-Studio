@@ -24,6 +24,7 @@ let cookie;
 let requests;
 let fails;
 let isPublic;
+let hasCard;
 
 before(async () => {
   await db.users.create({ data: { id: 'a', username: 'a', passwordHash: 'x' } });
@@ -43,6 +44,8 @@ before(async () => {
       const files = JSON.parse(body).files.map(({ path }) => ({ path, uploadMode: 'regular' }));
       return Response.json({ files });
     }
+    if (pathname === '/datasets/someone/data/raw/main/README.md')
+      return new Response('', { status: hasCard ? 200 : 404 });
     if (pathname.startsWith('/api/datasets/someone/data/revision/'))
       return Response.json({ id: 'someone/data', private: !isPublic });
     return Response.json({ commitOid: 'x', commitUrl: 'x' });
@@ -58,6 +61,7 @@ beforeEach(async () => {
   requests = [];
   fails = false;
   isPublic = false;
+  hasCard = false;
 });
 
 async function upload(fields) {
@@ -93,6 +97,16 @@ test('uploads the datasets in the three formats and removes its folder', async (
     assert.equal(requests.at(-1).folders, 1);
     assert.deepEqual(fs.readdirSync(temp), []);
   }
+});
+
+test('a README that is already on Hugging Face stays as it is', async () => {
+  hasCard = true;
+  assert.equal((await upload({ fileFormat: 'json' })).status, 200);
+  const commits = requests.filter(({ pathname }) => pathname.includes('/commit/'));
+  assert.deepEqual(
+    commits.map(({ body }) => JSON.parse(body.split('\n')[1]).value.path),
+    ['dataset.json']
+  );
 });
 
 test('another format is refused before anything is written or sent', async () => {

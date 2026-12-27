@@ -906,18 +906,6 @@
     "complete": "完成",
     "skipped": "跳过: {{count}}"
   },
-  "update": {
-    "newVersion": "新版本",
-    "newVersionAvailable": "发现新版本",
-    "currentVersion": "当前版本",
-    "latestVersion": "最新版本",
-    "downloadNow": "立即下载",
-    "downloading": "正在下载:",
-    "installNow": "立即安装",
-    "viewRelease": "下载最新版本",
-    "checking": "正在检查更新...",
-    "updateError": "更新出错"
-  },
   "datasetSquare": {
     "title": "数据集广场",
     "subtitle": "发现和探索各种公开数据集资源，助力您的模型训练和研究",

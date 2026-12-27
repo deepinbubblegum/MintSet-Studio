@@ -21,6 +21,8 @@ import {
   CheckCircle as CheckCircleIcon
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { csvRow } from '@/lib/util/csv';
 import Navbar from '@/components/Navbar/index';
 import StatsCards from './components/StatsCards';
 import Charts from './components/Charts';
@@ -41,8 +43,10 @@ export default function MonitoringPage() {
     handleFilterChange,
     handlePageChange,
     handlePageSizeChange,
-    handleSearchChange
+    handleSearchChange,
+    fetchAllLogs
   } = useMonitoringData();
+  const [exporting, setExporting] = useState(false);
 
   // 获取项目列表用于 Navbar
   useEffect(() => {
@@ -66,9 +70,20 @@ export default function MonitoringPage() {
     }
   };
 
-  const handleExport = () => {
-    // 简单的导出功能实现，将当前 logsData.details 导出为 CSV
-    if (!logsData.details || logsData.details.length === 0) return;
+  const handleExport = async () => {
+    if (logsData.total === 0) return;
+
+    let rows;
+    setExporting(true);
+    try {
+      rows = await fetchAllLogs();
+    } catch (error) {
+      console.error('Failed to export monitoring logs:', error);
+      toast.error(t('monitoring.errors.fetchLogsFailed'));
+      return;
+    } finally {
+      setExporting(false);
+    }
 
     const headers = [
       t('monitoring.table.columns.projectName'),
@@ -83,22 +98,22 @@ export default function MonitoringPage() {
       t('monitoring.table.columns.avgLatency')
     ];
     const csvContent = [
-      headers.join(','),
-      ...logsData.details.map(row =>
-        [
-          row.projectName,
-          row.provider,
-          row.model,
-          row.status,
-          (row.failureReason || '').replace(/,/g, ' '),
-          row.inputTokens,
-          row.outputTokens,
-          row.totalTokens,
-          row.calls,
-          row.avgLatency
-        ].join(',')
-      )
-    ].join('\n');
+      headers,
+      ...rows.map(row => [
+        row.projectName,
+        row.provider,
+        row.model,
+        row.status,
+        row.failureReason,
+        row.inputTokens,
+        row.outputTokens,
+        row.totalTokens,
+        row.calls,
+        row.avgLatency
+      ])
+    ]
+      .map(csvRow)
+      .join('\n');
 
     const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -205,6 +220,7 @@ export default function MonitoringPage() {
                 variant="contained"
                 startIcon={<DownloadIcon />}
                 onClick={handleExport}
+                disabled={exporting}
                 sx={{ textTransform: 'none', px: 3 }}
               >
                 {t('monitoring.actions.export')}

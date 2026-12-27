@@ -80,6 +80,8 @@ export default function TextSplitPage() {
       }
 
       const response = await axios.get(`/api/projects/${projectId}/files?${params}`);
+      // The files of the last page may all have been deleted
+      if (page > 1 && response.data.data.length === 0) return setCurrentPage(1);
       setUploadedFiles(response.data);
     } catch (error) {
       console.error('Error fetching files:', error);

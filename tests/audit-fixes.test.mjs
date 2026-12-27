@@ -914,11 +914,13 @@ test('the models of OpenAI get the settings that they accept', async t => {
     return bodies.map(({ messages, model, stream, ...settings }) => settings);
   };
   const chosen = { max_tokens: 77, temperature: 0, top_p: 0.4 };
-  assert.deepEqual(await send('gpt-4o'), [chosen, chosen]);
-  assert.deepEqual(await send('gpt-4.1-mini'), [chosen, chosen]);
+  // Only a stream has to ask for the number of tokens
+  const stream_options = { include_usage: true };
+  assert.deepEqual(await send('gpt-4o'), [chosen, { ...chosen, stream_options }]);
+  assert.deepEqual(await send('gpt-4.1-mini'), [chosen, { ...chosen, stream_options }]);
   const fixed = { max_completion_tokens: 77 };
   // The SDK leaves out the temperature, which is 1 then
-  assert.deepEqual(await send('gpt-5'), [fixed, { ...fixed, temperature: 1 }]);
+  assert.deepEqual(await send('gpt-5'), [fixed, { ...fixed, temperature: 1, stream_options }]);
 });
 
 const refuse = () => ({ status: 401, text: '{"error":{"message":"no credit"}}' });
@@ -1649,4 +1651,28 @@ test('the numbers of the monitoring page are the same for days and for hours', a
     ]);
     assert.deepEqual(providers.sort(), ['ollama', 'openai']);
   }
+});
+
+test('a CSV row can be read again, whatever its cells hold', async () => {
+  const { csvRow, parseCsv } = await import('@/lib/util/csv');
+  const cells = { name: 'Sales, "Q1"', error: 'bad\n{"a":1}', calls: 0, none: null };
+  const text = [csvRow(Object.keys(cells)), csvRow(Object.values(cells))].join('\n');
+  assert.deepEqual(parseCsv(text), [{ ...cells, calls: '0', none: '' }]);
+});
+
+test('a migration that fails late stays failed', async t => {
+  const { GET, POST } = await import('@/app/api/projects/migrate/route');
+  await db.users.update({ where: { id: 'u' }, data: { role: 'admin' } });
+  t.after(() => db.users.update({ where: { id: 'u' }, data: { role: 'user' } }));
+  t.mock.method(console, 'error', () => {});
+  const headers = { cookie: `easy_dataset_session=${await createSession('u')}` };
+  const ask = (handler, method, query = '') =>
+    handler(new Request(`http://localhost/x${query}`, { method, headers })).then(response => response.json());
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  t.mock.method(fs.promises, 'readdir', () => wait(1200).then(() => Promise.reject(new Error('disk gone'))));
+  const { taskId } = await ask(POST, 'POST');
+  await wait(2400);
+  const { task } = await ask(GET, 'GET', `?taskId=${taskId}`);
+  assert.deepEqual([task.status, task.error], ['failed', 'disk gone']);
 });

@@ -13,7 +13,8 @@ const MessageInput = ({
   userInput,
   handleInputChange,
   handleSendMessage,
-  loading,
+  isBusy,
+  canSend,
   selectedModels,
   uploadedImage,
   handleImageUpload,
@@ -24,8 +25,7 @@ const MessageInput = ({
   const styles = playgroundStyles(theme);
   const { t } = useTranslation();
 
-  const isDisabled = Object.values(loading).some(value => value) || selectedModels.length === 0;
-  const isSendDisabled = isDisabled || (!userInput.trim() && !uploadedImage);
+  const isDisabled = isBusy || selectedModels.length === 0;
 
   // 检查是否有视觉模型被选中
   const hasVisionModel = selectedModels.some(modelId => {
@@ -42,13 +42,15 @@ const MessageInput = ({
               <IconButton
                 size="small"
                 onClick={handleRemoveImage}
-                sx={{ bgcolor: 'rgba(0, 0, 0, 0.4)', '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.6)' } }}>
+                sx={{ bgcolor: 'rgba(0, 0, 0, 0.4)', '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.6)' } }}
+              >
                 <CancelIcon fontSize="small" sx={{ color: '#fff' }} />
               </IconButton>
             }
             sx={{ width: '100%' }}
             overlap="rectangular"
-            anchorOrigin={{ vertical: 'top', horizontal: 'right' }}>
+            anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
             <img
               src={uploadedImage}
               alt={t('imageDatasets.image')}
@@ -89,8 +91,9 @@ const MessageInput = ({
           color="primary"
           endIcon={<SendIcon />}
           onClick={handleSendMessage}
-          disabled={isSendDisabled}
-          sx={styles.sendButton}>
+          disabled={!canSend}
+          sx={styles.sendButton}
+        >
           {t('playground.send')}
         </Button>
       </Box>

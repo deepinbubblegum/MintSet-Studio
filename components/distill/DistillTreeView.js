@@ -298,6 +298,8 @@ const DistillTreeView = forwardRef(function DistillTreeView(
         });
         return newQuestions;
       });
+      // The numbers beside the tags
+      fetchQuestionsStats();
       // 关闭确认对话框
       closeDeleteQuestionConfirm();
     } catch (error) {
