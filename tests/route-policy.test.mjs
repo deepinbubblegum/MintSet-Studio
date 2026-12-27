@@ -29,6 +29,8 @@ const NOT_PROJECT_IDS = {
   'POST projects/[projectId]/blind-test-tasks body.modelB.id': MODEL,
   'POST projects/[projectId]/tasks body.note.visionModelConfigId': MODEL,
   'POST projects/[projectId]/tasks body.modelConfigId': MODEL,
+  'POST projects/[projectId]/autopilot body.writerId': MODEL,
+  'POST projects/[projectId]/autopilot body.judgeIds': MODEL,
   'POST projects/[projectId]/split body.modelConfigId': MODEL,
   'POST projects/[projectId]/batch-delete-files body.modelConfigId': MODEL,
   'DELETE projects/[projectId]/files body.modelConfigId': MODEL,

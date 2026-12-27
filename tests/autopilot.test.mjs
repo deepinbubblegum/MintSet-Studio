@@ -622,3 +622,97 @@ test('the list, its selection and its next one can be filtered by verdict', asyn
   const next = await call('GET', 'datasets/[datasetId]?operateType=next&aiReview=rejected', undefined, params);
   assert.equal(next.id, 'rejected');
 });
+
+const START = { writerId: 'writer', judgeIds: ['judge1', 'judge2'], maxCalls: 1000, language: 'en' };
+const ended = async id => {
+  for (let i = 0; i < 100 && (await getTask(id)).status === 0; i++) await new Promise(r => setTimeout(r, 50));
+  return getTask(id);
+};
+
+test('the API starts a run, and shows it without keys', async () => {
+  await addDatasets(3);
+  ai.reply = () => OK;
+  const started = await call('POST', 'autopilot', START, { status: 201 });
+  assert.equal((await ended(started.task.id)).status, 1);
+  const { task, counts } = await call('GET', 'autopilot');
+  assert.deepEqual([task.id, JSON.parse(task.detail).passed], [started.task.id, 3]);
+  const others = { confirmed: 0, fixed: 0, rejected: 0, unreviewed: 0 };
+  assert.deepEqual(counts, { ...others, passed: 3, ready: 3, total: 3 });
+  const { items } = await call('GET', 'autopilot/items?view=passed');
+  assert.deepEqual(items[0].judges, ['judge1', 'judge2']);
+  const shown = JSON.stringify([started, task, items]);
+  for (const secret of ['secret-key', ai.url, 'apiKey', 'endpoint']) assert.ok(!shown.includes(secret), secret);
+});
+
+test('the API refuses a run that cannot work', async () => {
+  const { task, counts } = await call('GET', 'autopilot');
+  assert.deepEqual([task, counts.total], [null, 0]);
+  await call('POST', 'autopilot', START, { status: 400 }); // nothing to judge
+  await addDatasets(10);
+  await db.users.create({ data: { id: 'other', username: 'other', passwordHash: 'x' } });
+  await db.modelConfig.create({ data: { ...models.judge1, id: 'of-other', userId: 'other' } });
+  for (const wrong of [
+    { writerId: undefined },
+    { writerId: 'of-other' },
+    { judgeIds: ['of-other'] },
+    { judgeIds: [] },
+    { judgeIds: 'judge1' },
+    { judgeIds: ['judge1', 'judge2', 'writer'] },
+    { judgeIds: [{ not: '' }] },
+    { maxCalls: undefined },
+    { maxCalls: 1.5 },
+    { maxCalls: '1000' },
+    { maxCalls: 1_000_001 },
+    { maxCalls: 30 } // no more than the exam
+  ])
+    await call('POST', 'autopilot', { ...START, ...wrong }, { status: 400 });
+  await call('POST', 'tasks', { taskType: 'autopilot', modelConfigId: 'writer' }, { status: 400 });
+  assert.equal(await db.task.count(), 0);
+
+  await makeAutopilot();
+  await call('POST', 'autopilot', START, { status: 409 });
+});
+
+test('the API judges rejected datasets again when asked', async () => {
+  await addDataset('d', { aiReview: 'rejected' });
+  await call('POST', 'autopilot', START, { status: 400 });
+  ai.reply = () => OK;
+  const { task } = await call('POST', 'autopilot', { ...START, includeRejected: true }, { status: 201 });
+  await ended(task.id);
+  assert.deepEqual(await verdicts(), { d: 'passed' });
+});
+
+test('the API lists each kind, page by page', async () => {
+  await addDatasets(21, { aiReview: 'rejected', aiReviewData: '{"reason":"no","judges":["judge1"]}' });
+  await addDataset('rescued', { aiReview: 'rejected', confirmed: true });
+  await addDataset('passed', { aiReview: 'passed', aiReviewData: '{"reason":"\\"original\\":"}' });
+  await addDataset('fixed', { aiReview: 'passed', aiReviewData: '{"original":{"answer":"old","cot":""}}' });
+  await addDataset('new');
+  const list = view => call('GET', `autopilot/items?view=${view}`);
+  const { total, totalPages, items } = await list('rejected');
+  assert.deepEqual([total, totalPages, items.length, items[0].reason], [21, 2, 20, 'no']);
+  assert.equal((await list('rejected&page=2')).items.length, 1);
+  const ids = async view => (await list(view)).items.map(({ id }) => id).sort();
+  assert.deepEqual(await ids('passed'), ['fixed', 'passed']);
+  assert.deepEqual(await ids('fixed'), ['fixed']);
+  assert.deepEqual((await list('fixed')).items[0].original, { answer: 'old', cot: '' });
+  assert.deepEqual(await ids('unreviewed'), ['new']);
+  await call('GET', 'autopilot/items?view=x', undefined, { status: 400 });
+  const { counts } = await call('GET', 'autopilot');
+  assert.deepEqual(counts, { confirmed: 1, passed: 2, fixed: 1, rejected: 21, unreviewed: 1, ready: 3, total: 25 });
+});
+
+test('the API gives the answer from before the AI back, once', async () => {
+  const aiReviewData = '{"original":{"answer":"old","cot":"old thought"}}';
+  await addDataset('d', { answer: 'new', cot: 'x', aiReview: 'passed', aiReviewData });
+  await call('POST', 'autopilot/restore', { datasetId: 'd' });
+  const { answer, cot, aiReview } = await get('d');
+  assert.deepEqual([answer, cot, aiReview], ['old', 'old thought', '']);
+  await call('POST', 'autopilot/restore', { datasetId: 'd' }, { status: 409 });
+  await call('POST', 'autopilot/restore', {}, { status: 400 });
+
+  await db.projects.create({ data: { id: 'p2', name: 'p2', description: '', ownerId: 'u' } });
+  await addDataset('far', { projectId: 'p2', aiReview: 'passed', aiReviewData });
+  await call('POST', 'autopilot/restore', { datasetId: 'far' }, { status: 404 });
+  assert.equal((await get('far')).aiReview, 'passed');
+});

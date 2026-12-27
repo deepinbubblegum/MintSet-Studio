@@ -488,6 +488,20 @@ const ROWS = {
     setup: ids => app.db.datasets.update({ where: { id: ids.dataset }, data: { answer: '', cot: '' } }),
     request: ids => ({ params: { datasetId: ids.dataset } })
   },
+  [`GET ${P}/autopilot`]: { request: () => ({}) },
+  [`POST ${P}/autopilot`]: {
+    replies: ['{"questionOk":true,"correct":true,"supported":true,"complete":true,"reason":""}'],
+    request: ids => ({ json: { writerId: ids.model, judgeIds: [ids.model], maxCalls: 100, language: 'en' } })
+  },
+  [`GET ${P}/autopilot/items`]: { finds: true, request: () => ({ query: { view: 'unreviewed' } }) },
+  [`POST ${P}/autopilot/restore`]: {
+    setup: ids =>
+      app.db.datasets.update({
+        where: { id: ids.dataset },
+        data: { aiReview: 'passed', aiReviewData: '{"original":{"answer":"New","cot":""}}' }
+      }),
+    request: ids => ({ json: { datasetId: ids.dataset } })
+  },
   [`POST ${P}/datasets/batch-evaluate`]: {
     replies: [EVALUATION],
     request: ids => ({ json: { modelConfigId: ids.model, language: 'en' } })
@@ -1914,6 +1928,8 @@ test('a request without the id that it needs changes nothing', async () => {
     ['POST', 'datasets/optimize', { modelConfigId: idsB.model, advice: 'x' }],
     ['POST', 'datasets/generate-eval-variant', { modelConfigId: idsB.model }],
     ['POST', 'datasets/batch-evaluate', {}],
+    ['POST', 'autopilot', {}],
+    ['POST', 'autopilot/restore', {}],
     ['POST', 'dataset-conversations', { modelConfigId: idsB.model }],
     ['PUT', `dataset-conversations/${idsA.conversation}`, { messages: 'x' }],
     ['POST', 'batch-add-manual-ga', { gaPair: PAIR }],
