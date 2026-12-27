@@ -129,5 +129,15 @@
     "version": "1.8.0",
     "description": "按文本块查找问题的索引",
     "sql": "CREATE INDEX IF NOT EXISTS Questions_chunkId_idx ON Questions(chunkId);"
+  },
+  {
+    "version": "1.8.0",
+    "description": "自动审核结论",
+    "sql": "ALTER TABLE Datasets ADD COLUMN aiReview TEXT NOT NULL DEFAULT '';"
+  },
+  {
+    "version": "1.8.0",
+    "description": "自动审核详情",
+    "sql": "ALTER TABLE Datasets ADD COLUMN aiReviewData TEXT NOT NULL DEFAULT '';"
   }
 ]

@@ -125,6 +125,8 @@ model Datasets {
   confirmed     Boolean  @default(false)
   score         Float    @default(0)
   aiEvaluation  String   @default("") // AI评估结论
+  aiReview      String   @default("") // autopilot: '' (not judged) | 'passed' | 'rejected'
+  aiReviewData  String   @default("") // JSON: reason, rounds, judges, taskId, original
   tags          String   @default("")
   note          String   @default("")
   other         String   @default("") // 存储其他字段的JSON字符串
