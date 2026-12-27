@@ -1256,13 +1256,21 @@ describe('projects, models and defaults belong to people', () => {
     };
     add('old-project', ['doc.md']);
     add('bad-project', ['../../Pc_1-x/files/doc.md']);
+    // No project: Docker made such a folder for the database once
+    const other = path.join(app.dataDir, 'local-db/prisma');
+    fs.mkdirSync(other);
+    fs.writeFileSync(path.join(other, 'db.sqlite'), 'x');
+    const unmigrated = async () => (await admin.send('GET', '/api/projects/unmigrated')).json.data.sort();
+    assert.deepEqual(await unmigrated(), ['bad-project', 'old-project']);
     const { json } = await admin.send('POST', '/api/projects/migrate');
     let task;
     for (let i = 0; i < 100 && task?.status !== 'completed'; i++) {
       await new Promise(resolve => setTimeout(resolve, 50));
       ({ task } = (await admin.send('GET', `/api/projects/migrate?taskId=${json.taskId}`)).json);
     }
-    assert.equal(task.status, 'completed');
+    assert.deepEqual([task.status, task.total, task.completed], ['completed', 2, 1]);
+    assert.deepEqual(await unmigrated(), ['bad-project']);
+    assert.ok(fs.existsSync(path.join(other, 'db.sqlite')));
     // The folder without a config is skipped, the one with a bad name is reported
     assert.deepEqual(
       task.errors.map(({ projectId }) => projectId),
