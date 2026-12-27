@@ -352,6 +352,10 @@ const TYPES = {
   'answer-generation': { replies: ['answer', 'thinking'] },
   'data-cleaning': { replies: ['clean'] },
   'dataset-evaluation': { replies: ['{"score":4,"evaluation":"fine"}'] },
+  autopilot: {
+    replies: ['{"questionOk":true,"correct":true,"supported":true,"complete":true,"reason":""}'],
+    data: { note: JSON.stringify({ judgeIds: ['m-2'], maxCalls: 100 }) }
+  },
   'multi-turn-generation': { replies: ['{"content":"c"}', '{"question":"q"}', '{"content":"c"}'] },
   // The type is chosen at random, and one of these fits every type
   'eval-generation': {
@@ -400,7 +404,7 @@ async function seedFor(taskType) {
     for (const id of ['q1', 'q2']) await add({ id, question: id });
   if (taskType === 'image-dataset-generation')
     for (const id of ['q1', 'q2']) await add({ id, question: id, imageId: 'i', imageName: 'pic.png' });
-  if (taskType === 'dataset-evaluation')
+  if (['dataset-evaluation', 'autopilot'].includes(taskType))
     for (const id of ['d1', 'd2'])
       await db.datasets.create({
         data: {
