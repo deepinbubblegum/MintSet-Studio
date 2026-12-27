@@ -253,6 +253,8 @@ test('DPO leaves out what teaches nothing', () => {
   assert.deepEqual(pairOf({ aiReviewData: '{"reason":"ok"}' }), []);
   assert.deepEqual(pairOf(kept({ answer: ' ', cot: '' })), []);
   assert.deepEqual(pairOf(kept({ answer: 'new ', cot: '' })), []);
+  // The autopilot takes these out, and nobody sees the difference
+  assert.deepEqual(pairOf(kept({ answer: 'n\u200Bew', cot: '' })), []);
   const onlyReasoning = { cot: 'c2', ...kept({ answer: 'new', cot: 'c1' }) };
   assert.deepEqual(pairOf(onlyReasoning), []);
   assert.equal(pairOf(onlyReasoning, { includeCOT: true }).length, 1);

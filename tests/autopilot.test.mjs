@@ -26,6 +26,7 @@ const { candidatesOf } = await import('@/lib/services/autopilot/pick-models');
 const { examineJudges } = await import('@/lib/services/autopilot/exam');
 const { judge, reviewDataset } = await import('@/lib/services/autopilot/review');
 const { getSourceText } = await import('@/lib/services/datasets/source');
+const { formatDataBatch } = await import('@/lib/util/datasetFormat');
 const { estimateCalls, hasPassedExam, isRouter } = await import('@/lib/util/autopilot');
 const { processTask } = await import('@/lib/services/tasks/index');
 const { recoverPendingTasks } = await import('@/lib/services/tasks/recovery');
@@ -698,6 +699,22 @@ test('an export of pairs takes only what has an earlier answer', async () => {
   assert.deepEqual([counts.fixed, counts.confirmedFixed], [2, 1]);
   const { data } = await call('POST', 'datasets/export', { status: 'all' });
   assert.ok(data.every(row => !('aiReviewData' in row)));
+});
+
+test('what the autopilot corrects becomes a pair', async () => {
+  await addDataset('d', { answer: 'WRONG one' });
+  await addDataset('good');
+  ai.reply = ({ model, messages }) =>
+    model === 'writer' ? FIXED : /WRONG one/.test(JSON.stringify(messages)) ? WRONG : OK;
+  assert.equal((await runAutopilot()).detail.fixed, 1);
+  const { data } = await call('POST', 'datasets/export', { status: 'ready', onlyPairs: true });
+  assert.deepEqual(formatDataBatch(data, { formatType: 'dpo' }), [
+    {
+      prompt: [{ role: 'user', content: 'question d' }],
+      chosen: [{ role: 'assistant', content: 'better' }],
+      rejected: [{ role: 'assistant', content: 'WRONG one' }]
+    }
+  ]);
 });
 
 test('LLaMA Factory gets the pairs while there are any', async () => {

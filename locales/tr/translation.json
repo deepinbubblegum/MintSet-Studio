@@ -734,6 +734,7 @@
       "label": "DPO (cevap çiftleri)",
       "help": "Her çift, otomatik pilotun düzeltip geçirdiği cevap ile önceki cevaptan oluşur.",
       "none": "Burada cevap çifti yok. Çiftler otomatik pilotun düzelttiği cevaplardan gelir; önce otomatik pilotu çalıştırın.",
+      "selected": "Yalnızca seçilen {{total}} veri setindeki cevap çiftleri dışa aktarılır.",
       "done": "Dışa aktarılan cevap çifti: {{total}}",
       "sampleChosen": "Daha iyi cevap",
       "sampleRejected": "Daha kötü cevap"

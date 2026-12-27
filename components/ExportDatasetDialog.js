@@ -197,12 +197,14 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId, selectedCount
 
         {isSelection && (
           <Alert severity="info" sx={{ mb: 2 }}>
-            {t('autopilot.exportStatus.selected', { total: selectedCount.toLocaleString() })}
+            {t(isDpo ? 'export.dpo.selected' : 'autopilot.exportStatus.selected', {
+              total: selectedCount.toLocaleString()
+            })}
           </Alert>
         )}
         {counts === undefined ? (
           <LinearProgress sx={{ my: 4 }} />
-        ) : (
+        ) : isDpo && isSelection ? null : (
           <TextField
             select
             fullWidth
