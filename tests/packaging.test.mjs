@@ -48,7 +48,7 @@ test('the image installs dependencies with npm ci and starts with npm start', ()
 
 test('databases, passwords and internal notes stay out of the build and the image', () => {
   const ignored = read('.dockerignore').split('\n');
-  for (const rule of ['**/.env*', '**/*.sqlite*', '/.superpowers', '/docs', '/local-db'])
+  for (const rule of ['**/.env*', '**/*.sqlite*', '/.claude', '/.superpowers', '/docs', '/local-db'])
     assert.ok(ignored.includes(rule), rule);
   // Named, or as part of the whole folder
   const copies = read('Dockerfile')
