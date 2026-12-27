@@ -10,6 +10,7 @@ import { useState, useEffect } from 'react';
  */
 export function useDatasetFilters(projectId) {
   const [filterConfirmed, setFilterConfirmed] = useState('all');
+  const [filterAiReview, setFilterAiReview] = useState('all');
   const [filterHasCot, setFilterHasCot] = useState('all');
   const [filterIsDistill, setFilterIsDistill] = useState('all');
   const [filterScoreRange, setFilterScoreRange] = useState([0, 5]);
@@ -30,6 +31,7 @@ export function useDatasetFilters(projectId) {
         if (savedFilters) {
           const filters = JSON.parse(savedFilters);
           setFilterConfirmed(filters.filterConfirmed || 'all');
+          setFilterAiReview(filters.filterAiReview || 'all');
           setFilterHasCot(filters.filterHasCot || 'all');
           setFilterIsDistill(filters.filterIsDistill || 'all');
           setFilterScoreRange(filters.filterScoreRange || [0, 5]);
@@ -54,6 +56,7 @@ export function useDatasetFilters(projectId) {
       try {
         const filters = {
           filterConfirmed,
+          filterAiReview,
           filterHasCot,
           filterIsDistill,
           filterScoreRange,
@@ -73,6 +76,7 @@ export function useDatasetFilters(projectId) {
   }, [
     projectId,
     filterConfirmed,
+    filterAiReview,
     filterHasCot,
     filterIsDistill,
     filterScoreRange,
@@ -94,6 +98,7 @@ export function useDatasetFilters(projectId) {
     let count = 0;
 
     if (filterConfirmed !== 'all') count++;
+    if (filterAiReview !== 'all') count++;
     if (filterHasCot !== 'all') count++;
     if (filterIsDistill !== 'all') count++;
     if (filterScoreRange[0] > 0 || filterScoreRange[1] < 5) count++;
@@ -108,6 +113,8 @@ export function useDatasetFilters(projectId) {
     // 筛选条件状态
     filterConfirmed,
     setFilterConfirmed,
+    filterAiReview,
+    setFilterAiReview,
     filterHasCot,
     setFilterHasCot,
     filterIsDistill,

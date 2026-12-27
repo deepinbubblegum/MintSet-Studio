@@ -676,7 +676,6 @@
     "systemPromptPlaceholder": "Por favor, insira o prompt do sistema...",
     "ReasoninglanguagePlaceholder": "Por favor, insira a linguagem de Raciocínio: Inglês ou Chinês ou outras",
     "Reasoninglanguage": "Linguagem de Raciocínio",
-    "onlyConfirmed": "Exportar apenas dados confirmados",
     "example": "Exemplo de Formato",
     "confirmExport": "Confirmar Exportação",
     "includeCOT": "Incluir Cadeia de Pensamento",

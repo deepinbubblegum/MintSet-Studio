@@ -193,6 +193,7 @@ export default function useDatasetDetails(projectId, datasetId) {
       if (savedFilters) {
         const {
           filterConfirmed,
+          filterAiReview,
           filterChunkName,
           filterHasCot,
           filterIsDistill,
@@ -206,6 +207,7 @@ export default function useDatasetDetails(projectId, datasetId) {
         if (filterConfirmed === 'confirmed') params.set('status', 'confirmed');
         else if (filterConfirmed === 'unconfirmed') params.set('status', 'unconfirmed');
 
+        if (filterAiReview && filterAiReview !== 'all') params.set('aiReview', filterAiReview);
         if (filterChunkName) params.set('chunkName', filterChunkName);
         if (filterHasCot && filterHasCot !== 'all') params.set('hasCot', filterHasCot);
         if (filterIsDistill && filterIsDistill !== 'all') params.set('isDistill', filterIsDistill);

@@ -112,8 +112,8 @@ const useDatasetExport = (projectId, onGone) => {
         // 如果有选中的数据集 ID，传递 ID 列表
         if (selectedIds?.length > 0) {
           requestBody.selectedIds = selectedIds;
-        } else if (exportOptions.confirmedOnly) {
-          requestBody.status = 'confirmed';
+        } else {
+          requestBody.status = exportOptions.exportStatus;
         }
 
         // 检查是否是平衡导出模式

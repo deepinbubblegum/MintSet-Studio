@@ -21,6 +21,7 @@ const FilterDialog = ({
   open,
   onClose,
   filterConfirmed,
+  filterAiReview,
   filterHasCot,
   filterIsDistill,
   filterScoreRange,
@@ -29,6 +30,7 @@ const FilterDialog = ({
   filterChunkName,
   availableTags,
   onFilterConfirmedChange,
+  onFilterAiReviewChange,
   onFilterHasCotChange,
   onFilterIsDistillChange,
   onFilterScoreRangeChange,
@@ -58,6 +60,24 @@ const FilterDialog = ({
             <MenuItem value="all">{t('datasets.filterAll')}</MenuItem>
             <MenuItem value="confirmed">{t('datasets.filterConfirmed')}</MenuItem>
             <MenuItem value="unconfirmed">{t('datasets.filterUnconfirmed')}</MenuItem>
+          </Select>
+        </Box>
+
+        <Box sx={{ mb: 2 }}>
+          <Typography variant="subtitle2" gutterBottom>
+            {t('autopilot.filterLabel')}
+          </Typography>
+          <Select
+            value={filterAiReview}
+            onChange={e => onFilterAiReviewChange(e.target.value)}
+            fullWidth
+            size="small"
+            sx={{ mt: 1 }}
+          >
+            <MenuItem value="all">{t('datasets.filterAll')}</MenuItem>
+            <MenuItem value="passed">{t('autopilot.views.passed')}</MenuItem>
+            <MenuItem value="rejected">{t('autopilot.views.rejected')}</MenuItem>
+            <MenuItem value="none">{t('autopilot.views.unreviewed')}</MenuItem>
           </Select>
         </Box>
 

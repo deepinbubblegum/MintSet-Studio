@@ -617,8 +617,8 @@ test('the list, its selection and its next one can be filtered by verdict', asyn
     return ids;
   };
   assert.deepEqual(await listed('passed'), ['passed']);
-  assert.deepEqual(await listed('rejected'), ['rejected', 'rescued']);
-  assert.deepEqual(await listed('none'), ['confirmed', 'plain']);
+  assert.deepEqual(await listed('rejected'), ['rejected']);
+  assert.deepEqual(await listed('none'), ['plain']);
   const params = { params: { datasetId: 'rescued' } };
   const next = await call('GET', 'datasets/[datasetId]?operateType=next&aiReview=rejected', undefined, params);
   assert.equal(next.id, 'rejected');

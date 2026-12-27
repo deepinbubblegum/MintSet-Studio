@@ -676,7 +676,6 @@
     "systemPromptPlaceholder": "请输入系统提示词...",
     "ReasoninglanguagePlaceholder": "请输入Reasoning language : English or Chinese or others",
     "Reasoninglanguage": "推理语言",
-    "onlyConfirmed": "仅导出已确认数据",
     "example": "格式示例",
     "confirmExport": "确认导出",
     "includeCOT": "包含思维链",

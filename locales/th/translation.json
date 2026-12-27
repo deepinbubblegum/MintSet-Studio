@@ -675,7 +675,6 @@
     "systemPrompt": "ซิสเต็มพรอมต์",
     "systemPromptPlaceholder": "กรุณากรอกซิสเต็มพรอมต์...",
     "ReasoninglanguagePlaceholder": "กรุณากรอกภาษาที่ใช้ให้เหตุผล: English หรือ Chinese หรือภาษาอื่นๆ",
-    "onlyConfirmed": "ส่งออกเฉพาะข้อมูลที่ยืนยันแล้ว",
     "example": "ตัวอย่างรูปแบบ",
     "confirmExport": "ยืนยันการส่งออก",
     "includeCOT": "รวมห่วงโซ่ความคิด",

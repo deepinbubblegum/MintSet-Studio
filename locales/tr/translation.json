@@ -675,7 +675,6 @@
     "systemPrompt": "Sistem İstemi",
     "systemPromptPlaceholder": "Lütfen sistem istemi girin...",
     "ReasoninglanguagePlaceholder": "Lütfen Akıl Yürütme dilini girin: İngilizce veya Çince veya diğerleri",
-    "onlyConfirmed": "Sadece onaylanmış verileri dışa aktar",
     "example": "Format Örneği",
     "confirmExport": "Dışa Aktarmayı Onayla",
     "includeCOT": "Düşünce Zincirini Dahil Et",

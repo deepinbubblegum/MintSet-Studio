@@ -228,6 +228,15 @@ const DatasetList = ({
                             }}
                           />
                         )}
+                        {!dataset.confirmed && dataset.aiReview && (
+                          <Chip
+                            label={t(`autopilot.badge.${dataset.aiReview}`)}
+                            size="small"
+                            variant="outlined"
+                            color={dataset.aiReview === 'passed' ? 'success' : 'error'}
+                            sx={{ height: 20, fontSize: '0.7rem', mt: 1 }}
+                          />
+                        )}
                       </Box>
                     </TableCell>
                     <TableCell>

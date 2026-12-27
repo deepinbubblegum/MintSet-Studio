@@ -20,12 +20,11 @@ const LlamaFactoryTab = ({
   projectId,
   systemPrompt,
   reasoningLanguage,
-  confirmedOnly,
+  exportStatus,
   includeCOT,
   formatType,
   handleSystemPromptChange,
   handleReasoningLanguageChange,
-  handleConfirmedOnlyChange,
   handleIncludeCOTChange
 }) => {
   const { t } = useTranslation();
@@ -76,7 +75,7 @@ const LlamaFactoryTab = ({
           formatType,
           systemPrompt,
           reasoningLanguage,
-          confirmedOnly,
+          status: exportStatus,
           includeCOT
         })
       });
@@ -133,11 +132,6 @@ const LlamaFactoryTab = ({
         </Box>
       )}
       <Box sx={{ mb: 2, display: 'flex', flexDirection: 'row', gap: 4 }}>
-        <FormControlLabel
-          control={<Checkbox checked={confirmedOnly} onChange={handleConfirmedOnlyChange} />}
-          label={t('export.onlyConfirmed')}
-        />
-
         <FormControlLabel
           control={<Checkbox checked={includeCOT} onChange={handleIncludeCOTChange} />}
           label={t('export.includeCOT')}

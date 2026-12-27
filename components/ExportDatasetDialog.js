@@ -1,7 +1,8 @@
 // ExportDatasetDialog.js 组件
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Tabs, Tab } from '@mui/material';
+import axios from 'axios';
+import { Dialog, DialogTitle, DialogContent, Box, LinearProgress, MenuItem, Tabs, Tab, TextField } from '@mui/material';
 
 // 导入拆分后的组件
 import LocalExportTab from './export/LocalExportTab';
@@ -13,7 +14,11 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
   const [formatType, setFormatType] = useState('alpaca');
   const [systemPrompt, setSystemPrompt] = useState('');
   const [reasoningLanguage, setReasoningLanguage] = useState('');
-  const [confirmedOnly, setConfirmedOnly] = useState(false);
+  // Only what the person chose. Until then it depends on the counts
+  const [chosenStatus, setChosenStatus] = useState(null);
+  // undefined while they load, null when they could not be loaded
+  const [counts, setCounts] = useState();
+  const exportStatus = chosenStatus ?? (counts?.passed > 0 ? 'ready' : 'all');
   const [fileFormat, setFileFormat] = useState('json');
   const [includeCOT, setIncludeCOT] = useState(true);
   const [currentTab, setCurrentTab] = useState(0);
@@ -28,6 +33,22 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
     includeChunk: false, // 添加是否包含chunk字段
     questionOnly: false // 添加仅导出问题选项
   });
+
+  useEffect(() => {
+    if (!open) return;
+    let isCurrent = true;
+    setCounts(undefined);
+    axios
+      .get(`/api/projects/${projectId}/autopilot`)
+      .then(res => isCurrent && setCounts(res.data.counts))
+      .catch(error => {
+        console.error('Failed to count the datasets:', error);
+        if (isCurrent) setCounts(null);
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [open, projectId]);
 
   const handleFileFormatChange = event => {
     setFileFormat(event.target.value);
@@ -65,9 +86,6 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
 
   const handleReasoningLanguageChange = event => {
     setReasoningLanguage(event.target.value);
-  };
-  const handleConfirmedOnlyChange = event => {
-    setConfirmedOnly(event.target.checked);
   };
 
   // 新增处理函数
@@ -125,7 +143,7 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
       formatType,
       systemPrompt,
       reasoningLanguage,
-      confirmedOnly,
+      exportStatus,
       fileFormat,
       includeCOT,
       alpacaFieldType, // 添加 alpaca 字段类型
@@ -156,14 +174,43 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
           </Tabs>
         </Box>
 
+        {counts === undefined ? (
+          <LinearProgress sx={{ my: 4 }} />
+        ) : (
+          <TextField
+            select
+            fullWidth
+            size="small"
+            sx={{ mt: 1, mb: 2 }}
+            label={t('autopilot.exportStatus.label')}
+            value={exportStatus}
+            onChange={event => setChosenStatus(event.target.value)}
+            helperText={
+              exportStatus === 'all' &&
+              counts?.rejected > 0 &&
+              t('autopilot.exportStatus.leftOut', { total: counts.rejected.toLocaleString() })
+            }
+          >
+            {[
+              ['ready', counts?.ready],
+              ['confirmed', counts?.confirmed],
+              ['all', counts && counts.total - counts.rejected]
+            ].map(([status, total]) => (
+              <MenuItem key={status} value={status}>
+                {t(`autopilot.exportStatus.${status}`, { total: total?.toLocaleString() ?? '?' })}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+
         {/* 第一个标签页：本地导出 */}
-        {currentTab === 0 && (
+        {counts !== undefined && currentTab === 0 && (
           <LocalExportTab
             fileFormat={fileFormat}
             formatType={formatType}
             systemPrompt={systemPrompt}
             reasoningLanguage={reasoningLanguage}
-            confirmedOnly={confirmedOnly}
+            exportStatus={exportStatus}
             includeCOT={includeCOT}
             customFields={customFields}
             alpacaFieldType={alpacaFieldType}
@@ -172,7 +219,6 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
             handleFormatChange={handleFormatChange}
             handleSystemPromptChange={handleSystemPromptChange}
             handleReasoningLanguageChange={handleReasoningLanguageChange}
-            handleConfirmedOnlyChange={handleConfirmedOnlyChange}
             handleIncludeCOTChange={handleIncludeCOTChange}
             handleCustomFieldChange={handleCustomFieldChange}
             handleIncludeLabelsChange={handleIncludeLabelsChange}
@@ -186,35 +232,33 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId }) => {
         )}
 
         {/* 第二个标签页：Llama Factory */}
-        {currentTab === 1 && (
+        {counts !== undefined && currentTab === 1 && (
           <LlamaFactoryTab
             projectId={projectId}
             systemPrompt={systemPrompt}
             reasoningLanguage={reasoningLanguage}
-            confirmedOnly={confirmedOnly}
+            exportStatus={exportStatus}
             includeCOT={includeCOT}
             formatType={formatType}
             handleSystemPromptChange={handleSystemPromptChange}
             handleReasoningLanguageChange={handleReasoningLanguageChange}
-            handleConfirmedOnlyChange={handleConfirmedOnlyChange}
             handleIncludeCOTChange={handleIncludeCOTChange}
           />
         )}
 
         {/* 第三个标签页：HuggingFace */}
-        {currentTab === 2 && (
+        {counts !== undefined && currentTab === 2 && (
           <HuggingFaceTab
             projectId={projectId}
             systemPrompt={systemPrompt}
             reasoningLanguage={reasoningLanguage}
-            confirmedOnly={confirmedOnly}
+            exportStatus={exportStatus}
             includeCOT={includeCOT}
             formatType={formatType}
             fileFormat={fileFormat}
             customFields={customFields}
             handleSystemPromptChange={handleSystemPromptChange}
             handleReasoningLanguageChange={handleReasoningLanguageChange}
-            handleConfirmedOnlyChange={handleConfirmedOnlyChange}
             handleIncludeCOTChange={handleIncludeCOTChange}
           />
         )}

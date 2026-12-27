@@ -34,7 +34,7 @@ const LocalExportTab = ({
   fileFormat,
   formatType,
   systemPrompt,
-  confirmedOnly,
+  exportStatus,
   includeCOT,
   customFields,
   alpacaFieldType,
@@ -44,7 +44,6 @@ const LocalExportTab = ({
   handleFormatChange,
   handleSystemPromptChange,
   handleReasoningLanguageChange,
-  handleConfirmedOnlyChange,
   handleIncludeCOTChange,
   handleCustomFieldChange,
   handleIncludeLabelsChange,
@@ -75,7 +74,7 @@ const LocalExportTab = ({
     try {
       setLoading(true);
       setError('');
-      const url = `/api/projects/${projectId}/datasets/export?confirmed=${confirmedOnly ? 'true' : 'false'}`;
+      const url = `/api/projects/${projectId}/datasets/export?status=${exportStatus}`;
       const response = await fetch(url, { method: 'GET' });
 
       if (!response.ok) {
@@ -204,7 +203,7 @@ const LocalExportTab = ({
       formatType,
       systemPrompt,
       reasoningLanguage,
-      confirmedOnly,
+      exportStatus,
       fileFormat,
       includeCOT,
       alpacaFieldType,
@@ -440,7 +439,8 @@ const LocalExportTab = ({
             name="fileFormat"
             value={fileFormat}
             onChange={handleFileFormatChange}
-            row>
+            row
+          >
             <FormControlLabel value="json" control={<Radio />} label="JSON" />
             <FormControlLabel value="jsonl" control={<Radio />} label="JSONL" />
             {/* <FormControlLabel value="csv" control={<Radio />} label="CSV" /> */}
@@ -488,7 +488,8 @@ const LocalExportTab = ({
               name="alpacaFieldType"
               value={alpacaFieldType}
               onChange={handleAlpacaFieldTypeChange}
-              row>
+              row
+            >
               <FormControlLabel
                 value="instruction"
                 control={<Radio />}
@@ -613,7 +614,8 @@ const LocalExportTab = ({
               p: 2,
               backgroundColor: theme.palette.mode === 'dark' ? theme.palette.grey[900] : theme.palette.grey[100],
               overflowX: 'auto'
-            }}>
+            }}
+          >
             <pre style={{ margin: 0 }}>{formatType === 'custom' ? getCustomFormatExample() : getFormatExample()}</pre>
           </Paper>
         )}
@@ -652,11 +654,6 @@ const LocalExportTab = ({
       )}
       <Box sx={{ mb: 2, display: 'flex', flexDirection: 'row', gap: 4 }}>
         <FormControlLabel
-          control={<Checkbox checked={confirmedOnly} onChange={handleConfirmedOnlyChange} />}
-          label={t('export.onlyConfirmed')}
-        />
-
-        <FormControlLabel
           control={<Checkbox checked={includeCOT} onChange={handleIncludeCOTChange} />}
           label={t('export.includeCOT')}
         />
@@ -681,7 +678,8 @@ const LocalExportTab = ({
           sx: {
             borderRadius: 2
           }
-        }}>
+        }}
+      >
         <DialogTitle>{t('exportDialog.balancedExportTitle')}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" gutterBottom sx={{ mb: 3 }}>

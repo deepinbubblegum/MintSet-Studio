@@ -8,7 +8,14 @@ import FileUploadIcon from '@mui/icons-material/FileUpload';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { useTranslation } from 'react-i18next';
 
-const ActionBar = ({ onBatchEvaluate, onOpenQuality, onOpenAutopilot, onImport, onExport, batchEvaluating = false }) => {
+const ActionBar = ({
+  onBatchEvaluate,
+  onOpenQuality,
+  onOpenAutopilot,
+  onImport,
+  onExport,
+  batchEvaluating = false
+}) => {
   const { t } = useTranslation();
 
   return (

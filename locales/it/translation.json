@@ -666,7 +666,6 @@
     "systemPrompt": "Richiesta di sistema",
     "systemPromptPlaceholder": "Inserisci il prompt del sistema...",
     "ReasoninglanguagePlaceholder": "Inserisci la lingua del ragionamento: inglese o cinese o altri",
-    "onlyConfirmed": "Esporta solo i dati approvati",
     "example": "Esempio di formato",
     "confirmExport": "Conferma esportazione",
     "includeCOT": "Includi la tua catena di pensiero",

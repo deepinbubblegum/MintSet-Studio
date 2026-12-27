@@ -46,6 +46,8 @@ export default function DatasetsPage() {
   const {
     filterConfirmed,
     setFilterConfirmed,
+    filterAiReview,
+    setFilterAiReview,
     filterHasCot,
     setFilterHasCot,
     filterIsDistill,
@@ -112,6 +114,10 @@ export default function DatasetsPage() {
       url += `&status=${filterConfirmed}`;
     }
 
+    if (filterAiReview !== 'all') {
+      url += `&aiReview=${filterAiReview}`;
+    }
+
     if (debouncedSearchQuery) {
       url += `&input=${encodeURIComponent(debouncedSearchQuery)}&field=${searchField}`;
     }
@@ -160,6 +166,7 @@ export default function DatasetsPage() {
     [
       debouncedSearchQuery,
       filterConfirmed,
+      filterAiReview,
       filterCustomTag,
       filterHasCot,
       filterIsDistill,
@@ -411,6 +418,7 @@ export default function DatasetsPage() {
 
   const handleResetFilters = useCallback(() => {
     setFilterConfirmed('all');
+    setFilterAiReview('all');
     setFilterHasCot('all');
     setFilterIsDistill('all');
     setFilterScoreRange([0, 5]);
@@ -422,6 +430,7 @@ export default function DatasetsPage() {
   }, [
     getDatasetsList,
     setFilterConfirmed,
+    setFilterAiReview,
     setFilterHasCot,
     setFilterIsDistill,
     setFilterScoreRange,
@@ -543,6 +552,7 @@ export default function DatasetsPage() {
         open={filterDialogOpen}
         onClose={handleCloseFilterDialog}
         filterConfirmed={filterConfirmed}
+        filterAiReview={filterAiReview}
         filterHasCot={filterHasCot}
         filterIsDistill={filterIsDistill}
         filterScoreRange={filterScoreRange}
@@ -551,6 +561,7 @@ export default function DatasetsPage() {
         filterChunkName={filterChunkName}
         availableTags={availableTags}
         onFilterConfirmedChange={setFilterConfirmed}
+        onFilterAiReviewChange={setFilterAiReview}
         onFilterHasCotChange={setFilterHasCot}
         onFilterIsDistillChange={setFilterIsDistill}
         onFilterScoreRangeChange={setFilterScoreRange}

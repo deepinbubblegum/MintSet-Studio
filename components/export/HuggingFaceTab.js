@@ -25,14 +25,13 @@ const HuggingFaceTab = ({
   projectId,
   systemPrompt,
   reasoningLanguage,
-  confirmedOnly,
+  exportStatus,
   includeCOT,
   formatType,
   fileFormat,
   customFields,
   handleSystemPromptChange,
   handleReasoningLanguageChange,
-  handleConfirmedOnlyChange,
   handleIncludeCOTChange
 }) => {
   const { t } = useTranslation();
@@ -89,7 +88,7 @@ const HuggingFaceTab = ({
           formatType,
           systemPrompt,
           reasoningLanguage,
-          confirmedOnly,
+          status: exportStatus,
           includeCOT,
           fileFormat,
           customFields: formatType === 'custom' ? customFields : undefined
@@ -138,7 +137,8 @@ const HuggingFaceTab = ({
             <Button
               variant="outlined"
               size="small"
-              onClick={() => (window.location.href = `/projects/${projectId}/settings`)}>
+              onClick={() => (window.location.href = `/projects/${projectId}/settings`)}
+            >
               {t('export.goToSettings')}
             </Button>
           </Box>
@@ -211,11 +211,6 @@ const HuggingFaceTab = ({
         )}
         <Box sx={{ display: 'flex', flexDirection: 'row', gap: 4 }}>
           <FormControlLabel
-            control={<Checkbox checked={confirmedOnly} onChange={handleConfirmedOnlyChange} />}
-            label={t('export.onlyConfirmed')}
-          />
-
-          <FormControlLabel
             control={<Checkbox checked={includeCOT} onChange={handleIncludeCOTChange} />}
             label={t('export.includeCOT')}
           />
@@ -227,7 +222,8 @@ const HuggingFaceTab = ({
           variant="contained"
           onClick={handleUpload}
           disabled={uploading || !hasToken || !datasetName}
-          sx={{ borderRadius: 2 }}>
+          sx={{ borderRadius: 2 }}
+        >
           {uploading ? <CircularProgress size={24} /> : t('export.uploadToHuggingFace')}
         </Button>
       </Box>

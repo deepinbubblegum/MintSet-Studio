@@ -93,7 +93,11 @@ function Item({ projectId, item, onChanged }) {
           })}
         </Typography>
       )}
-      {judges.length > 0 && <Typography variant="caption" color="text.secondary" component="div"></Typography>}
+      {judges.length > 0 && (
+        <Typography variant="caption" color="text.secondary" component="div">
+          {t('autopilot.judges', { names: judges.join(', ') })}
+        </Typography>
+      )}
       <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {original && (
           <Button size="small" aria-expanded={isCompared} onClick={() => setIsCompared(!isCompared)}>
