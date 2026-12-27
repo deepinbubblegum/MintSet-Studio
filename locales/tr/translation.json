@@ -730,6 +730,14 @@
     "noTokenWarning": "Hugging Face Token bulunamadı. Lütfen proje ayarlarında yapılandırın.",
     "goToSettings": "Ayarlara Git",
     "reasoningLanguage": "Akıl Yürütme Dili",
+    "dpo": {
+      "label": "DPO (cevap çiftleri)",
+      "help": "Her çift, otomatik pilotun düzeltip geçirdiği cevap ile önceki cevaptan oluşur.",
+      "none": "Burada cevap çifti yok. Çiftler otomatik pilotun düzelttiği cevaplardan gelir; önce otomatik pilotu çalıştırın.",
+      "done": "Dışa aktarılan cevap çifti: {{total}}",
+      "sampleChosen": "Daha iyi cevap",
+      "sampleRejected": "Daha kötü cevap"
+    },
     "balancedExport": {
       "atLeastOneTag": "En az bir etiket için 0'dan büyük bir sayı girin"
     }

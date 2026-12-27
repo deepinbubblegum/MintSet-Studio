@@ -684,6 +684,40 @@ for (const [status, expected] of Object.entries(EXPORTED))
     assert.deepEqual(tags, [{ tagLabel: 'l', datasetCount: expected.length }]);
   });
 
+const PAIR = { aiReview: 'passed', aiReviewData: '{"original":{"answer":"old","cot":""}}' };
+
+test('an export of pairs takes only what has an earlier answer', async () => {
+  await addFive();
+  await addDataset('pair1', { question: 'pair1', ...PAIR });
+  await addDataset('pair2', { question: 'pair2', ...PAIR, confirmed: true });
+  const pairs = body => exportAll({ onlyPairs: true, ...body });
+  assert.deepEqual(await pairs({ status: 'ready', batchSize: 1 }), ['pair1', 'pair2']);
+  assert.deepEqual(await pairs({ status: 'all', batchSize: 1 }), ['pair1', 'pair2']);
+  assert.deepEqual(await pairs({ status: 'confirmed' }), ['pair2']);
+  const { counts } = await call('GET', 'autopilot');
+  assert.deepEqual([counts.fixed, counts.confirmedFixed], [2, 1]);
+  const { data } = await call('POST', 'datasets/export', { status: 'all' });
+  assert.ok(data.every(row => !('aiReviewData' in row)));
+});
+
+test('LLaMA Factory gets the pairs while there are any', async () => {
+  const read = name => JSON.parse(fs.readFileSync(path.join(project, name), 'utf8'));
+  const inConfig = () =>
+    Object.entries(read('dataset_info.json')).filter(([, { file_name }]) => file_name === 'dpo.json');
+  await addFive();
+  await addDataset('pair', { question: 'q', answer: 'new', ...PAIR });
+  await call('POST', 'llamaFactory/generate', { status: 'ready', systemPrompt: 's' });
+  assert.deepEqual(read('dpo.json'), [{ instruction: 'q', input: '', chosen: 'new', rejected: 'old', system: 's' }]);
+  const columns = { prompt: 'instruction', query: 'input', chosen: 'chosen', rejected: 'rejected', system: 'system' };
+  assert.deepEqual(
+    inConfig().map(([, entry]) => entry),
+    [{ file_name: 'dpo.json', ranking: true, columns }]
+  );
+  await db.datasets.delete({ where: { id: 'pair' } });
+  await call('POST', 'llamaFactory/generate', { status: 'ready' });
+  assert.deepEqual([inConfig(), fs.existsSync(path.join(project, 'dpo.json'))], [[], false]);
+});
+
 test('a page from before the update still gets the confirmed ones only', async () => {
   await addFive();
   assert.deepEqual(await generated({ confirmedOnly: true }), EXPORTED.confirmed);
@@ -745,7 +779,7 @@ test('the API starts a run, and shows it without keys', async () => {
   assert.equal((await ended(started.task.id)).status, 1);
   const { task, counts } = await call('GET', 'autopilot');
   assert.deepEqual([task.id, JSON.parse(task.detail).passed], [started.task.id, 3]);
-  const others = { confirmed: 0, fixed: 0, rejected: 0, unreviewed: 0 };
+  const others = { confirmed: 0, fixed: 0, confirmedFixed: 0, rejected: 0, unreviewed: 0 };
   assert.deepEqual(counts, { ...others, passed: 3, ready: 3, total: 3 });
   const { items } = await call('GET', 'autopilot/items?view=passed');
   assert.deepEqual(items[0].judges, ['judge1', 'judge2']);
@@ -808,7 +842,16 @@ test('the API lists each kind, page by page', async () => {
   assert.deepEqual(await ids('unreviewed'), ['new']);
   await call('GET', 'autopilot/items?view=x', undefined, { status: 400 });
   const { counts } = await call('GET', 'autopilot');
-  assert.deepEqual(counts, { confirmed: 1, passed: 2, fixed: 1, rejected: 21, unreviewed: 1, ready: 3, total: 25 });
+  assert.deepEqual(counts, {
+    confirmed: 1,
+    passed: 2,
+    fixed: 1,
+    confirmedFixed: 0,
+    rejected: 21,
+    unreviewed: 1,
+    ready: 3,
+    total: 25
+  });
 });
 
 test('the API gives the answer from before the AI back, once', async () => {

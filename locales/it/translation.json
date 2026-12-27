@@ -698,6 +698,14 @@
     "sampleFinal": "Risposta del modello",
     "sampleThinking": "Il contenuto della catena di pensiero del modello",
     "reasoningLanguage": "Lingua del ragionamento",
+    "dpo": {
+      "label": "DPO (coppie di risposte)",
+      "help": "Ogni coppia contiene una risposta corretta e approvata dal pilota automatico e la risposta precedente.",
+      "none": "Qui non ci sono coppie di risposte. Provengono dalle risposte corrette dal pilota automatico: avvialo prima.",
+      "done": "Coppie di risposte esportate: {{total}}",
+      "sampleChosen": "La risposta migliore",
+      "sampleRejected": "La risposta peggiore"
+    },
     "balancedExport": {
       "atLeastOneTag": "Imposta un numero maggiore di 0 per almeno un’etichetta"
     }

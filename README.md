@@ -26,7 +26,7 @@
 - **Autopilot**: Two judge models check every answer against its source, a writer model corrects what they object to, and what stays wrong is rejected. The judges first have to notice answers that were made wrong on purpose, and a limit on AI requests keeps the cost known. Exports can take only what is ready.
 - **Evaluation & Blind Testing**: Generate evaluation datasets (true/false, single/multiple choice, short answer, open-ended), run automated LLM-as-a-judge evaluations, and compare models via human blind tests.
 - **Monitoring & Playground**: Token usage logging, API latency tracking, and side-by-side model comparison.
-- **Export & Integration**: Alpaca, ShareGPT, and Multilingual-Thinking formats (JSON/JSONL), balanced tag export, LLaMA Factory config generation, and Hugging Face Hub upload.
+- **Export & Integration**: Alpaca, ShareGPT, and Multilingual-Thinking formats (JSON/JSONL), DPO pairs from the answers that the autopilot corrected, balanced tag export, LLaMA Factory config generation, and Hugging Face Hub upload.
 - **Multi-User Auth & Security**: First-run setup token, login/sessions, project sharing, per-member API keys (never returned to the browser), and two-layer access control.
 - **Multi-Language UI**: English, Thai, Chinese, Turkish, Italian, and Portuguese (`locales/`).
 

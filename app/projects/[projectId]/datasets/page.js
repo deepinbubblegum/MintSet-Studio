@@ -350,7 +350,7 @@ export default function DatasetsPage() {
         ? balancedTotal
         : selectedIds.length > 0
           ? selectedIds.length
-          : datasets.total || 0;
+          : (exportOptions.total ?? (datasets.total || 0));
 
       // 设置阈值：超过1000条数据显示进度，并边读取边写入磁盘
       const STREAMING_THRESHOLD = 1000;

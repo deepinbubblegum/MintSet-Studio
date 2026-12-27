@@ -227,6 +227,37 @@ test('export format keeps the reasoning inside <think> and sets its language', (
   ]);
 });
 
+const PAIR = { question: 'q', answer: 'new', cot: '', aiReviewData: '{"original":{"answer":"old","cot":""}}' };
+const pairOf = (data, options) => formatDataBatch([{ ...PAIR, ...data }], { formatType: 'dpo', ...options });
+const kept = original => ({ aiReviewData: JSON.stringify({ original }) });
+
+test('DPO puts the answer after the correction against the one before it', () => {
+  const said = content => [{ role: 'assistant', content }];
+  const prompt = [{ role: 'user', content: 'q' }];
+  assert.deepEqual(pairOf(), [{ prompt, chosen: said('new'), rejected: said('old') }]);
+  const [{ prompt: withSystem }] = pairOf({}, { systemPrompt: 's' });
+  assert.deepEqual(withSystem, [{ role: 'system', content: 's' }, ...prompt]);
+});
+
+test('DPO has reasoning on both sides or on none', () => {
+  const both = { cot: 'c2', ...kept({ answer: 'old', cot: 'c1' }) };
+  const texts = rows => rows.map(({ chosen, rejected }) => [chosen[0].content, rejected[0].content]);
+  const includeCOT = true;
+  assert.deepEqual(texts(pairOf(both, { includeCOT })), [['<think>c2</think>\nnew', '<think>c1</think>\nold']]);
+  assert.deepEqual(texts(pairOf(both)), [['new', 'old']]);
+  assert.deepEqual(texts(pairOf({ cot: 'c2' }, { includeCOT })), [['new', 'old']]);
+});
+
+test('DPO leaves out what teaches nothing', () => {
+  assert.deepEqual(pairOf({ aiReviewData: '' }), []);
+  assert.deepEqual(pairOf({ aiReviewData: '{"reason":"ok"}' }), []);
+  assert.deepEqual(pairOf(kept({ answer: ' ', cot: '' })), []);
+  assert.deepEqual(pairOf(kept({ answer: 'new ', cot: '' })), []);
+  const onlyReasoning = { cot: 'c2', ...kept({ answer: 'new', cot: 'c1' }) };
+  assert.deepEqual(pairOf(onlyReasoning), []);
+  assert.equal(pairOf(onlyReasoning, { includeCOT: true }).length, 1);
+});
+
 test('the database address gets one connection, unless it names a number itself', () => {
   for (const [from, to] of [
     ['file:./db.sqlite', 'file:./db.sqlite?connection_limit=1'],

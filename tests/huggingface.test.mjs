@@ -117,6 +117,22 @@ test('leaves out what the autopilot rejected, and can upload only what is ready'
   await db.datasets.deleteMany({ where: { id: { not: id } } });
 });
 
+test('DPO uploads the pairs only, and nothing when there are none', async () => {
+  const dpo = { fileFormat: 'jsonl', formatType: 'dpo', status: 'all' };
+  const { status, json } = await upload(dpo);
+  assert.deepEqual([status, requests], [400, []]);
+  assert.match(json.error, /autopilot/);
+  const [{ id, ...row }] = await db.datasets.findMany();
+  const aiReviewData = '{"original":{"answer":"the earlier one","cot":""}}';
+  await db.datasets.create({ data: { ...row, question: 'a pair', aiReview: 'passed', aiReviewData } });
+  assert.equal((await upload(dpo)).status, 200);
+  const { body } = requests.find(({ pathname }) => pathname.includes('/commit/'));
+  const content = Buffer.from(JSON.parse(body.split('\n')[1]).value.content, 'base64').toString();
+  const { prompt, rejected } = JSON.parse(content);
+  assert.deepEqual([prompt[0].content, rejected[0].content], ['a pair', 'the earlier one']);
+  await db.datasets.deleteMany({ where: { id: { not: id } } });
+});
+
 test('a README that is already on Hugging Face stays as it is', async () => {
   hasCard = true;
   assert.equal((await upload({ fileFormat: 'json' })).status, 200);

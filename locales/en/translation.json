@@ -730,6 +730,14 @@
     "noTokenWarning": "Hugging Face Token not found. Please configure it in project settings.",
     "goToSettings": "Go to Settings",
     "reasoningLanguage": "Reasoning Language",
+    "dpo": {
+      "label": "DPO (pairs of answers)",
+      "help": "Each pair is an answer that the autopilot corrected and passed, and the answer before it.",
+      "none": "There are no pairs of answers here. They come from the answers that the autopilot corrects, so run the autopilot first.",
+      "done": "Exported pairs of answers: {{total}}",
+      "sampleChosen": "The better answer",
+      "sampleRejected": "The worse answer"
+    },
     "balancedExport": {
       "atLeastOneTag": "Set a number above 0 for at least one tag"
     }

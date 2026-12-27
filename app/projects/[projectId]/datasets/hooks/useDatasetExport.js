@@ -29,11 +29,13 @@ const useDatasetExport = (projectId, onGone) => {
       let selectedIds = exportOptions.selectedIds;
       let hasMore = true;
       let totalProcessed = 0;
+      let totalWritten = 0;
       let isFirstBatch = true;
 
       // 确定文件格式
       const fileFormat = exportOptions.fileFormat || 'json';
       const formatType = exportOptions.formatType || 'alpaca';
+      const isDpo = formatType === 'dpo';
 
       // 生成文件名
       const formatSuffixMap = {
@@ -114,6 +116,7 @@ const useDatasetExport = (projectId, onGone) => {
           requestBody.selectedIds = selectedIds;
         } else {
           requestBody.status = exportOptions.exportStatus;
+          requestBody.onlyPairs = isDpo;
         }
 
         // 检查是否是平衡导出模式
@@ -185,6 +188,7 @@ const useDatasetExport = (projectId, onGone) => {
         // 平衡导出：第一批已确定全部 ID
         selectedIds = batchResult.selectedIds ?? selectedIds;
         totalProcessed += batchResult.data.length;
+        totalWritten += formattedBatch.length;
         if (formattedBatch.length > 0) isFirstBatch = false;
 
         // 通知进度更新
@@ -200,6 +204,12 @@ const useDatasetExport = (projectId, onGone) => {
         if (hasMore) {
           await new Promise(resolve => setTimeout(resolve, 50));
         }
+      }
+
+      if (isDpo && totalWritten === 0) {
+        await fileStream?.abort();
+        toast.error(t('export.dpo.none'));
+        return false;
       }
 
       // 写入文件尾
@@ -221,7 +231,9 @@ const useDatasetExport = (projectId, onGone) => {
         downloadFromChunks(chunks, fileName);
       }
 
-      toast.success(t('datasets.exportSuccess'));
+      toast.success(
+        isDpo ? t('export.dpo.done', { total: totalWritten.toLocaleString() }) : t('datasets.exportSuccess')
+      );
       return true;
     } catch (error) {
       return handleExportError(error);

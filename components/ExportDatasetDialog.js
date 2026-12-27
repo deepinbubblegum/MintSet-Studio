@@ -33,6 +33,15 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId, selectedCount
   const [fileFormat, setFileFormat] = useState('json');
   const [includeCOT, setIncludeCOT] = useState(true);
   const [currentTab, setCurrentTab] = useState(0);
+  // The files for LLaMA Factory have every format
+  const isDpo = formatType === 'dpo' && currentTab !== 1;
+  const totals = counts && {
+    ready: isDpo ? counts.fixed : counts.ready,
+    confirmed: isDpo ? counts.confirmedFixed : counts.confirmed,
+    all: isDpo ? counts.fixed : counts.total - counts.rejected
+  };
+  const isSelection = currentTab === 0 && selectedCount > 0;
+  const hasNoPairs = isDpo && !isSelection && totals?.[exportStatus] === 0;
   // alpaca 格式特有的设置
   const [alpacaFieldType, setAlpacaFieldType] = useState('instruction'); // 'instruction' 或 'input'
   const [customInstruction, setCustomInstruction] = useState(''); // 当选择 input 时使用的自定义 instruction
@@ -159,7 +168,8 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId, selectedCount
       includeCOT,
       alpacaFieldType, // 添加 alpaca 字段类型
       customInstruction, // 添加自定义 instruction
-      customFields: formatType === 'custom' ? customFields : undefined
+      customFields: formatType === 'custom' ? customFields : undefined,
+      total: isDpo ? totals?.[exportStatus] : undefined
     });
   };
 
@@ -185,7 +195,7 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId, selectedCount
           </Tabs>
         </Box>
 
-        {currentTab === 0 && selectedCount > 0 && (
+        {isSelection && (
           <Alert severity="info" sx={{ mb: 2 }}>
             {t('autopilot.exportStatus.selected', { total: selectedCount.toLocaleString() })}
           </Alert>
@@ -203,20 +213,22 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId, selectedCount
             onChange={event => setChosenStatus(event.target.value)}
             helperText={
               exportStatus === 'all' &&
+              !isDpo &&
               counts?.rejected > 0 &&
               t('autopilot.exportStatus.leftOut', { total: counts.rejected.toLocaleString() })
             }
           >
-            {[
-              ['ready', counts?.ready],
-              ['confirmed', counts?.confirmed],
-              ['all', counts && counts.total - counts.rejected]
-            ].map(([status, total]) => (
+            {['ready', 'confirmed', 'all'].map(status => (
               <MenuItem key={status} value={status}>
-                {t(`autopilot.exportStatus.${status}`, { total: total?.toLocaleString() ?? '?' })}
+                {t(`autopilot.exportStatus.${status}`, { total: totals?.[status].toLocaleString() ?? '?' })}
               </MenuItem>
             ))}
           </TextField>
+        )}
+        {isDpo && (
+          <Alert severity={hasNoPairs ? 'warning' : 'info'} sx={{ mb: 2 }}>
+            {t(hasNoPairs ? 'export.dpo.none' : 'export.dpo.help')}
+          </Alert>
         )}
 
         {/* 第一个标签页：本地导出 */}
@@ -243,6 +255,7 @@ const ExportDatasetDialog = ({ open, onClose, onExport, projectId, selectedCount
             handleAlpacaFieldTypeChange={handleAlpacaFieldTypeChange}
             handleCustomInstructionChange={handleCustomInstructionChange}
             handleExport={handleExport}
+            hasNoPairs={hasNoPairs}
             projectId={projectId}
           />
         )}

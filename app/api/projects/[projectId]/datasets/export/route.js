@@ -89,11 +89,11 @@ export const POST = withAuth({ scope: 'project' }, async (request, { params }) =
     }
 
     // 常规分批导出
-    const { after } = body;
+    const { after, onlyPairs } = body;
     const isValid = typeof after?.id === 'string' && !Number.isNaN(Date.parse(after.createAt));
     if (after && !isValid) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     const last = after && { id: after.id, createAt: new Date(after.createAt) };
-    const datasets = await getDatasetsBatch(projectId, status, last, batchSize);
+    const datasets = await getDatasetsBatch(projectId, status, last, batchSize, onlyPairs === true);
     const { id, createAt } = datasets.at(-1) ?? {};
     return NextResponse.json({
       data: datasets,

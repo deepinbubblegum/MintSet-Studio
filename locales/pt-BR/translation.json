@@ -730,6 +730,14 @@
     "sampleFinal": "Resposta do Modelo",
     "sampleThinking": "Conteúdo da cadeia de pensamento do modelo",
     "reasoningLanguage": "Idioma do raciocínio",
+    "dpo": {
+      "label": "DPO (pares de respostas)",
+      "help": "Cada par tem uma resposta que o piloto automático corrigiu e aprovou e a resposta anterior.",
+      "none": "Não há pares de respostas aqui. Eles vêm das respostas que o piloto automático corrige; execute-o primeiro.",
+      "done": "Pares de respostas exportados: {{total}}",
+      "sampleChosen": "A melhor resposta",
+      "sampleRejected": "A pior resposta"
+    },
     "balancedExport": {
       "atLeastOneTag": "Defina um número maior que 0 para pelo menos uma tag"
     }

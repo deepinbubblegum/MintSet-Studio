@@ -730,6 +730,14 @@
     "sampleFinal": "模型回答",
     "sampleThinking": "模型的思维链内容",
     "reasoningLanguage": "推理语言",
+    "dpo": {
+      "label": "DPO（答案对）",
+      "help": "每一对包含自动审核修正并通过的答案，以及修正前的答案。",
+      "none": "这里没有答案对。答案对来自自动审核修正过的答案，请先运行自动审核。",
+      "done": "已导出 {{total}} 对答案",
+      "sampleChosen": "更好的答案",
+      "sampleRejected": "较差的答案"
+    },
     "balancedExport": {
       "atLeastOneTag": "请至少为一个标签设置大于0的数量"
     }

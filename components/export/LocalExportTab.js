@@ -52,6 +52,7 @@ const LocalExportTab = ({
   handleAlpacaFieldTypeChange,
   handleCustomInstructionChange,
   handleExport,
+  hasNoPairs,
   projectId
 }) => {
   const theme = useTheme();
@@ -252,6 +253,15 @@ const LocalExportTab = ({
         { role: 'assistant', content: assistant, thinking }
       ]
     };
+    const dpo = {
+      prompt: [
+        { role: 'system', content: system },
+        { role: 'user', content: user }
+      ],
+      chosen: [{ role: 'assistant', content: t('export.dpo.sampleChosen') }],
+      rejected: [{ role: 'assistant', content: t('export.dpo.sampleRejected') }]
+    };
+    if (formatType === 'dpo') return JSON.stringify(dpo, null, fileFormat === 'json' ? 2 : 0);
     if (formatType === 'multilingualthinking') return JSON.stringify(multilingual, null, fileFormat === 'json' ? 2 : 0);
     const rows = formatType === 'alpaca' ? alpaca : sharegpt;
     return fileFormat === 'json'
@@ -446,7 +456,7 @@ const LocalExportTab = ({
             {/* <FormControlLabel value="csv" control={<Radio />} label="CSV" /> */}
             <FormControlLabel
               value="csv"
-              control={<Radio disabled={formatType === 'multilingualthinking'} />}
+              control={<Radio disabled={['multilingualthinking', 'dpo'].includes(formatType)} />}
               label="CSV"
             />
           </RadioGroup>
@@ -467,6 +477,11 @@ const LocalExportTab = ({
               value="multilingualthinking"
               control={<Radio disabled={fileFormat === 'csv'} />}
               label={t('export.multilingualThinkingFormat') || 'Multilingual‑Thinking'}
+            />
+            <FormControlLabel
+              value="dpo"
+              control={<Radio disabled={fileFormat === 'csv'} />}
+              label={t('export.dpo.label')}
             />
             <FormControlLabel value="custom" control={<Radio />} label={t('export.customFormat')} />
           </RadioGroup>
@@ -660,10 +675,12 @@ const LocalExportTab = ({
       </Box>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2, mt: 2 }}>
-        <Button onClick={handleOpenBalanceDialog} variant="outlined" sx={{ borderRadius: 2 }}>
-          {t('exportDialog.balancedExport')}
-        </Button>
-        <Button onClick={handleExport} variant="contained" sx={{ borderRadius: 2 }}>
+        {formatType !== 'dpo' && (
+          <Button onClick={handleOpenBalanceDialog} variant="outlined" sx={{ borderRadius: 2 }}>
+            {t('exportDialog.balancedExport')}
+          </Button>
+        )}
+        <Button onClick={handleExport} disabled={hasNoPairs} variant="contained" sx={{ borderRadius: 2 }}>
           {t('export.confirmExport')}
         </Button>
       </Box>

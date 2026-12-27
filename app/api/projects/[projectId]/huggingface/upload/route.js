@@ -48,8 +48,9 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
     }
 
     // 获取数据集问题. A page from before the update sends confirmedOnly
-    const questions = await getDatasets(projectId, status ?? (confirmedOnly ? 'confirmed' : 'all'));
-    if (!questions || questions.length === 0) {
+    const isDpo = formatType === 'dpo';
+    const questions = await getDatasets(projectId, status ?? (confirmedOnly ? 'confirmed' : 'all'), isDpo);
+    if (!isDpo && questions.length === 0) {
       return NextResponse.json({ error: '没有可用的数据集问题' }, { status: 400 });
     }
 
@@ -68,6 +69,9 @@ export const POST = withAuth({ scope: 'project' }, async (request, { projectId, 
       reasoningLanguage,
       alpacaFieldType: 'instruction'
     });
+    if (isDpo && formattedData.length === 0) {
+      return NextResponse.json({ error: 'There are no pairs of answers. Run the autopilot first' }, { status: 400 });
+    }
 
     // 创建临时目录
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hf-upload-'));
