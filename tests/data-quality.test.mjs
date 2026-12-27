@@ -591,4 +591,3 @@ test('of files with the same name that are saved at once only one gets it, and n
   assert.equal(await hasFileWithSameName(projectId, 'folder.md'), false);
   assert.deepEqual(fs.readdirSync(folder).sort(), ['folder.md', row.fileName].sort());
 });
-
